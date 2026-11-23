@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `636bb1d2-e42b-4bb6-805b-84745c10047f` (commit `5b35326`)
+- **Latest Deployed Version**: `ee50eacc-007c-4621-bab6-66892c677d5d` (commit `8e0a164`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### จัดรูปแบบข้อความ Telegram เป็นหมวด + แก้ชื่ออาคารห้อง (`7b241df`, `8e0a164`; deploy `9fce2228`, `ee50eacc`)
+
+- `lib/telegram-service.ts`: `pendingText` / `approvedText` แบ่งเป็นหมวด `📋 การจอง` / `🧾 ค่าใช้จ่าย` / (`🛠️ การเตรียมงาน` เฉพาะข้อความรออนุมัติ) / `👤 ติดต่อ`; รายการอาหารรายวัน (เมนูต่างกัน) เยื้องเป็น `•` ใต้ป้าย `🍽️ อาหาร/เครื่องดื่ม:`; ยังเป็น plain text (ไม่มี parse_mode); ลบ `headerLines` ที่ไม่ได้ใช้; ข้อความอนุมัติยังไม่มีลิงก์ `/admin` (ตั้งใจ ยังไม่ได้ตัดสิน)
+- `lib/line-service.ts` `ROOM_NAMES` (ใช้ร่วมกับ LINE + Telegram): `floor2` = `หอประชุมชั้น 2 (อาคารปฏิบัติการอาหารนานาชาติ)`, `floor7` = `ห้องประชุมชั้น 7 (อาคารประถมศึกษา)` (ชื่อเต็ม ผู้ใช้เป็นผู้ระบุ แทน "อาคารศูนย์วิทยาศาสตร์ฯ"/"อาคารเฉลิมพระเกียรติฯ"); หน้าเว็บ/DB ไม่แสดงชื่ออาคาร จึงไม่แก้
+- ตรวจ: `npm test` 158/158, `tsc --noEmit` ผ่าน; prod smoke หลัง deploy: `/` `/book` `/report` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401; ไม่มี migration; rollback: `npx wrangler rollback 9fce2228-8844-4a14-a088-9ce97accdbe0` (ก่อนแก้ชื่ออาคาร) หรือ `npx wrangler rollback 636bb1d2-e42b-4bb6-805b-84745c10047f` (ก่อนแก้ข้อความ Telegram)
+- **ยังไม่ได้ตรวจ**: การแสดงผลข้อความจริงใน Telegram/LINE หลัง deploy (ไม่มีข้อความที่ส่งออกถูกเก็บใน DB ให้ตรวจ) และข้อความอนุมัติรูปแบบใหม่ยังไม่เคยถูกส่งจริง
+- **ข้อมูลทดสอบค้างบน production**: `BK-202611-HYKE` (+`-D2`, `-D3`) ชื่อ "ทดสอบระบบ" ห้อง `floor7` สถานะ `pending` (ยังไม่อนุมัติ) — **ยังไม่ได้ลบ**; ตอนตรวจครั้งก่อน production ว่าง 0 แถว (รายการนี้ถูกสร้างภายหลัง) ก่อนลบต้อง `npx wrangler d1 export meeting_db --remote --output ~/meeting_db_backups/<ชื่อไฟล์>.sql` (นอก repo) แล้วลบแถวลูกตาม id ก่อน `bookings` และตรวจซ้ำให้เหลือ 0
 
 ### ปรับหน่วยนับในรายงานรายเดือน + คำเตือนจำนวนอาหาร (`5b35326`, deploy `636bb1d2`)
 
