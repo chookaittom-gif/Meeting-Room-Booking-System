@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `b64b2a4b-31ae-49ac-8b84-dbb20b87ec7d` (commit `de1b91b`)
+- **Latest Deployed Version**: `94037618-4be1-4aba-9524-0b4dde95465e` (commit `cac4ea5`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,24 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 13 พฤศจิกายน 2569)
+## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### จองหลายวันต่อเนื่อง + เวลา 06:00–22:00 + ข้อความ LINE/Telegram (`33b17ab`, `cac4ea5`)
+
+- **พฤติกรรม**: จองได้ 1–5 วันติดกัน ใช้เวลาเดิมทุกวัน (รวมเสาร์-อาทิตย์) ชนวันใดวันหนึ่ง = ปฏิเสธทั้งกลุ่ม; อนุมัติ/ยกเลิก/ลบทำทั้งกลุ่มเท่านั้น (ไม่มียกเลิกรายวัน)
+- **ข้อมูล**: 1 แถวต่อวัน เชื่อมด้วย `booking_group_id` (= id แถววันแรก), `day_index`, `days_total` (migration `0010_add_multi_day_booking.sql`; rollback `migrations/rollback/0010_rollback_multi_day_booking.sql`) แถวเดิมเป็นค่าเริ่มต้น `NULL/1/1` = วันเดียว
+- **รหัสการจอง**: `booking_code` เป็น UNIQUE จึงเก็บ `BK-…-AB12`, `BK-…-AB12-D2`, … (แสดงรหัสหลักด้วย `baseBookingCode()`); `request_key` วันถัดไปเป็น `<key>#N`
+- **ราคา**: ค่าห้อง/ประกัน/อาหารเก็บ "ต่อวัน" ทุกแถว (อาหารคัดลอกทุกวัน จำนวน = ต่อวัน) ยอดกลุ่ม = ยอดวันแรก × `days_total` (แอดมิน, หน้าสำเร็จ, ข้อความ LINE/Telegram)
+- **เวลา**: เลือกได้ 06:00–22:00 (ต้องอยู่วันเดียวกัน); นอก 08:30–16:30 แสดงป้าย "นอกเวลาราชการ" ไม่คิดค่าเพิ่ม เจ้าหน้าที่ตัดสินตอนอนุมัติ
+- **ข้อความ**: `formatBookingSchedule`, `formatMultiDayFeeLine`, `formatCateringText`, `groupFoodTotal` ใน `lib/line-service.ts` (ใช้ร่วม LINE Flex + Telegram); การจองวันเดียวข้อความเหมือนเดิม
+- **สถิติ/รายงาน**: นับ 1 การจองต่อกลุ่ม (`COUNT(DISTINCT COALESCE(booking_group_id,id))`) ชั่วโมง/เงินรวมรายวัน; อัตราการใช้ห้องแสดงสูงสุด 100%
+- **ตรวจสอบ**: `npm test` 147/147 (+35), `npm run typecheck`, `next build` ผ่าน; ตรวจ UI ฟอร์ม (เดสก์ท็อป + 375px) ด้วย browser
+- **ขึ้นระบบ**: สำรอง D1 remote ไว้ที่ `~/meeting_db_backups/meeting_db-before-0010-20261123-133521.sql` (นอก repo มีข้อมูลส่วนบุคคล) → `wrangler d1 migrations apply meeting_db --remote` (0010 ✅) → `npm run deploy` Version `94037618-4be1-4aba-9524-0b4dde95465e`
+- **ตรวจ production (อ่านอย่างเดียว)**: `/`, `/book`, `/book/success`, `/api/calendar`, `/api/stats` = 200; `/api/admin/bookings` และ `PATCH /api/bookings/x/status` ไม่มี cookie = 401; POST `days=9` = 400 "จองต่อเนื่องได้ไม่เกิน 5 วัน"; ตอนขึ้นระบบตาราง `bookings` ใน production มี 0 แถว
+- **ยังไม่ได้ทดสอบ**: การส่ง LINE/Telegram จริงของการจองหลายวัน (ไม่ได้สร้างการจองทดสอบบน production เพื่อไม่ให้ข้อความเข้ากลุ่มจริง), เส้นทางแข่งกันจองพร้อมกันที่ต้องลบแถวที่เพิ่งแทรก (`createMultiDayBooking`) ไม่มีเทสต์ครอบคลุม
+- **Rollback**: redeploy เวอร์ชันก่อนหน้า `b64b2a4b-31ae-49ac-8b84-dbb20b87ec7d` (`npx wrangler rollback`) คอลัมน์ใหม่มีค่าเริ่มต้น โค้ดเก่าใช้งานต่อได้ ไม่ต้องรัน rollback SQL; ถ้ามีการจองหลายวันแล้วห้ามรัน rollback SQL ก่อนจัดการแถว `day_index > 1`
+
+## วันที่ 13 พฤศจิกายน 2569
 
 ### แก้ตารางรายละเอียดในรายงานประจำเดือน (`de1b91b`)
 
