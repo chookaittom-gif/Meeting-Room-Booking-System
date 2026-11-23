@@ -55,3 +55,6 @@ repomix-output.*
 
 # ZCode workspace session data (plans, local tooling)
 .zcode/
+
+# Local credential notes (never commit)
+stafft*.txt
