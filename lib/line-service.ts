@@ -319,30 +319,26 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
               },
               {
                 type: "box",
-                layout: "horizontal",
+                layout: "vertical",
+                spacing: "xs",
                 contents: [
-                  { type: "text", text: "ผู้ประสานงาน:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: `${booking.coordinator_name} (โทร. ${formattedPhone})`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
+                  { type: "text", text: "ผู้ประสานงาน:", size: "xs", color: "#8e8e99", weight: "bold" },
+                  { type: "text", text: booking.coordinator_name, size: "xs", color: "#1e1e24", weight: "bold", wrap: true, margin: "xs" },
+                  { type: "text", text: `โทร. ${formattedPhone}`, size: "xs", color: "#1e1e24", margin: "xs" },
                 ],
               },
               {
                 type: "box",
-                layout: "horizontal",
+                layout: "vertical",
+                spacing: "xs",
                 contents: [
-                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", weight: "bold" },
+                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", wrap: true, margin: "xs" },
+                  ...(equipmentNotesText ? [
+                    { type: "text", text: `หมายเหตุ: ${equipmentNotesText}`, size: "xs", color: "#b45309", wrap: true, margin: "xs" },
+                  ] : []),
                 ],
               },
-              ...(equipmentNotesText ? [
-                {
-                  type: "box",
-                  layout: "horizontal",
-                  contents: [
-                    { type: "text", text: "หมายเหตุ:", size: "xs", color: "#8e8e99", flex: 3 },
-                    { type: "text", text: equipmentNotesText, size: "xs", color: "#b45309", flex: 5, wrap: true },
-                  ],
-                }
-              ] : []),
             ],
           },
         ],
@@ -379,6 +375,21 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
   const feeLine = formatMultiDayFeeLine(booking);
 
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
+
+  let equipmentText = "ไม่ได้ระบุ";
+  let equipmentNotesText = "";
+  if (booking.equipment_needed) {
+    try {
+      const parsed = typeof booking.equipment_needed === "string" ? JSON.parse(booking.equipment_needed) : booking.equipment_needed;
+      const items = Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items.join(", ") : "";
+      const other = parsed.other ? `อื่นๆ: ${parsed.other}` : "";
+      const combined = [items, other].filter(Boolean).join(" | ");
+      if (combined) equipmentText = combined;
+      if (parsed.notes) equipmentNotesText = parsed.notes;
+    } catch {
+      equipmentText = String(booking.equipment_needed);
+    }
+  }
 
   // Summary of items (catering) if any
   const cateringSummary = formatCateringText(booking);
@@ -560,6 +571,18 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                 : []),
               {
                 type: "box",
+                layout: "vertical",
+                spacing: "xs",
+                contents: [
+                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", weight: "bold" },
+                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", wrap: true, margin: "xs" },
+                  ...(equipmentNotesText ? [
+                    { type: "text", text: `หมายเหตุ: ${equipmentNotesText}`, size: "xs", color: "#b45309", wrap: true, margin: "xs" },
+                  ] : []),
+                ],
+              },
+              {
+                type: "box",
                 layout: "horizontal",
                 contents: [
                   { type: "text", text: "อาหาร/เครื่องดื่ม:", size: "xs", color: "#8e8e99", flex: 3 },
@@ -598,20 +621,29 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
           {
             type: "box",
             layout: "vertical",
+            spacing: "xs",
             contents: [
               {
                 type: "text",
-                text: "ผู้ประสานงาน",
+                text: "ผู้ประสานงาน:",
                 size: "xs",
                 color: "#8e8e99",
                 weight: "bold",
               },
               {
                 type: "text",
-                text: `${booking.coordinator_name} (โทร. ${formattedPhone})`,
+                text: booking.coordinator_name,
                 size: "xs",
                 color: "#1e1e24",
                 weight: "bold",
+                wrap: true,
+                margin: "xs",
+              },
+              {
+                type: "text",
+                text: `โทร. ${formattedPhone}`,
+                size: "xs",
+                color: "#1e1e24",
                 margin: "xs",
               },
               ...(booking.coordinator_line_id

@@ -42,7 +42,33 @@
 - **ยังไม่ได้ทดสอบ**: การส่ง LINE/Telegram จริงของการจองหลายวัน (ไม่ได้สร้างการจองทดสอบบน production เพื่อไม่ให้ข้อความเข้ากลุ่มจริง), เส้นทางแข่งกันจองพร้อมกันที่ต้องลบแถวที่เพิ่งแทรก (`createMultiDayBooking`) ไม่มีเทสต์ครอบคลุม
 - **Rollback**: redeploy เวอร์ชันก่อนหน้า `b64b2a4b-31ae-49ac-8b84-dbb20b87ec7d` (`npx wrangler rollback`) คอลัมน์ใหม่มีค่าเริ่มต้น โค้ดเก่าใช้งานต่อได้ ไม่ต้องรัน rollback SQL; ถ้ามีการจองหลายวันแล้วห้ามรัน rollback SQL ก่อนจัดการแถว `day_index > 1`
 
-## วันที่ 13 พฤศจิกายน 2569
+## วันที่ 14 พฤศจิกายน 2569
+
+### ปรับปรุง LINE Flex Message (Approved) เพิ่มข้อมูลอุปกรณ์และ wrap ชื่อ/เบอร์โทร (`7cbad55`)
+
+- **เป้าหมาย**: ให้ข้อความแจ้งเตือนเมื่ออนุมัติการจอง (Approved) แสดงข้อมูลอุปกรณ์ครบถ้วนเพื่อให้เจ้าหน้าที่โสตทัศนูปกรณ์และฝ่ายอาคารเตรียมห้องได้ทันที และแยกบรรทัดชื่อ-เบอร์โทรพร้อม `wrap: true` เพื่อไม่ให้ถูกตัด
+- **แก้ที่**: `lib/line-service.ts` ฟังก์ชัน `buildLineFlexMessage`
+  - เพิ่มการ parse `equipment_needed` (items + other + notes)
+  - เพิ่มบล็อก "อุปกรณ์ที่ขอ:" แบบ vertical layout พร้อม `wrap: true` ในส่วน Meeting Details
+  - ปรับส่วน "ผู้ประสานงาน:" เป็น vertical layout แยกชื่อ (`wrap: true`) และเบอร์โทรศัพท์ออกจากกัน
+- **ตรวจสอบ**: typecheck PASS, tests 112/112 PASS, build:worker PASS, deployed `d5f1d961-636c-490b-887d-dbab96d749c0`
+
+---
+
+## 🆕 งานก่อนหน้า (วันที่ 14 พฤศจิกายน 2569)
+
+### แก้ LINE Flex Message (Pending) แสดงผู้ประสานงาน/เบอร์โทรและอุปกรณ์ไม่ครบ (`1726fa1`)
+
+- **ปัญหา**: ใน Pending notification ชื่อผู้ประสานงาน + เบอร์โทรรวมอยู่ใน text node เดียวแบบ horizontal layout ทำให้ถูกตัด เช่น `สมชาย (โทร. 081-234-5678)` ถูกตัดท้าย; รายการอุปกรณ์ยาวก็ถูกตัดด้วย `flex: 5`
+- **แก้ที่**: `lib/line-service.ts` ฟังก์ชัน `buildLinePendingFlexMessage` (L269–295)
+  - เปลี่ยน `ผู้ประสานงาน:` จาก horizontal → vertical layout แยก label/ชื่อ/เบอร์เป็น 3 บรรทัด (ชื่อ wrap: true)
+  - เปลี่ยน `อุปกรณ์ที่ขอ:` จาก horizontal → vertical layout ลบ `flex: 5` ที่จำกัดความกว้าง ใส่ `wrap: true` เต็มที่; รวม `หมายเหตุ:` เข้าในกล่องเดียวกัน
+- **ไม่กระทบ**: `buildLineFlexMessage` (Approved) ซึ่ง coordinator section ใช้ vertical อยู่แล้ว
+- **ตรวจสอบ**: typecheck PASS, tests 112/112 PASS, build:worker PASS, deployed
+
+---
+
+## 🆕 งานก่อนหน้า (วันที่ 13 พฤศจิกายน 2569)
 
 ### แก้ตารางรายละเอียดในรายงานประจำเดือน (`de1b91b`)
 
