@@ -8,8 +8,11 @@ interface ThaiDatePickerProps {
   value: string; // YYYY-MM-DD
   onChange: (val: string) => void;
   minDate?: string; // YYYY-MM-DD
+  maxDate?: string; // YYYY-MM-DD, last selectable day (still capped by maxDaysAhead)
   maxDaysAhead?: number; // default: 30
 }
+
+const THAI_WEEKDAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
 const THAI_MONTH_NAMES = [
   "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
@@ -34,6 +37,7 @@ export function ThaiDatePicker({
   value,
   onChange,
   minDate,
+  maxDate,
   maxDaysAhead = 30,
 }: ThaiDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -54,6 +58,11 @@ export function ThaiDatePicker({
   const max = new Date(today);
   max.setDate(max.getDate() + maxDaysAhead);
   max.setHours(23, 59, 59, 999);
+  if (maxDate) {
+    const cap = parseLocalDate(maxDate);
+    cap.setHours(23, 59, 59, 999);
+    if (!isNaN(cap.getTime()) && cap < max) max.setTime(cap.getTime());
+  }
 
   // Synchronize view when value changes externally
   useEffect(() => {
@@ -148,13 +157,16 @@ export function ThaiDatePicker({
         <Calendar className="w-4 h-4 text-[#582c83] shrink-0" />
       </button>
 
-      {/* Selected Date Badge */}
-      {value && (
-        <div className="mt-1.5 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f5f0fa] border border-[#582c83]/20 text-[#582c83] text-xs font-semibold">
-          <Calendar className="w-3.5 h-3.5 shrink-0" />
-          <span>วันที่เลือก: {formatThaiDateString(value)}</span>
-        </div>
-      )}
+      {/* Weekday of the chosen date (the date itself is already in the field above) */}
+      {value && !isNaN(parseLocalDate(value).getTime()) && (() => {
+        const dow = parseLocalDate(value).getDay();
+        const weekend = dow === 0 || dow === 6;
+        return (
+          <p className={`mt-1.5 px-1 text-xs font-semibold ${weekend ? "text-amber-700" : "text-[#595963]"}`}>
+            วัน{THAI_WEEKDAY_NAMES[dow]}{weekend ? " (วันหยุดสุดสัปดาห์)" : ""}
+          </p>
+        );
+      })()}
 
       {/* Mobile Backdrop */}
       {isOpen && (

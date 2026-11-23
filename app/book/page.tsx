@@ -17,6 +17,18 @@ const STEPS = [
   { id: 5, label: "สรุปและยืนยัน", icon: CheckCircle },
 ];
 
+// Selectable times: every 30 minutes from 06:00 to 22:00 (24-hour, regardless of device language)
+const TIME_SLOTS: string[] = Array.from({ length: 33 }, (_, i) => {
+  const mins = 6 * 60 + i * 30;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+});
+
+// Keep a value that is not on the 30-minute grid (old draft, suggested slot) visible instead of silently changing it
+function withCurrentTime(slots: string[], current: string): string[] {
+  if (!current || slots.includes(current)) return slots;
+  return [...slots, current].sort();
+}
+
 export default function BookingWizardPage() {
   const router = useRouter();
   const { formData, updateFormData, resetFormData, isLoaded } = useBookingStore();
@@ -723,22 +735,19 @@ export default function BookingWizardPage() {
                 </label>
                 <ThaiDatePicker
                   value={formData.booking_date}
-                  onChange={(dateStr) =>
+                  onChange={(dateStr) => {
+                    // Keep the end date inside [start, start + MAX_BOOKING_DAYS - 1]
+                    const lastAllowed = addDaysToDateStr(dateStr, MAX_BOOKING_DAYS - 1);
                     updateFormData({
                       booking_date: dateStr,
-                      ...(formData.end_date < dateStr ? { end_date: dateStr } : {}),
-                    })
-                  }
+                      ...(formData.end_date < dateStr
+                        ? { end_date: dateStr }
+                        : formData.end_date > lastAllowed
+                        ? { end_date: lastAllowed }
+                        : {}),
+                    });
+                  }}
                 />
-                <label className="flex items-center gap-2 pt-1 text-xs sm:text-sm font-semibold text-[#1e1e24] cursor-pointer min-h-[44px]">
-                  <input
-                    type="checkbox"
-                    checked={formData.multi_day}
-                    onChange={(e) => updateFormData({ multi_day: e.target.checked, end_date: formData.booking_date })}
-                    className="w-5 h-5 accent-[#582c83]"
-                  />
-                  จองหลายวันต่อเนื่อง (ใช้เวลาเดิมทุกวัน สูงสุด {MAX_BOOKING_DAYS} วัน)
-                </label>
               </div>
 
               {formData.multi_day && (
@@ -748,54 +757,87 @@ export default function BookingWizardPage() {
                   </label>
                   <ThaiDatePicker
                     value={formData.end_date}
+                    minDate={formData.booking_date}
+                    maxDate={addDaysToDateStr(formData.booking_date, MAX_BOOKING_DAYS - 1)}
                     onChange={(dateStr) => updateFormData({ end_date: dateStr })}
                   />
-                  <p className={`text-xs font-semibold ${bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS ? "text-red-600" : "text-[#582c83]"}`}>
-                    {bookingDays < 1
-                      ? "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น"
-                      : bookingDays > MAX_BOOKING_DAYS
-                      ? `จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`
-                      : `รวม ${bookingDays} วัน • ค่าห้อง ${(roomDailyFee * bookingDays).toLocaleString()} บาท • เงินประกัน ${roomDeposit.toLocaleString()} บาท (ครั้งเดียว)`}
-                  </p>
-                  {hasWeekend && (
-                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                      ⚠️ ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์ กรุณาติดต่อเจ้าหน้าที่ล่วงหน้าเพื่อยืนยันการเปิดให้บริการ
-                    </p>
-                  )}
                 </div>
               )}
+
+              {/* Multi-day switch sits under BOTH date fields because it controls the pair */}
+              <div className="sm:col-span-2 space-y-2">
+                <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#1e1e24] cursor-pointer min-h-[44px]">
+                  <input
+                    type="checkbox"
+                    checked={formData.multi_day}
+                    onChange={(e) => updateFormData({ multi_day: e.target.checked, end_date: formData.booking_date })}
+                    className="w-5 h-5 accent-[#582c83]"
+                  />
+                  จองหลายวันต่อเนื่อง (ใช้เวลาเดิมทุกวัน สูงสุด {MAX_BOOKING_DAYS} วัน)
+                </label>
+
+                {formData.multi_day && (bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS) && (
+                  <p className="text-xs font-semibold text-red-600">
+                    {bookingDays < 1 ? "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น" : `จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`}
+                  </p>
+                )}
+
+                {formData.multi_day && bookingDays >= 1 && bookingDays <= MAX_BOOKING_DAYS && (
+                  <div className="rounded-2xl border border-[#582c83]/25 bg-[#f5f0fa] px-4 py-3 space-y-1.5">
+                    <p className="text-sm font-black text-[#582c83]">
+                      จอง {bookingDays} วันต่อเนื่อง
+                    </p>
+                    {roomDailyFee > 0 ? (
+                      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs sm:text-sm text-[#1e1e24]">
+                        <dt>ค่าห้อง ({roomDailyFee.toLocaleString()} × {bookingDays} วัน)</dt>
+                        <dd className="text-right font-bold">{(roomDailyFee * bookingDays).toLocaleString()} บาท</dd>
+                        <dt>เงินประกัน (คิดครั้งเดียว)</dt>
+                        <dd className="text-right font-bold text-amber-800">{roomDeposit.toLocaleString()} บาท</dd>
+                      </dl>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-[#1e1e24]">ได้รับการยกเว้นค่าห้องและเงินประกัน</p>
+                    )}
+                  </div>
+                )}
+
+                {hasWeekend && (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
+                    ⚠️ ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์ กรุณาติดต่อเจ้าหน้าที่ล่วงหน้าเพื่อยืนยันการเปิดให้บริการ
+                  </p>
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-3 sm:col-span-2">
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     เวลาเริ่มต้น <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="time"
-                    min="06:00"
-                    max="22:00"
-                    step="1800"
+                  <select
                     value={formData.start_time}
                     onChange={(e) => updateFormData({ start_time: e.target.value })}
                     aria-required="true"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                  />
+                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  >
+                    {withCurrentTime(TIME_SLOTS.slice(0, -1), formData.start_time).map((t) => (
+                      <option key={t} value={t}>{t} น.</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     เวลาสิ้นสุด <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="time"
-                    min="06:00"
-                    max="22:00"
-                    step="1800"
+                  <select
                     value={formData.end_time}
                     onChange={(e) => updateFormData({ end_time: e.target.value })}
                     aria-required="true"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                  />
+                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  >
+                    {withCurrentTime(TIME_SLOTS.filter((t) => t > formData.start_time), formData.end_time).map((t) => (
+                      <option key={t} value={t}>{t} น.</option>
+                    ))}
+                  </select>
                 </div>
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
                   เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 22:00 น. • จองล่วงหน้าได้ไม่เกิน 30 วัน)
