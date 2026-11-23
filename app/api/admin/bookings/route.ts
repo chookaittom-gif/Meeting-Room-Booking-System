@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
         r.name as room_name
       FROM bookings b
       JOIN rooms r ON b.room_id = r.id
-      WHERE 1=1
+      WHERE b.day_index = 1
     `;
     const bindings: any[] = [];
 

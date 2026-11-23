@@ -18,6 +18,10 @@ export interface BookingWithDetails {
   ends_at: number;
   status: string;
   total_price_thb: number;
+  room_fee_thb?: number;
+  deposit_thb?: number;
+  day_index?: number;
+  days_total?: number;
   items?: { item_code: string; item_name: string; quantity: number; subtotal: number }[];
 }
 
@@ -68,6 +72,39 @@ export function formatThaiDateTimeRange(startsAtEpoch: number, endsAtEpoch: numb
   const timeStr = `${startH}:${startM} - ${endH}:${endM} น. (${durationHours} ชม.)`;
 
   return { dateStr, timeStr };
+}
+
+const OFFICE_START_MIN = 8 * 60 + 30;
+const OFFICE_END_MIN = 16 * 60 + 30;
+
+function bangkokMinutes(epoch: number): number {
+  const d = new Date(epoch * 1000 + 7 * 3600 * 1000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+}
+
+// Schedule text shared by LINE Flex & Telegram. Single regular-hours day == formatThaiDateTimeRange.
+// Multi-day: "<first date> – <last date> (N วัน)" + "<time> ทุกวัน". Outside 08:30–16:30 is flagged.
+export function formatBookingSchedule(b: { starts_at: number; ends_at: number; days_total?: number }): { dateStr: string; timeStr: string } {
+  const days = b.days_total && b.days_total > 1 ? b.days_total : 1;
+  const first = formatThaiDateTimeRange(b.starts_at, b.ends_at);
+  let { dateStr, timeStr } = first;
+  if (days > 1) {
+    const last = formatThaiDateTimeRange(b.starts_at + (days - 1) * 86400, b.ends_at + (days - 1) * 86400);
+    dateStr = `${first.dateStr} – ${last.dateStr} (${days} วัน)`;
+    timeStr = `${first.timeStr} ทุกวัน`;
+  }
+  if (bangkokMinutes(b.starts_at) < OFFICE_START_MIN || bangkokMinutes(b.ends_at) > OFFICE_END_MIN) {
+    timeStr += " ⚠️ นอกเวลาราชการ";
+  }
+  return { dateStr, timeStr };
+}
+
+// Multi-day only: total room fee + deposit across all days (rows carry per-day amounts).
+export function formatMultiDayFeeLine(b: { days_total?: number; room_fee_thb?: number; deposit_thb?: number }): string | null {
+  const days = b.days_total ?? 1;
+  if (days <= 1 || !b.room_fee_thb) return null;
+  const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
+  return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht((b.deposit_thb ?? 0) * days)}`;
 }
 
 // ponytail: single fee formatter for both LINE Flex & Telegram messages
@@ -142,7 +179,8 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
   const roomName = ROOM_NAMES[booking.room_id] || booking.room_id;
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
   const typeName = MEETING_TYPE_NAMES[booking.meeting_type] || booking.meeting_type;
-  const { dateStr, timeStr } = formatThaiDateTimeRange(booking.starts_at, booking.ends_at);
+  const { dateStr, timeStr } = formatBookingSchedule(booking);
+  const feeLine = formatMultiDayFeeLine(booking);
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
 
   let equipmentText = "ไม่ได้ระบุ";
@@ -233,7 +271,8 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
             contents: [
               { type: "text", text: "วันและเวลาที่ขอใช้งาน", size: "xs", color: "#8e8e99", weight: "bold" },
               { type: "text", text: dateStr, size: "sm", color: "#b45309", weight: "bold", margin: "xs" },
-              { type: "text", text: timeStr, size: "sm", color: "#1e1e24", margin: "xs" },
+              { type: "text", text: timeStr, size: "sm", color: "#1e1e24", margin: "xs", wrap: true },
+              ...(feeLine ? [{ type: "text", text: feeLine, size: "sm", color: "#582c83", weight: "bold", margin: "xs", wrap: true }] : []),
             ],
           },
           { type: "separator", color: "#f0edf3" },
@@ -324,7 +363,8 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
   const roomName = ROOM_NAMES[booking.room_id] || booking.room_id;
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
   const typeName = MEETING_TYPE_NAMES[booking.meeting_type] || booking.meeting_type;
-  const { dateStr, timeStr } = formatThaiDateTimeRange(booking.starts_at, booking.ends_at);
+  const { dateStr, timeStr } = formatBookingSchedule(booking);
+  const feeLine = formatMultiDayFeeLine(booking);
 
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
 
@@ -444,7 +484,9 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                 size: "sm",
                 color: "#1e1e24",
                 margin: "xs",
+                wrap: true,
               },
+              ...(feeLine ? [{ type: "text", text: feeLine, size: "sm", color: "#582c83", weight: "bold", margin: "xs", wrap: true }] : []),
             ],
           },
           {

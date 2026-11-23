@@ -51,12 +51,15 @@ export async function PATCH(
 
     let lineNotification = null;
     if (to_status === "approved") {
+      // Multi-day: notifications and the LINE queue belong to the day-1 (lead) row
+      const row = await db.prepare("SELECT booking_group_id FROM bookings WHERE id = ?").bind(bookingId).first<{ booking_group_id: string | null }>();
+      const leadId = row?.booking_group_id ?? bookingId;
       try {
-        lineNotification = await sendLineApprovedNotification(db, bookingId);
+        lineNotification = await sendLineApprovedNotification(db, leadId);
       } catch (lineErr) {
         console.error("Non-blocking LINE notification failed:", lineErr);
       }
-      await sendTelegramApprovedNotification(db, bookingId); // never throws
+      await sendTelegramApprovedNotification(db, leadId); // never throws
     }
 
     return NextResponse.json({

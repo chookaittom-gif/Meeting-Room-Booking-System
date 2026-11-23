@@ -160,6 +160,7 @@ export interface CreateBookingPayload {
   equipment_needed?: string;
   starts_at: number; // UTC epoch seconds
   ends_at: number;   // UTC epoch seconds
+  days?: number;     // consecutive days (same time window each day); default 1
   items: BookingInputItem[];
 }
 
@@ -186,9 +187,14 @@ export interface BookingRecord {
   total_price_thb: number;
   room_fee_thb?: number;
   deposit_thb?: number;
+  booking_group_id?: string | null; // = id of the day-1 row for multi-day bookings
+  day_index?: number;
+  days_total?: number;
   created_at: number;
   updated_at: number;
 }
+
+export const MAX_BOOKING_DAYS = 5;
 
 export interface PublicCalendarEvent {
   id: string;
@@ -199,6 +205,8 @@ export interface PublicCalendarEvent {
   starts_at: number;
   ends_at: number;
   status: BookingStatus;
+  day_index?: number;
+  days_total?: number;
 }
 
 export type AdminRole = 'superadmin' | 'admin' | 'staff';

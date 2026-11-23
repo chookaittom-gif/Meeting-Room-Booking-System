@@ -619,7 +619,9 @@ export default function AdminDashboardPage() {
                     <div className="text-xs text-[#1e1e24] font-medium flex flex-wrap items-center gap-3 pt-1">
                       <span className="flex items-center gap-1.5 text-[#582c83] font-bold">
                         <Clock className="w-3.5 h-3.5 text-[#582c83]" />
-                        {formatThaiDate(b.starts_at)} ({formatThaiTime(b.starts_at)} – {formatThaiTime(b.ends_at)})
+                        {formatThaiDate(b.starts_at)}
+                        {b.days_total > 1 ? ` – ${formatThaiDate(b.starts_at + (b.days_total - 1) * 86400)} (${b.days_total} วัน)` : ""}{" "}
+                        ({formatThaiTime(b.starts_at)} – {formatThaiTime(b.ends_at)}{b.days_total > 1 ? " ทุกวัน" : ""})
                       </span>
                       <span className="text-gray-300">•</span>
                       <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> คน (เจ้าหน้าที่ {b.staff_count} คน)</span>

@@ -3,7 +3,8 @@ import {
   ROOM_NAMES,
   TABLE_LAYOUT_NAMES,
   MEETING_TYPE_NAMES,
-  formatThaiDateTimeRange,
+  formatBookingSchedule,
+  formatMultiDayFeeLine,
   formatFeeDisplay,
 } from "./line-service";
 
@@ -180,7 +181,8 @@ function phone(p: string): string {
 }
 
 function headerLines(b: BookingWithDetails): string[] {
-  const { dateStr, timeStr } = formatThaiDateTimeRange(b.starts_at, b.ends_at);
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const feeLine = formatMultiDayFeeLine(b);
   return [
     `🔖 รหัสการจอง: ${b.booking_code}`,
     `📌 กิจกรรม: ${b.activity_name}`,
@@ -188,6 +190,7 @@ function headerLines(b: BookingWithDetails): string[] {
     `🏢 ห้อง: ${ROOM_NAMES[b.room_id] || b.room_id}`,
     `📅 วันที่: ${dateStr}`,
     `⏰ เวลา: ${timeStr}`,
+    ...(feeLine ? [`💵 ${feeLine}`] : []),
   ];
 }
 

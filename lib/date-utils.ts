@@ -58,3 +58,29 @@ export function formatThaiMonthYearShort(monthKey: string): string {
   if (!year || !month || month < 1 || month > 12) return monthKey;
   return `${THAI_SHORT_MONTHS[month - 1]} ${year + 543}`;
 }
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** YYYY-MM-DD + n days (calendar arithmetic in UTC, no DST issues). */
+export function addDaysToDateStr(dateStr: string, n: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Inclusive number of days between two YYYY-MM-DD strings; 0 when invalid or end < start. */
+export function countBookingDays(startDate: string, endDate: string): number {
+  if (!DATE_RE.test(startDate) || !DATE_RE.test(endDate)) return 0;
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  const [ey, em, ed] = endDate.split("-").map(Number);
+  const diff = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000);
+  return diff < 0 ? 0 : diff + 1;
+}
+
+/** True when HH:mm range falls outside office hours 08:30–16:30 ("นอกเวลาราชการ"). */
+export function isOvertimeRange(startHHmm: string, endHHmm: string): boolean {
+  const mins = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+  };
+  return mins(startHHmm) < 8 * 60 + 30 || mins(endHHmm) > 16 * 60 + 30;
+}

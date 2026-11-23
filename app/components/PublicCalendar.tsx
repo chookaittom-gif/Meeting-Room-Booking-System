@@ -517,6 +517,7 @@ export function PublicCalendar() {
                 </span>
                 <p className="font-bold text-xs text-[#18181b]">
                   วันที่ {formatThaiDate(selectedEvent.starts_at)}
+                  {(selectedEvent.days_total ?? 1) > 1 ? ` (วันที่ ${selectedEvent.day_index}/${selectedEvent.days_total})` : ""}
                 </p>
                 <p className="text-xs text-[#52525b] font-medium">
                   เวลา {formatThaiTime(selectedEvent.starts_at)} – {formatThaiTime(selectedEvent.ends_at)}

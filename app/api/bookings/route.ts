@@ -47,6 +47,8 @@ export async function POST(req: NextRequest) {
         total_price_thb: booking.total_price_thb,
         room_fee_thb: booking.room_fee_thb,
         deposit_thb: booking.deposit_thb,
+        day_index: booking.day_index ?? 1,
+        days_total: booking.days_total ?? 1,
         created_at: booking.created_at,
       },
     });

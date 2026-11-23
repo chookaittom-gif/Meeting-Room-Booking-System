@@ -1,0 +1,108 @@
+import { describe, it, expect } from 'vitest';
+import {
+  BookingWithDetails,
+  formatBookingSchedule,
+  formatThaiDateTimeRange,
+  buildLineFlexMessage,
+  buildLinePendingFlexMessage,
+} from '../lib/line-service';
+import { pendingText, approvedText } from '../lib/telegram-service';
+
+const H = 3600;
+const DAY = 86400;
+// 2030-03-04 09:00 Bangkok = 02:00 UTC
+const nine = Math.floor(Date.UTC(2030, 2, 4, 2, 0, 0) / 1000);
+
+const base = (o: Partial<BookingWithDetails> = {}): BookingWithDetails => ({
+  id: 'b1',
+  booking_code: 'BK-203003-ABCD',
+  room_id: 'floor7',
+  activity_name: 'อบรมหลายวัน',
+  project_name: 'โครงการ',
+  coordinator_name: 'สุดา',
+  coordinator_phone: '0891234567',
+  meeting_type: 'seminar',
+  attendees_count: 50,
+  staff_count: 5,
+  table_layout: 'classroom',
+  vvip_seats: 0,
+  vip_seats: 0,
+  starts_at: nine,
+  ends_at: nine + 3 * H,
+  status: 'approved',
+  total_price_thb: 1500,
+  room_fee_thb: 30000,
+  deposit_thb: 15000,
+  items: [],
+  ...o,
+});
+
+const multi = (o: Partial<BookingWithDetails> = {}) => base({ days_total: 3, day_index: 1, ...o });
+
+describe('Phase 12: multi-day / overtime notification text', () => {
+  it('12.20 single-day regular hours: schedule is exactly the old format', () => {
+    expect(formatBookingSchedule(base())).toEqual(formatThaiDateTimeRange(nine, nine + 3 * H));
+  });
+
+  it('12.21 multi-day: date shows range + day count, time says every day', () => {
+    const last = formatThaiDateTimeRange(nine + 2 * DAY, nine + 2 * DAY + 3 * H).dateStr;
+    const { dateStr, timeStr } = formatBookingSchedule(multi());
+    expect(dateStr).toContain(formatThaiDateTimeRange(nine, nine + 3 * H).dateStr);
+    expect(dateStr).toContain(last);
+    expect(dateStr).toContain('(3 วัน)');
+    expect(timeStr).toContain('ทุกวัน');
+  });
+
+  it('12.22 overtime flag: after 16:30 or before 08:30 only; boundaries are regular', () => {
+    const at = (h: number, m: number, endH: number, endM: number) => {
+      const s = Math.floor(Date.UTC(2030, 2, 4, h - 7, m, 0) / 1000);
+      const e = Math.floor(Date.UTC(2030, 2, 4, endH - 7, endM, 0) / 1000);
+      return formatBookingSchedule(base({ starts_at: s, ends_at: e })).timeStr;
+    };
+    expect(at(15, 0, 17, 0)).toContain('นอกเวลาราชการ');
+    expect(at(7, 0, 10, 0)).toContain('นอกเวลาราชการ');
+    expect(at(8, 30, 16, 30)).not.toContain('นอกเวลาราชการ');
+    expect(at(9, 0, 12, 0)).not.toContain('นอกเวลาราชการ');
+  });
+
+  it('12.23 Telegram pending + approved show range, day count, total room fee and deposit', () => {
+    for (const text of [pendingText(multi({ status: 'pending' })), approvedText(multi())]) {
+      expect(text).toContain('(3 วัน)');
+      expect(text).toContain('ทุกวัน');
+      expect(text).toContain('90,000');
+      expect(text).toContain('45,000');
+    }
+  });
+
+  it('12.24 Telegram single-day text has no multi-day lines', () => {
+    for (const text of [pendingText(base({ status: 'pending' })), approvedText(base())]) {
+      expect(text).not.toContain('วัน)');
+      expect(text).not.toContain('ทุกวัน');
+      expect(text).not.toContain('90,000');
+    }
+  });
+
+  it('12.25 Telegram overtime booking is flagged', () => {
+    const s = Math.floor(Date.UTC(2030, 2, 4, 8, 0, 0) / 1000); // 15:00 Bangkok
+    expect(approvedText(base({ starts_at: s, ends_at: s + 2 * H }))).toContain('นอกเวลาราชการ');
+  });
+
+  it('12.26 LINE pending + approved flex show range, day count, total room fee and deposit', () => {
+    for (const flex of [buildLinePendingFlexMessage(multi({ status: 'pending' })), buildLineFlexMessage(multi())]) {
+      const json = JSON.stringify(flex);
+      expect(json).toContain('(3 วัน)');
+      expect(json).toContain('ทุกวัน');
+      expect(json).toContain('90,000');
+      expect(json).toContain('45,000');
+    }
+  });
+
+  it('12.27 LINE single-day flex has no multi-day text', () => {
+    for (const flex of [buildLinePendingFlexMessage(base({ status: 'pending' })), buildLineFlexMessage(base())]) {
+      const json = JSON.stringify(flex);
+      expect(json).not.toContain('วัน)');
+      expect(json).not.toContain('ทุกวัน');
+      expect(json).not.toContain('90,000');
+    }
+  });
+});

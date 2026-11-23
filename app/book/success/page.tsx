@@ -19,8 +19,11 @@ export default function BookingSuccessPage() {
     }
   }, []);
 
+  const days: number = booking?.days_total > 1 ? booking.days_total : 1;
   const hasRoomFee = typeof booking?.room_fee_thb === "number" && booking.room_fee_thb > 0;
-  const grandTotal = (booking?.room_fee_thb || 0) + (booking?.total_price_thb || 0);
+  const roomFeeTotal = (booking?.room_fee_thb || 0) * days;
+  const depositTotal = (booking?.deposit_thb || 0) * days;
+  const grandTotal = roomFeeTotal + (booking?.total_price_thb || 0);
 
   return (
     <div className="w-full max-w-xl mx-auto py-8 text-center space-y-6">
@@ -51,13 +54,17 @@ export default function BookingSuccessPage() {
             <p><strong className="text-[#1e1e24]">กิจกรรม:</strong> {booking.activity_name}</p>
             <p><strong className="text-[#1e1e24]">ห้อง:</strong> {booking.room_id === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2"}</p>
             {booking.starts_at && (
-              <p><strong className="text-[#1e1e24]">วัน-เวลา:</strong> <span className="text-[#582c83] font-semibold">{formatThaiEpochDate(booking.starts_at)} ({formatThaiEpochTime(booking.starts_at)} – {formatThaiEpochTime(booking.ends_at)})</span></p>
+              <p><strong className="text-[#1e1e24]">วัน-เวลา:</strong> <span className="text-[#582c83] font-semibold">
+                {formatThaiEpochDate(booking.starts_at)}
+                {days > 1 ? ` – ${formatThaiEpochDate(booking.starts_at + (days - 1) * 86400)} (${days} วัน)` : ""}{" "}
+                ({formatThaiEpochTime(booking.starts_at)} – {formatThaiEpochTime(booking.ends_at)}{days > 1 ? " ทุกวัน" : ""})
+              </span></p>
             )}
 
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
-                <p><strong className="text-[#1e1e24]">ค่าห้องจ่ายรายวัน:</strong> <span className="font-bold text-[#1e1e24]">{booking.room_fee_thb.toLocaleString()} บาท</span></p>
-                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50%):</strong> <span className="font-bold text-amber-800">{booking.deposit_thb?.toLocaleString()} บาท</span> <span className="text-xs text-[#8c8c96]">(*วางเงินประกันครึ่งนึงของค่าห้อง)</span></p>
+                <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : "ค่าห้องจ่ายรายวัน:"}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
+                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50%):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท</span> <span className="text-xs text-[#8c8c96]">(*วางเงินประกันครึ่งนึงของค่าห้อง)</span></p>
                 {booking.total_price_thb > 0 && (
                   <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {booking.total_price_thb.toLocaleString()} บาท</p>
                 )}

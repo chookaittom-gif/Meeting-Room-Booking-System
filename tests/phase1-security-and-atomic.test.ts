@@ -276,34 +276,46 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(result.booking.staff_count).toBe(30);
   });
 
-  it('4.7 should reject bookings outside 08:30 – 16:30 operating hours', async () => {
-    // 08:00 Bangkok = 01:00 UTC (too early, starts before 08:30)
+  it('4.7 should reject bookings outside 06:00 – 22:00 but allow overtime past 16:30', async () => {
+    // 05:00 Bangkok = 22:00 UTC (starts before 06:00)
     const earlyDate = new Date();
     earlyDate.setUTCDate(earlyDate.getUTCDate() + 2);
-    earlyDate.setUTCHours(1, 0, 0, 0); // 08:00 Bangkok
+    earlyDate.setUTCHours(22, 0, 0, 0);
     const earlyStart = Math.floor(earlyDate.getTime() / 1000);
 
     await expect(
       createBookingAtomic(db, makeValidPayload({
         request_key: 'early-key',
         starts_at: earlyStart,
-        ends_at: earlyStart + 7200, // 10:00 Bangkok
+        ends_at: earlyStart + 7200, // 07:00 Bangkok
       }))
-    ).rejects.toThrow('ช่วงเวลาให้บริการคือ 08:30 – 16:30 น.');
+    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.');
 
-    // 15:00 - 17:00 Bangkok (ends after 16:30)
+    // 20:30 - 22:30 Bangkok (ends after 22:00)
     const lateDate = new Date();
     lateDate.setUTCDate(lateDate.getUTCDate() + 2);
-    lateDate.setUTCHours(8, 0, 0, 0); // 15:00 Bangkok
+    lateDate.setUTCHours(13, 30, 0, 0);
     const lateStart = Math.floor(lateDate.getTime() / 1000);
 
     await expect(
       createBookingAtomic(db, makeValidPayload({
         request_key: 'late-key',
         starts_at: lateStart,
-        ends_at: lateStart + 7200, // 17:00 Bangkok
+        ends_at: lateStart + 7200, // 22:30 Bangkok
       }))
-    ).rejects.toThrow('ช่วงเวลาให้บริการคือ 08:30 – 16:30 น.');
+    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.');
+
+    // 15:00 - 17:00 Bangkok: overtime (after 16:30) is now allowed
+    const otDate = new Date();
+    otDate.setUTCDate(otDate.getUTCDate() + 2);
+    otDate.setUTCHours(8, 0, 0, 0);
+    const otStart = Math.floor(otDate.getTime() / 1000);
+    const ok = await createBookingAtomic(db, makeValidPayload({
+      request_key: 'ot-key',
+      starts_at: otStart,
+      ends_at: otStart + 7200,
+    }));
+    expect(ok.booking.status).toBe('pending');
   });
 
   // -------------------------------------------------------------

@@ -95,7 +95,7 @@ export async function getBookingStats(
     .prepare(
       `SELECT substr(datetime(starts_at + 25200, 'unixepoch'), 1, 7) AS m,
               status,
-              COUNT(*) AS cnt,
+              COUNT(DISTINCT COALESCE(booking_group_id, id)) AS cnt,
               SUM(CASE WHEN status = 'approved' THEN ends_at - starts_at ELSE 0 END) AS approved_secs
        FROM bookings
        WHERE starts_at >= ? AND starts_at < ?
@@ -148,7 +148,7 @@ export async function getBookingStats(
   const roomsRes = await db
     .prepare(
       `SELECT b.room_id, r.name AS room_name,
-              COUNT(*) AS cnt,
+              COUNT(DISTINCT COALESCE(b.booking_group_id, b.id)) AS cnt,
               SUM(CASE WHEN b.status = 'approved' THEN b.ends_at - b.starts_at ELSE 0 END) AS approved_secs
        FROM bookings b
        JOIN rooms r ON b.room_id = r.id

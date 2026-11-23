@@ -1,0 +1,66 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { getMonthlyReport } from '../lib/monthly-report';
+import { getBookingStats } from '../lib/stats';
+
+const H = 3600;
+const DAY = 86400;
+// 2030-03-04 09:00 Bangkok
+const day1 = Math.floor(Date.UTC(2030, 2, 4, 2, 0, 0) / 1000);
+
+describe('Phase 12: stats and monthly report count a multi-day group once', () => {
+  let db: D1Database;
+
+  beforeEach(() => {
+    db = createMemoryD1Database();
+    applyAllMigrations(db);
+  });
+
+  // Inserts `days` rows (3h each) linked as one group; group id = first row id
+  const seedGroup = async (code: string, days: number, status: string, firstStart = day1) => {
+    for (let i = 0; i < days; i++) {
+      await db.prepare(`
+        INSERT INTO bookings (
+          id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone,
+          meeting_type, attendees_count, staff_count, table_layout, starts_at, ends_at, status,
+          total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
+          booking_group_id, day_index, days_total
+        ) VALUES (?, ?, ?, 'floor7', 'อบรม', 'โครงการ', 'สุดา', '0891234567',
+          'seminar', 50, 2, 'classroom', ?, ?, ?, 0, 30000, 15000, 1, 1, ?, ?, ?)
+      `).bind(
+        `${code}-${i}`, `${code}-rk-${i}`, i === 0 ? code : `${code}-D${i + 1}`,
+        firstStart + i * DAY, firstStart + i * DAY + 3 * H, status,
+        days > 1 ? `${code}-0` : null, i + 1, days
+      ).run();
+    }
+  };
+
+  it('12.30 monthly report: count 1 per group, hours and fees sum per day', async () => {
+    await seedGroup('G1', 3, 'approved');
+    await seedGroup('S1', 1, 'approved', day1 + 10 * DAY);
+    const r = await getMonthlyReport(db, '2030-03');
+    const row = r.rooms.find((x) => x.room_id === 'floor7')!;
+    expect(row.count).toBe(2); // 1 group + 1 single
+    expect(row.hours).toBe(12); // 4 days x 3h
+    expect(r.total_bookings).toBe(2);
+    expect(r.purposes.find((p) => p.meeting_type === 'seminar')!.count).toBe(2);
+    expect(r.financial.room_fee_thb).toBe(4 * 30000);
+  });
+
+  it('12.31 monthly report: cancelled group counts once', async () => {
+    await seedGroup('G2', 3, 'cancelled');
+    const r = await getMonthlyReport(db, '2030-03');
+    expect(r.cancelled_count).toBe(1);
+  });
+
+  it('12.32 stats: monthly + room counts once per group, approved hours per day', async () => {
+    await seedGroup('G3', 3, 'approved');
+    const s = await getBookingStats(db, 12, new Date(Date.UTC(2030, 2, 15)));
+    const march = s.monthly.find((m) => m.month === '2030-03')!;
+    expect(march.counts.approved).toBe(1);
+    expect(march.hours_approved).toBe(9);
+    const room = s.rooms.find((x) => x.room_id === 'floor7')!;
+    expect(room.count).toBe(1);
+    expect(room.hours_approved).toBe(9);
+  });
+});

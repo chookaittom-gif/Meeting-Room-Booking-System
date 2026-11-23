@@ -24,7 +24,9 @@ export async function GET(req: NextRequest) {
         b.meeting_type,
         b.starts_at,
         b.ends_at,
-        b.status
+        b.status,
+        b.day_index,
+        b.days_total
       FROM bookings b
       JOIN rooms r ON b.room_id = r.id
       WHERE 1=1
@@ -56,6 +58,8 @@ export async function GET(req: NextRequest) {
       starts_at: row.starts_at,
       ends_at: row.ends_at,
       status: row.status,
+      day_index: row.day_index,
+      days_total: row.days_total,
     }));
 
     return NextResponse.json({ success: true, events });

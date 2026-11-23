@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG } from './types';
+import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS } from './types';
 import type { BusyRange } from './availability';
 
 export class BookingConflictError extends Error {
@@ -75,15 +75,21 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('เวลาจองขั้นต่ำต้องไม่น้อยกว่า 2 ชั่วโมง');
   }
 
-  // Service hours check: 08:30 - 16:30 Bangkok time (UTC+7)
+  // Allowed booking window: 06:00 - 22:00 Bangkok time (UTC+7), same day.
+  // Outside 08:30 - 16:30 is "นอกเวลาราชการ" (flagged, staff decide on approval).
   const startLocal = getBangkokHour(payload.starts_at);
   const endLocal = getBangkokHour(payload.ends_at);
 
   const startMins = startLocal.hour * 60 + startLocal.minute;
   const endMins = endLocal.hour * 60 + endLocal.minute;
 
-  if (startMins < 8 * 60 + 30 || endMins > 16 * 60 + 30) {
-    throw new ValidationError('ช่วงเวลาให้บริการคือ 08:30 – 16:30 น.');
+  if (startMins < 6 * 60 || endMins > 22 * 60 || endMins <= startMins || duration >= 86400) {
+    throw new ValidationError('เลือกเวลาได้ระหว่าง 06:00 – 22:00 น. และต้องเริ่มและสิ้นสุดภายในวันเดียวกัน');
+  }
+
+  const days = payload.days ?? 1;
+  if (!Number.isInteger(days) || days < 1 || days > MAX_BOOKING_DAYS) {
+    throw new ValidationError(`จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`);
   }
 
   // Advance booking check: max 30 days
@@ -95,7 +101,7 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
   const bkkNow = new Date((now + 7 * 3600) * 1000);
   bkkNow.setUTCHours(23, 59, 59, 0);
   const maxAdvanceSec = Math.floor(bkkNow.getTime() / 1000) - 7 * 3600 + (30 * 86400);
-  if (payload.starts_at > maxAdvanceSec) {
+  if (payload.starts_at + (days - 1) * 86400 > maxAdvanceSec) {
     throw new ValidationError('สามารถจองล่วงหน้าได้ไม่เกิน 30 วัน');
   }
 
@@ -184,6 +190,10 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
   const existing = await db.prepare('SELECT * FROM bookings WHERE request_key = ?').bind(payload.request_key).first<BookingRecord>();
   if (existing) {
     return { booking: existing, isExisting: true };
+  }
+
+  if ((payload.days ?? 1) > 1) {
+    return createMultiDayBooking(db, payload, payload.days!);
   }
 
   // 4. Calculate prices
@@ -298,6 +308,138 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
   return { booking: created!, isExisting: false };
 }
 
+/**
+ * Multi-day booking: one row per day (same time window), linked by booking_group_id
+ * (= id of the day-1 row). Day 1 keeps request_key/booking_code; later days get
+ * `${key}#N` / `${code}-DN` to satisfy the UNIQUE columns. Food items and total_price_thb
+ * live on day 1 only; room fee + deposit are per day. All-or-nothing: if any day
+ * conflicts, the whole group is rejected (rows inserted by a racing request are removed).
+ */
+async function createMultiDayBooking(
+  db: D1Database,
+  payload: CreateBookingPayload,
+  days: number
+): Promise<{ booking: BookingRecord; isExisting: boolean }> {
+  const DAY = 86400;
+  const range = (i: number) => ({ s: payload.starts_at + i * DAY, e: payload.ends_at + i * DAY });
+
+  const findBusy = async (): Promise<BusyRange[]> => {
+    const busy: BusyRange[] = [];
+    for (let i = 0; i < days; i++) {
+      const { s, e } = range(i);
+      const { results } = await db.prepare(`
+        SELECT starts_at, ends_at, status FROM bookings
+        WHERE room_id = ? AND status IN ('pending', 'approved') AND starts_at < ? AND ends_at > ?
+        ORDER BY starts_at
+      `).bind(payload.room_id, e, s).all<BusyRange>();
+      busy.push(...(results ?? []));
+    }
+    return busy;
+  };
+
+  const conflictMsg = 'ห้องไม่ว่างในบางวันที่เลือก กรุณาเลือกวันหรือเวลาอื่นหรือติดต่อผู้ดูแล';
+  const pre = await findBusy();
+  if (pre.length > 0) throw new BookingConflictError(conflictMsg, pre);
+
+  const { total, detailedItems } = calculateTotalPrice(payload.items || []);
+  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
+  const leadId = crypto.randomUUID();
+  const bookingCode = generateBookingCode();
+  const now = Math.floor(Date.now() / 1000);
+
+  const insertSql = `
+    INSERT INTO bookings (
+      id, request_key, booking_code, room_id,
+      activity_name, project_name, coordinator_name, coordinator_phone, coordinator_line_id,
+      meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
+      equipment_needed,
+      starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
+      booking_group_id, day_index, days_total
+    )
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE NOT EXISTS (
+      SELECT 1 FROM bookings
+      WHERE room_id = ? AND status IN ('pending', 'approved') AND starts_at < ? AND ends_at > ?
+    )
+    ON CONFLICT(request_key) DO NOTHING;
+  `;
+
+  const inserts = [];
+  for (let i = 0; i < days; i++) {
+    const { s, e } = range(i);
+    inserts.push(db.prepare(insertSql).bind(
+      i === 0 ? leadId : crypto.randomUUID(),
+      i === 0 ? payload.request_key : `${payload.request_key}#${i + 1}`,
+      i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
+      payload.room_id,
+      payload.activity_name,
+      payload.project_name,
+      payload.coordinator_name,
+      payload.coordinator_phone.replace(/[-\s]/g, ''),
+      payload.coordinator_line_id || null,
+      payload.meeting_type,
+      payload.attendees_count,
+      payload.staff_count,
+      payload.table_layout,
+      payload.vvip_seats || 0,
+      payload.vip_seats || 0,
+      payload.equipment_needed || null,
+      s,
+      e,
+      i === 0 ? total : 0,
+      roomFee,
+      deposit,
+      now,
+      now,
+      leadId,
+      i + 1,
+      days,
+      // WHERE NOT EXISTS params:
+      payload.room_id,
+      e,
+      s
+    ));
+  }
+
+  const results = await db.batch(inserts);
+  const failed = results.some((r) => !r.meta.changes);
+  if (failed) {
+    // Same request_key already stored (retry) -> idempotent return of day 1
+    const collided = await db.prepare('SELECT * FROM bookings WHERE request_key = ?').bind(payload.request_key).first<BookingRecord>();
+    if (collided && collided.id !== leadId) {
+      return { booking: collided, isExisting: true };
+    }
+    // Lost a race on some day: remove the rows we did insert, then report conflicts
+    await db.prepare('DELETE FROM bookings WHERE booking_group_id = ?').bind(leadId).run();
+    throw new BookingConflictError(conflictMsg, await findBusy());
+  }
+
+  const batchStmts = [];
+  for (const item of detailedItems) {
+    batchStmts.push(
+      db.prepare(`
+        INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).bind(crypto.randomUUID(), leadId, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal)
+    );
+  }
+  const historyId = crypto.randomUUID();
+  batchStmts.push(
+    db.prepare(`
+      INSERT INTO booking_status_history (id, booking_id, from_status, to_status, changed_by, reason, changed_at)
+      VALUES (?, ?, NULL, 'pending', NULL, ?, ?)
+    `).bind(historyId, leadId, `สร้างคำขอจองใหม่ (${days} วันต่อเนื่อง)`, now),
+    db.prepare(`
+      INSERT INTO notifications (id, booking_id, event_type, history_id, recipient_type, is_read, created_at)
+      VALUES (?, ?, 'pending', ?, 'admin', 0, ?)
+    `).bind(crypto.randomUUID(), leadId, historyId, now)
+  );
+  await db.batch(batchStmts);
+
+  const created = await db.prepare('SELECT * FROM bookings WHERE id = ?').bind(leadId).first<BookingRecord>();
+  return { booking: created!, isExisting: false };
+}
+
 export async function updateBookingStatus(
   db: D1Database,
   bookingId: string,
@@ -325,6 +467,10 @@ export async function updateBookingStatus(
 
   const now = Math.floor(Date.now() / 1000);
 
+  // Multi-day groups change status together; the day-1 row (group id) is the lead.
+  const row = await db.prepare('SELECT booking_group_id FROM bookings WHERE id = ?').bind(bookingId).first<{ booking_group_id: string | null }>();
+  if (row?.booking_group_id) bookingId = row.booking_group_id;
+
   // 1. Conditional status update
   const updateRes = await db.prepare(`
     UPDATE bookings
@@ -350,6 +496,14 @@ export async function updateBookingStatus(
       VALUES (?, ?, ?, ?, 'admin', 0, ?)
     `).bind(notifId, bookingId, toStatus, historyId, now),
   ];
+
+  // Other days of the same group follow the lead's status
+  batchStmts.push(
+    db.prepare(`
+      UPDATE bookings SET status = ?, updated_at = ?
+      WHERE booking_group_id = ? AND id != ? AND status = ?
+    `).bind(toStatus, now, bookingId, bookingId, fromStatus)
+  );
 
   // If approved: insert into line_notifications queue
   if (toStatus === 'approved') {
@@ -387,26 +541,28 @@ export async function deleteBooking(
   bookingId: string
 ): Promise<{ booking_code: string; activity_name: string; status: BookingStatus }> {
   const booking = await db
-    .prepare('SELECT id, booking_code, activity_name, status FROM bookings WHERE id = ?')
+    .prepare('SELECT id, booking_code, activity_name, status, booking_group_id FROM bookings WHERE id = ?')
     .bind(bookingId)
-    .first<{ id: string; booking_code: string; activity_name: string; status: BookingStatus }>();
+    .first<{ id: string; booking_code: string; activity_name: string; status: BookingStatus; booking_group_id: string | null }>();
 
   if (!booking) {
     throw new BookingNotFoundError();
   }
+  if (booking.booking_group_id) bookingId = booking.booking_group_id;
   if (!DELETABLE_STATUSES.includes(booking.status)) {
     throw new StatusTransitionError(
       `ลบได้เฉพาะรายการที่ยกเลิกหรือไม่อนุมัติแล้วเท่านั้น (สถานะปัจจุบัน: ${booking.status})`
     );
   }
 
-  const deletable = `SELECT id FROM bookings WHERE id = ? AND status IN ('cancelled', 'rejected')`;
+  // Multi-day: delete every day of the group (id = lead OR booking_group_id = lead)
+  const deletable = `SELECT id FROM bookings WHERE (id = ? OR booking_group_id = ?) AND status IN ('cancelled', 'rejected')`;
   const results = await db.batch([
-    db.prepare(`DELETE FROM line_notifications WHERE booking_id IN (${deletable})`).bind(bookingId),
-    db.prepare(`DELETE FROM notifications WHERE booking_id IN (${deletable})`).bind(bookingId),
-    db.prepare(`DELETE FROM booking_status_history WHERE booking_id IN (${deletable})`).bind(bookingId),
-    db.prepare(`DELETE FROM booking_items WHERE booking_id IN (${deletable})`).bind(bookingId),
-    db.prepare(`DELETE FROM bookings WHERE id = ? AND status IN ('cancelled', 'rejected')`).bind(bookingId),
+    db.prepare(`DELETE FROM line_notifications WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),
+    db.prepare(`DELETE FROM notifications WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),
+    db.prepare(`DELETE FROM booking_status_history WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),
+    db.prepare(`DELETE FROM booking_items WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),
+    db.prepare(`DELETE FROM bookings WHERE (id = ? OR booking_group_id = ?) AND status IN ('cancelled', 'rejected')`).bind(bookingId, bookingId),
   ]);
 
   const bookingDeleted = results[results.length - 1]?.meta?.changes ?? 0;

@@ -16,6 +16,8 @@ export interface BookingFormData {
   staff_count: number;
   room_id: string;
   booking_date: string; // YYYY-MM-DD
+  multi_day: boolean;   // consecutive days, same time window each day
+  end_date: string;     // YYYY-MM-DD, last day when multi_day
   start_time: string;   // HH:mm
   end_time: string;     // HH:mm
 
@@ -60,6 +62,8 @@ export function getDefaultFormData(): BookingFormData {
     staff_count: 5,
     room_id: "floor2",
     booking_date: tomorrowStr,
+    multi_day: false,
+    end_date: tomorrowStr,
     start_time: "09:00",
     end_time: "12:00",
     table_layout: "theater",

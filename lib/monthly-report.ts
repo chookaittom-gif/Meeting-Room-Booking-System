@@ -97,7 +97,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
   const perRoomRes = await db
     .prepare(
       `SELECT b.room_id,
-              COUNT(*) AS cnt,
+              COUNT(DISTINCT COALESCE(b.booking_group_id, b.id)) AS cnt,
               SUM(b.ends_at - b.starts_at) AS secs,
               (SELECT b2.project_name FROM bookings b2
                WHERE b2.room_id = b.room_id AND b2.status = 'approved'
@@ -132,7 +132,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
 
   const purposeRes = await db
     .prepare(
-      `SELECT meeting_type, COUNT(*) AS cnt
+      `SELECT meeting_type, COUNT(DISTINCT COALESCE(booking_group_id, id)) AS cnt
        FROM bookings
        WHERE status = 'approved' AND starts_at >= ? AND starts_at < ?
        GROUP BY meeting_type ORDER BY cnt DESC`
@@ -213,7 +213,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
 
   const cancelledRes = await db
     .prepare(
-      `SELECT COUNT(*) AS cnt FROM bookings
+      `SELECT COUNT(DISTINCT COALESCE(booking_group_id, id)) AS cnt FROM bookings
        WHERE status = 'cancelled' AND starts_at >= ? AND starts_at < ?`
     )
     .bind(start, end)

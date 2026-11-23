@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems } from "@/lib/booking-store";
-import { formatThaiDateString } from "@/lib/date-utils";
+import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS } from "@/lib/types";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -47,6 +47,8 @@ export default function BookingWizardPage() {
   const roomFeeInfo = getRoomFee(formData.room_id, formData.meeting_type);
   const roomDailyFee = roomFeeInfo?.dailyRate ?? 0;
   const roomDeposit = roomFeeInfo?.deposit ?? 0;
+  const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;
+  const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
 
   // Validate current step before advancing
   const validateStep = (step: number): boolean => {
@@ -97,8 +99,16 @@ export default function BookingWizardPage() {
         setErrorMsg("ระยะเวลาการจองขั้นต่ำต้องไม่น้อยกว่า 2 ชั่วโมง");
         return false;
       }
-      if (startMins < 8 * 60 + 30 || endMins > 16 * 60 + 30) {
-        setErrorMsg("ช่วงเวลาเปิดให้บริการคือ 08:30 – 16:30 น.");
+      if (startMins < 6 * 60 || endMins > 22 * 60) {
+        setErrorMsg("เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.");
+        return false;
+      }
+      if (formData.multi_day && (bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS)) {
+        setErrorMsg(
+          bookingDays < 1
+            ? "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น"
+            : `จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`
+        );
         return false;
       }
     }
@@ -144,6 +154,19 @@ export default function BookingWizardPage() {
   // `known` = conflicts already reported by the server (409). Without it the
   // availability API decides; if that API fails we stay open and let the server decide on submit.
   const explainClash = async (known?: BusyRange[]): Promise<boolean> => {
+    if (bookingDays > 1) {
+      // Multi-day: any busy day rejects the whole booking; no per-day suggestions
+      const found: BusyRange[] = [];
+      for (let i = 0; i < bookingDays; i++) {
+        const d = addDaysToDateStr(formData.booking_date, i);
+        const busy = await fetchBusy(formData.room_id, d);
+        if (busy) found.push(...findConflicts(busy, toEpochSeconds(d, formData.start_time), toEpochSeconds(d, formData.end_time)));
+      }
+      const conflicts = known ?? found;
+      if (conflicts.length === 0) return false;
+      setClash({ conflicts, slots: [], otherRoomId: null });
+      return true;
+    }
     const start = toEpochSeconds(formData.booking_date, formData.start_time);
     const end = toEpochSeconds(formData.booking_date, formData.end_time);
     const otherId = formData.room_id === "floor7" ? "floor2" : "floor7";
@@ -209,7 +232,7 @@ export default function BookingWizardPage() {
 
   const selectedItemsList = getSelectedItems();
   const totalPrice = selectedItemsList.reduce((sum, i) => sum + i.subtotal, 0);
-  const grandTotalPrice = roomDailyFee + totalPrice;
+  const grandTotalPrice = roomDailyFee * bookingDays + totalPrice;
 
   // Submit to Server
   const handleSubmit = async () => {
@@ -249,6 +272,7 @@ export default function BookingWizardPage() {
       }),
       starts_at: startsAt,
       ends_at: endsAt,
+      ...(bookingDays > 1 ? { days: bookingDays } : {}),
       items: itemsPayload,
     };
 
@@ -590,9 +614,42 @@ export default function BookingWizardPage() {
                 </label>
                 <ThaiDatePicker
                   value={formData.booking_date}
-                  onChange={(dateStr) => updateFormData({ booking_date: dateStr })}
+                  onChange={(dateStr) =>
+                    updateFormData({
+                      booking_date: dateStr,
+                      ...(formData.end_date < dateStr ? { end_date: dateStr } : {}),
+                    })
+                  }
                 />
+                <label className="flex items-center gap-2 pt-1 text-xs sm:text-sm font-semibold text-[#1e1e24] cursor-pointer min-h-[44px]">
+                  <input
+                    type="checkbox"
+                    checked={formData.multi_day}
+                    onChange={(e) => updateFormData({ multi_day: e.target.checked, end_date: formData.booking_date })}
+                    className="w-5 h-5 accent-[#582c83]"
+                  />
+                  จองหลายวันต่อเนื่อง (ใช้เวลาเดิมทุกวัน สูงสุด {MAX_BOOKING_DAYS} วัน)
+                </label>
               </div>
+
+              {formData.multi_day && (
+                <div className="space-y-1.5">
+                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    ถึงวันที่ <span className="text-red-500">*</span>
+                  </label>
+                  <ThaiDatePicker
+                    value={formData.end_date}
+                    onChange={(dateStr) => updateFormData({ end_date: dateStr })}
+                  />
+                  <p className={`text-xs font-semibold ${bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS ? "text-red-600" : "text-[#582c83]"}`}>
+                    {bookingDays < 1
+                      ? "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น"
+                      : bookingDays > MAX_BOOKING_DAYS
+                      ? `จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`
+                      : `รวม ${bookingDays} วัน • ค่าห้อง ${(roomDailyFee * bookingDays).toLocaleString()} บาท • เงินประกัน ${(roomDeposit * bookingDays).toLocaleString()} บาท`}
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3 sm:col-span-2">
                 <div className="space-y-1.5">
@@ -601,8 +658,8 @@ export default function BookingWizardPage() {
                   </label>
                   <input
                     type="time"
-                    min="08:30"
-                    max="16:30"
+                    min="06:00"
+                    max="22:00"
                     step="1800"
                     value={formData.start_time}
                     onChange={(e) => updateFormData({ start_time: e.target.value })}
@@ -617,8 +674,8 @@ export default function BookingWizardPage() {
                   </label>
                   <input
                     type="time"
-                    min="08:30"
-                    max="16:30"
+                    min="06:00"
+                    max="22:00"
                     step="1800"
                     value={formData.end_time}
                     onChange={(e) => updateFormData({ end_time: e.target.value })}
@@ -627,8 +684,13 @@ export default function BookingWizardPage() {
                   />
                 </div>
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เปิดให้บริการ 08:30 – 16:30 น. (จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 22:00 น. • จองล่วงหน้าได้ไม่เกิน 30 วัน)
                 </p>
+                {isOvertime && (
+                  <p className="col-span-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
+                    ⚠️ เวลาที่เลือกอยู่นอกเวลาราชการ เจ้าหน้าที่จะพิจารณาตอนอนุมัติ
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1106,7 +1168,10 @@ export default function BookingWizardPage() {
               <div className="p-5 rounded-2xl bg-[#faf7fd] border border-[#e6e2ea] space-y-2">
                 <span className="text-xs font-bold text-[#582c83]">ห้องและช่วงเวลา</span>
                 <p className="text-sm font-bold text-[#1e1e24]">{roomName}</p>
-                <p className="text-xs text-[#595963]">วันที่: <span className="font-semibold text-[#1e1e24]">{formatThaiDateString(formData.booking_date)}</span></p>
+                <p className="text-xs text-[#595963]">วันที่: <span className="font-semibold text-[#1e1e24]">
+                  {formatThaiDateString(formData.booking_date)}
+                  {bookingDays > 1 ? ` – ${formatThaiDateString(formData.end_date)} (${bookingDays} วัน)` : ""}
+                </span></p>
                 <p className="text-xs text-[#595963]">เวลา: {formData.start_time} – {formData.end_time} น.</p>
                 <p className="text-xs text-[#595963]">ผู้เข้าร่วม: {formData.attendees_count} คน (เจ้าหน้าที่ {formData.staff_count} คน)</p>
                 <p className="text-xs text-[#595963]">ผังโต๊ะ: {formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
@@ -1136,7 +1201,10 @@ export default function BookingWizardPage() {
                     <span className="text-[#1e1e24]">
                       ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel})
                     </span>
-                    <span className="font-bold text-[#1e1e24]">{roomDailyFee.toLocaleString()} บาท</span>
+                    <span className="font-bold text-[#1e1e24]">
+                      {bookingDays > 1 ? `${roomDailyFee.toLocaleString()} × ${bookingDays} วัน = ` : ""}
+                      {(roomDailyFee * bookingDays).toLocaleString()} บาท
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
@@ -1177,7 +1245,7 @@ export default function BookingWizardPage() {
                       </p>
                     </div>
                     <span className="text-base font-black text-amber-900 sm:text-right">
-                      {roomDeposit.toLocaleString()} บาท
+                      {(roomDeposit * bookingDays).toLocaleString()} บาท
                     </span>
                   </div>
                 )}

@@ -1,5 +1,30 @@
 import { describe, it, expect } from "vitest";
-import { formatThaiDateString, formatThaiEpochDate, formatThaiEpochTime } from "../lib/date-utils";
+import { formatThaiDateString, formatThaiEpochDate, formatThaiEpochTime, addDaysToDateStr, countBookingDays, isOvertimeRange } from "../lib/date-utils";
+
+describe("Date Utilities - multi-day booking helpers", () => {
+  it("addDaysToDateStr moves across month/year boundaries", () => {
+    expect(addDaysToDateStr("2026-11-24", 2)).toBe("2026-11-26");
+    expect(addDaysToDateStr("2026-11-30", 1)).toBe("2026-12-01");
+    expect(addDaysToDateStr("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysToDateStr("2026-11-24", 0)).toBe("2026-11-24");
+  });
+
+  it("countBookingDays is inclusive and 0 for invalid ranges", () => {
+    expect(countBookingDays("2026-11-24", "2026-11-24")).toBe(1);
+    expect(countBookingDays("2026-11-24", "2026-11-26")).toBe(3);
+    expect(countBookingDays("2026-11-30", "2026-12-02")).toBe(3);
+    expect(countBookingDays("2026-11-26", "2026-11-24")).toBe(0);
+    expect(countBookingDays("", "2026-11-24")).toBe(0);
+    expect(countBookingDays("2026-11-24", "bad")).toBe(0);
+  });
+
+  it("isOvertimeRange flags times outside 08:30-16:30 only", () => {
+    expect(isOvertimeRange("09:00", "12:00")).toBe(false);
+    expect(isOvertimeRange("08:30", "16:30")).toBe(false);
+    expect(isOvertimeRange("08:00", "12:00")).toBe(true);
+    expect(isOvertimeRange("13:00", "17:00")).toBe(true);
+  });
+});
 
 describe("Date Utilities - Thai Buddhist Era", () => {
   it("should format YYYY-MM-DD string to Thai Buddhist date (31 ตุลาคม 2569)", () => {
