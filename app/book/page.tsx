@@ -986,7 +986,7 @@ export default function BookingWizardPage() {
                             toggleItem(e.target.checked);
                           }}
                           onClick={(e) => e.stopPropagation()}
-                          className="w-4 h-4 rounded text-[#582c83] focus:ring-[#582c83] border-[#e6e2ea] shrink-0"
+                          className="w-5 h-5 rounded accent-[#582c83] focus:ring-[#582c83] border-[#e6e2ea] shrink-0"
                         />
                         <span className="text-sm truncate">{item.label}</span>
                       </div>
@@ -1027,7 +1027,8 @@ export default function BookingWizardPage() {
                                 });
                               }
                             }}
-                            className="w-11 h-8 text-center text-sm font-bold border border-[#e6e2ea] rounded-lg bg-white text-[#1e1e24] focus:outline-none focus:ring-1 focus:ring-[#582c83] disabled:opacity-40 disabled:bg-gray-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            aria-label={`จำนวน ${item.name}`}
+                            className="w-11 h-11 text-center text-sm font-bold border border-[#e6e2ea] rounded-lg bg-white text-[#1e1e24] focus:outline-none focus:ring-1 focus:ring-[#582c83] disabled:opacity-40 disabled:bg-gray-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             type="button"
