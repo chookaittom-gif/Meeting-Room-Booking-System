@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `94037618-4be1-4aba-9524-0b4dde95465e` (commit `cac4ea5`)
+- **Latest Deployed Version**: `ad3a94c1-f5e7-472f-855d-e9913a5d544d` (commit `94e0a02`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### แก้เงินประกันจองหลายวันให้คิดครั้งเดียว (`94e0a02`)
+
+- ข้อตกลง: เงินประกัน = เงินประกันของ 1 วัน ครั้งเดียว (ไม่คูณจำนวนวัน) ค่าห้องและอาหารยังคูณตามจำนวนวัน
+- เก็บ `deposit_thb` ที่แถววันแรกเท่านั้น (วันอื่น = 0) → รายงานรายเดือนที่ `SUM(deposit_thb)` ได้ยอดถูกต้องโดยไม่แก้สูตร; ฟอร์ม/หน้าสำเร็จ/แอดมิน/ข้อความ LINE-Telegram แสดง "เงินประกัน ฿X (ครั้งเดียว)"
+- ไม่มี migration; ตอน deploy ตาราง `bookings` บน production ว่าง 0 แถว จึงไม่มีข้อมูลเก่าต้องแก้ (การจองหลายวันที่สร้างก่อน `94e0a02` จะมีประกันทุกแถว)
+- ตรวจสอบ: `npm test` 147/147, typecheck, `next build` ผ่าน (เทสต์ 12.1, 12.23, 12.26 ล้มก่อนแก้ตามคาด); ฟอร์ม 3 วัน (floor2) แสดง ค่าห้อง 45,000 / ประกัน 7,500 ครั้งเดียว; deploy `ad3a94c1-f5e7-472f-855d-e9913a5d544d`; ตรวจ production แบบอ่านอย่างเดียว (หน้าหลัก API 200, admin ไม่มี cookie 401, `days=9` 400)
+- Rollback: `npx wrangler rollback` ไป `94037618-4be1-4aba-9524-0b4dde95465e`
 
 ### จองหลายวันต่อเนื่อง + เวลา 06:00–22:00 + ข้อความ LINE/Telegram (`33b17ab`, `cac4ea5`)
 
