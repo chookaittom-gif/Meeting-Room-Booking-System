@@ -183,20 +183,6 @@ function phone(p: string): string {
   return p.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
 }
 
-function headerLines(b: BookingWithDetails): string[] {
-  const { dateStr, timeStr } = formatBookingSchedule(b);
-  const feeLine = formatMultiDayFeeLine(b);
-  return [
-    `🔖 รหัสการจอง: ${b.booking_code}`,
-    `📌 กิจกรรม: ${b.activity_name}`,
-    ...(b.project_name ? [`📁 โครงการ: ${b.project_name}`] : []),
-    `🏢 ห้อง: ${ROOM_NAMES[b.room_id] || b.room_id}`,
-    `📅 วันที่: ${dateStr}`,
-    `⏰ เวลา: ${timeStr}`,
-    ...(feeLine ? [`💵 ${feeLine}`] : []),
-  ];
-}
-
 export function pendingText(b: BookingWithDetails): string {
   let equipment = "ไม่ได้ระบุ";
   let notes = "";
@@ -211,31 +197,63 @@ export function pendingText(b: BookingWithDetails): string {
       equipment = String(b.equipment_needed);
     }
   }
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const feeLine = formatMultiDayFeeLine(b);
   return [
     "🔔 คำขอจองห้องประชุมใหม่ (รออนุมัติ)",
     DIVIDER,
-    ...headerLines(b),
-    `👥 ผู้เข้าร่วม: ${b.attendees_count} คน (เจ้าหน้าที่ ${b.staff_count} คน)`,
-    `🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
-    `🪑 ผังห้อง: ${TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout}`,
-    `👤 ผู้ประสานงาน: ${b.coordinator_name} ${phone(b.coordinator_phone)}`,
-    `🎤 อุปกรณ์: ${equipment}`,
-    ...(notes ? [`📝 หมายเหตุ: ${notes}`] : []),
+    `🔖 รหัสการจอง: ${b.booking_code}`,
+    "",
+    "📋 การจอง",
+    `   📌 กิจกรรม: ${b.activity_name}`,
+    ...(b.project_name ? [`   📁 โครงการ: ${b.project_name}`] : []),
+    `   🏢 ห้อง: ${ROOM_NAMES[b.room_id] || b.room_id}`,
+    `   📅 วันที่: ${dateStr}`,
+    `   ⏰ เวลา: ${timeStr}`,
+    `   🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
+    `   🪑 ผังห้อง: ${TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout}`,
+    `   👥 ผู้เข้าร่วม: ${b.attendees_count} คน (เจ้าหน้าที่ ${b.staff_count} คน)`,
+    ...(feeLine ? ["", "🧾 ค่าใช้จ่าย", `   💵 ${feeLine}`] : []),
+    "",
+    "🛠️ การเตรียมงาน",
+    `   🎤 อุปกรณ์: ${equipment}`,
+    ...(notes ? [`   📝 หมายเหตุ: ${notes}`] : []),
+    "",
+    "👤 ติดต่อ",
+    `   ผู้ประสานงาน: ${b.coordinator_name} ${phone(b.coordinator_phone)}`,
     DIVIDER,
     `👉 ตรวจสอบและอนุมัติ: ${SITE_URL}/admin`,
   ].join("\n");
 }
 
 export function approvedText(b: BookingWithDetails): string {
-  const catering = formatCateringText(b);
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const feeLine = formatMultiDayFeeLine(b);
+  // Catering is one line per day when menus differ; indent those under a single label.
+  const cateringParts = formatCateringText(b).split("\n");
+  const cateringBlock =
+    cateringParts.length > 1
+      ? ["   🍽️ อาหาร/เครื่องดื่ม:", ...cateringParts.map((l) => `      • ${l}`)]
+      : [`   🍽️ อาหาร/เครื่องดื่ม: ${cateringParts[0]}`];
   return [
     "✅ อนุมัติการจองห้องประชุมแล้ว",
     DIVIDER,
-    ...headerLines(b).filter((l) => !l.includes("โครงการ:")),
-    `🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
-    `👤 ผู้ประสานงาน: ${b.coordinator_name} ${phone(b.coordinator_phone)}`,
-    `🍽️ อาหาร/เครื่องดื่ม: ${catering}`,
-    `💰 ค่าบริการรวม: ${formatFeeDisplay(groupFoodTotal(b), b.meeting_type)}`,
+    `🔖 รหัสการจอง: ${b.booking_code}`,
+    "",
+    "📋 การจอง",
+    `   📌 กิจกรรม: ${b.activity_name}`,
+    `   🏢 ห้อง: ${ROOM_NAMES[b.room_id] || b.room_id}`,
+    `   📅 วันที่: ${dateStr}`,
+    `   ⏰ เวลา: ${timeStr}`,
+    `   🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
+    "",
+    "🧾 ค่าใช้จ่าย",
+    ...(feeLine ? [`   💵 ${feeLine}`] : []),
+    ...cateringBlock,
+    `   💰 ค่าบริการรวม: ${formatFeeDisplay(groupFoodTotal(b), b.meeting_type)}`,
+    "",
+    "👤 ติดต่อ",
+    `   ผู้ประสานงาน: ${b.coordinator_name} ${phone(b.coordinator_phone)}`,
     DIVIDER,
     `👉 ติดตามสถานะได้ที่: ${SITE_URL}`,
   ].join("\n");
