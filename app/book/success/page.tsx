@@ -22,7 +22,7 @@ export default function BookingSuccessPage() {
   const days: number = booking?.days_total > 1 ? booking.days_total : 1;
   const hasRoomFee = typeof booking?.room_fee_thb === "number" && booking.room_fee_thb > 0;
   const roomFeeTotal = (booking?.room_fee_thb || 0) * days;
-  const depositTotal = (booking?.deposit_thb || 0) * days;
+  const depositTotal = booking?.deposit_thb || 0; // deposit is charged once
   const foodTotal = (booking?.total_price_thb || 0) * days; // food is stored per day
   const grandTotal = roomFeeTotal + foodTotal;
 
@@ -65,7 +65,7 @@ export default function BookingSuccessPage() {
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
                 <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : "ค่าห้องจ่ายรายวัน:"}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
-                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50%):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท</span> <span className="text-xs text-[#8c8c96]">(*วางเงินประกันครึ่งนึงของค่าห้อง)</span></p>
+                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50%):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span> {days === 1 && <span className="text-xs text-[#8c8c96]">(*วางเงินประกันครึ่งนึงของค่าห้อง)</span>}</p>
                 {foodTotal > 0 && (
                   <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {foodTotal.toLocaleString()} บาท</p>
                 )}

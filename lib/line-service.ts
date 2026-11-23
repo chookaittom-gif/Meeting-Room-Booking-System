@@ -99,12 +99,12 @@ export function formatBookingSchedule(b: { starts_at: number; ends_at: number; d
   return { dateStr, timeStr };
 }
 
-// Multi-day only: total room fee + deposit across all days (rows carry per-day amounts).
+// Multi-day only: total room fee across all days + the one-time deposit (stored on the day-1 row).
 export function formatMultiDayFeeLine(b: { days_total?: number; room_fee_thb?: number; deposit_thb?: number }): string | null {
   const days = b.days_total ?? 1;
   if (days <= 1 || !b.room_fee_thb) return null;
   const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
-  return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht((b.deposit_thb ?? 0) * days)}`;
+  return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht(b.deposit_thb ?? 0)} (ครั้งเดียว)`;
 }
 
 // Food quantity/total are stored per day; multi-day messages show "ต่อวัน × N วัน" and the group total.

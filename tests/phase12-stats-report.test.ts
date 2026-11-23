@@ -26,10 +26,10 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
           total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
           booking_group_id, day_index, days_total
         ) VALUES (?, ?, ?, 'floor7', 'อบรม', 'โครงการ', 'สุดา', '0891234567',
-          'seminar', 50, 2, 'classroom', ?, ?, ?, 0, 30000, 15000, 1, 1, ?, ?, ?)
+          'seminar', 50, 2, 'classroom', ?, ?, ?, 0, 30000, ?, 1, 1, ?, ?, ?)
       `).bind(
         `${code}-${i}`, `${code}-rk-${i}`, i === 0 ? code : `${code}-D${i + 1}`,
-        firstStart + i * DAY, firstStart + i * DAY + 3 * H, status,
+        firstStart + i * DAY, firstStart + i * DAY + 3 * H, status, i === 0 ? 15000 : 0,
         days > 1 ? `${code}-0` : null, i + 1, days
       ).run();
     }
@@ -45,6 +45,7 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     expect(r.total_bookings).toBe(2);
     expect(r.purposes.find((p) => p.meeting_type === 'seminar')!.count).toBe(2);
     expect(r.financial.room_fee_thb).toBe(4 * 30000);
+    expect(r.financial.deposit_thb).toBe(2 * 15000); // deposit once per booking (group + single)
   });
 
   it('12.31 monthly report: cancelled group counts once', async () => {

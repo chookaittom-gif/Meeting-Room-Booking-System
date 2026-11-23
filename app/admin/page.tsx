@@ -670,7 +670,7 @@ export default function AdminDashboardPage() {
                           </div>
                           <div className="flex justify-between items-center text-xs">
                             <span className="text-amber-800 font-medium">เงินประกัน (50%):</span>
-                            <span className="font-bold text-amber-700">{((b.deposit_thb || 0) * (b.days_total || 1)).toLocaleString()} บาท</span>
+                            <span className="font-bold text-amber-700">{(b.deposit_thb || 0).toLocaleString()} บาท{(b.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
                           </div>
                           {b.total_price_thb > 0 && (
                             <div className="flex justify-between items-center text-xs">
@@ -887,7 +887,7 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-amber-800 font-medium">เงินประกันการจองห้อง (50%):</span>
-                  <span className="font-bold text-amber-700">{((selectedBookingDetails.deposit_thb || 0) * (selectedBookingDetails.days_total || 1)).toLocaleString()} บาท</span>
+                  <span className="font-bold text-amber-700">{(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{(selectedBookingDetails.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
                 </div>
                 {selectedBookingDetails.total_price_thb > 0 && (
                   <div className="flex justify-between items-center">

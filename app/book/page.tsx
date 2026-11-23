@@ -647,7 +647,7 @@ export default function BookingWizardPage() {
                       ? "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น"
                       : bookingDays > MAX_BOOKING_DAYS
                       ? `จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`
-                      : `รวม ${bookingDays} วัน • ค่าห้อง ${(roomDailyFee * bookingDays).toLocaleString()} บาท • เงินประกัน ${(roomDeposit * bookingDays).toLocaleString()} บาท`}
+                      : `รวม ${bookingDays} วัน • ค่าห้อง ${(roomDailyFee * bookingDays).toLocaleString()} บาท • เงินประกัน ${roomDeposit.toLocaleString()} บาท (ครั้งเดียว)`}
                   </p>
                 </div>
               )}
@@ -1251,7 +1251,7 @@ export default function BookingWizardPage() {
                       </p>
                     </div>
                     <span className="text-base font-black text-amber-900 sm:text-right">
-                      {(roomDeposit * bookingDays).toLocaleString()} บาท
+                      {roomDeposit.toLocaleString()} บาท{bookingDays > 1 ? " (ครั้งเดียว)" : ""}
                     </span>
                   </div>
                 )}

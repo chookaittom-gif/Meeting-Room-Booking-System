@@ -66,7 +66,9 @@ describe('Phase 12: multi-day consecutive booking', () => {
     expect(all[2].booking_code).toBe(`${all[0].booking_code}-D3`);
     // fee + deposit per day (sums to days x daily rate)
     expect(all.every((r) => r.room_fee_thb === all[0].room_fee_thb && r.room_fee_thb > 0)).toBe(true);
-    expect(all.every((r) => r.deposit_thb === all[0].deposit_thb)).toBe(true);
+    // deposit is charged once: day 1 only
+    expect(all[0].deposit_thb).toBeGreaterThan(0);
+    expect(all.slice(1).every((r) => r.deposit_thb === 0)).toBe(true);
   });
 
   it('12.2 repeats food items and food total on every day (quantity is per day)', async () => {

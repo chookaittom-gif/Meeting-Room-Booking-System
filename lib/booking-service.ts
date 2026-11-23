@@ -312,8 +312,9 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
  * Multi-day booking: one row per day (same time window), linked by booking_group_id
  * (= id of the day-1 row). Day 1 keeps request_key/booking_code; later days get
  * `${key}#N` / `${code}-DN` to satisfy the UNIQUE columns. Every day row carries its own
- * food items, total_price_thb, room fee and deposit (food quantity is per day), so reports sum
- * naturally; the group total is the day-1 amounts x days. All-or-nothing: if any day
+ * food items, total_price_thb and room fee (food quantity is per day), so reports sum
+ * naturally; the group total is the day-1 amounts x days. The deposit is charged once and
+ * stored on day 1 only (other days 0). All-or-nothing: if any day
  * conflicts, the whole group is rejected (rows inserted by a racing request are removed).
  */
 async function createMultiDayBooking(
@@ -391,7 +392,7 @@ async function createMultiDayBooking(
       e,
       total,
       roomFee,
-      deposit,
+      i === 0 ? deposit : 0, // deposit is charged once (day 1)
       now,
       now,
       leadId,
