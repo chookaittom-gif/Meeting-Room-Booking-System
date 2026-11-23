@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (commit `85640e5`, deploy โดย CI)
+- **Latest Deployed Version**: `24cfbd2a-9900-4e57-bfad-6ebeee1d0a6a` (commit `69916bb`, deploy โดย CI)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -26,7 +26,11 @@
 - ตรวจ: `npm test` 158/158, `tsc --noEmit` ผ่าน; dev: banner ได้ animation `t-input-shake`, คลาสอื่นรับค่าถูก, หน้า success ไม่มี console error; prod smoke หลัง deploy: `/` `/book` `/book?room=floor7` `/book/success` `/report` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401, HTML/CSS ที่ deploy มี `t-success-check` และ `t-step-in`; ผู้ใช้แจ้งว่าทดสอบผ่านแล้วก่อนสั่ง deploy
 - ไม่มี migration; rollback: `npx wrangler rollback ee50eacc-007c-4621-bab6-66892c677d5d`
 - **ยังไม่ได้ตรวจ**: ภาพการเคลื่อนไหวจริงจากฝั่งผู้ช่วย (แผงเบราว์เซอร์ซ่อนอยู่ นาฬิกาแอนิเมชันไม่เดิน ตรวจได้แค่สถานะสุดท้าย) — อาศัยผลทดสอบของผู้ใช้
-- ถ้ารู้สึกหน่วง: ลด `--page-slide-dur` ใน `app/globals.css` จาก 250ms เหลือ 150ms
+- **ปรับความแรง (`69916bb`; deploy โดย CI `24cfbd2a-9900-4e57-bfad-6ebeee1d0a6a`)**: ผู้ใช้ทดสอบแล้วไม่เห็นเอฟเฟกต์เปลี่ยนขั้นตอน (ตรวจบน production ด้วย Chrome จริงว่าแอนิเมชันทำงาน แต่เบาเกินไป 8px/250ms) → `--page-slide-distance` 8px→24px, `--page-slide-dur` 250ms→300ms ใน `app/globals.css`; ใต้ `prefers-reduced-motion` ขั้นตอนยังจางเข้า 150ms (`t-step-fade`, ไม่เลื่อน) แทนการปิดทั้งหมด; เอฟเฟกต์อื่นไม่เปลี่ยน
+- ตรวจ: `tsc` ผ่าน, `npm test` 158/158, dev (Chrome จริง) ขั้นใหม่เริ่ม opacity 0 / เลื่อน 24px แล้วไล่เข้าที่; CI ผ่านทั้ง 2 job; prod smoke: `/` `/book` `/book?room=floor7` `/book/success` `/report` `/stats` = 200, admin ไม่มี cookie = 401, CSS ที่ deploy มี `page-slide-distance:24px` และ `t-step-fade`; ไม่มี migration; rollback: `npx wrangler rollback ba07e4e8-f09f-4909-a18d-00c9d764d88d`
+- **ยังไม่ได้ตรวจ**: โหมดลดการเคลื่อนไหวแบบเห็นสด (ยืนยันแค่ว่า rule อยู่ใน CSS); ผลบนมือถือจริงหลังปรับ
+- ถ้ารู้สึกหน่วงหรือแรงเกินไป: ลด `--page-slide-distance` / `--page-slide-dur` ใน `app/globals.css`
+- **เรื่อง CI**: ทุกการ push ขึ้น `main` ทำให้ CI deploy ใหม่ (Version ID เปลี่ยน) แม้เป็น commit เอกสาร — commit เอกสารล้วนให้ใส่ `[skip ci]` ในข้อความเพื่อไม่ให้ deploy ซ้ำ
 - **push แล้ว** (`aeee024..85640e5`): CI `.github/workflows/deploy.yml` ผ่านทั้ง Test & Quality Gate และ Deploy แล้ว deploy ซ้ำด้วยโค้ดเดียวกัน → Version บน production เป็น `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (แทน `32d45fb8` ที่ deploy จากเครื่อง); rollback ที่ใช้ได้: `npx wrangler rollback 32d45fb8-f351-466b-9fa6-0c6bf7134190` (โค้ดเดียวกัน) หรือ `ee50eacc-007c-4621-bab6-66892c677d5d` (ก่อนเพิ่มเอฟเฟกต์)
 
 ### จัดรูปแบบข้อความ Telegram เป็นหมวด + แก้ชื่ออาคารห้อง (`7b241df`, `8e0a164`; deploy `9fce2228`, `ee50eacc`)
