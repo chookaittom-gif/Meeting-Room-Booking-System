@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `32d45fb8-f351-466b-9fa6-0c6bf7134190` (commit `755e97b`)
+- **Latest Deployed Version**: `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (commit `85640e5`, deploy โดย CI)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -27,7 +27,7 @@
 - ไม่มี migration; rollback: `npx wrangler rollback ee50eacc-007c-4621-bab6-66892c677d5d`
 - **ยังไม่ได้ตรวจ**: ภาพการเคลื่อนไหวจริงจากฝั่งผู้ช่วย (แผงเบราว์เซอร์ซ่อนอยู่ นาฬิกาแอนิเมชันไม่เดิน ตรวจได้แค่สถานะสุดท้าย) — อาศัยผลทดสอบของผู้ใช้
 - ถ้ารู้สึกหน่วง: ลด `--page-slide-dur` ใน `app/globals.css` จาก 250ms เหลือ 150ms
-- **ยังไม่ได้ push**: commit `755e97b` อยู่ในเครื่องเท่านั้น (deploy ทำด้วย `npm run deploy` จากเครื่อง) — push ขึ้น `main` จะทำให้ CI `.github/workflows/deploy.yml` deploy ซ้ำอีกรอบ
+- **push แล้ว** (`aeee024..85640e5`): CI `.github/workflows/deploy.yml` ผ่านทั้ง Test & Quality Gate และ Deploy แล้ว deploy ซ้ำด้วยโค้ดเดียวกัน → Version บน production เป็น `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (แทน `32d45fb8` ที่ deploy จากเครื่อง); rollback ที่ใช้ได้: `npx wrangler rollback 32d45fb8-f351-466b-9fa6-0c6bf7134190` (โค้ดเดียวกัน) หรือ `ee50eacc-007c-4621-bab6-66892c677d5d` (ก่อนเพิ่มเอฟเฟกต์)
 
 ### จัดรูปแบบข้อความ Telegram เป็นหมวด + แก้ชื่ออาคารห้อง (`7b241df`, `8e0a164`; deploy `9fce2228`, `ee50eacc`)
 
