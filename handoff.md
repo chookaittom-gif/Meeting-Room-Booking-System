@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `e010a7fd-caa7-4a66-bd55-4a5e4c6996f8` (commit `5701af8`)
+- **Latest Deployed Version**: `f721f563-cf2e-4926-a50e-6417a70a381e` (commit `cbf14a2`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### ปรับส่วนเลือกวันที่/เวลาในฟอร์มจอง (`cbf14a2`)
+
+- ปฏิทิน "ถึงวันที่" เลือกได้เฉพาะ วันเริ่ม ถึง วันเริ่ม+4 (`ThaiDatePicker` มี prop `maxDate` ใหม่); ย้ายวันเริ่มแล้ววันสิ้นสุดเกินช่วง ระบบดึงกลับเอง
+- แถบ "วันที่เลือก" ที่ซ้ำช่อง → แสดงวันในสัปดาห์ (เสาร์/อาทิตย์สีส้ม); ช่องติ๊กจองหลายวันย้ายไปใต้ช่องวันที่ทั้งสอง + กล่องสรุปเดียว (จำนวนวัน ค่าห้อง เงินประกันครั้งเดียว)
+- ช่องเวลาเป็น select ทุก 30 นาที 06:00–22:00 แบบ 24 ชม. (ค่ายังเป็น `HH:mm` → ตรวจเวลา/ราคา/API ไม่เปลี่ยน)
+- ตรวจ: `npm test` 158/158, `tsc` ผ่าน, ปฏิทิน/clamp/ตัวเลือกเวลาบน dev, มือถือ 375px ไม่ overflow; deploy `f721f563-cf2e-4926-a50e-6417a70a381e`; ตรวจ production อ่านอย่างเดียว (หน้าหลัก/book/success/stats 200, admin ไม่มี cookie 401, bundle `/book` มีข้อความใหม่)
+- ไม่มี migration; Rollback: `npx wrangler rollback` ไป `e010a7fd-caa7-4a66-bd55-4a5e4c6996f8`
+- ยังไม่ได้ทำ: ทำเครื่องหมายวันที่ห้องไม่ว่างในปฏิทิน (ต้องดึง `/api/calendar`)
 
 ### เมนูอาหารแยกรายวันสำหรับจองหลายวัน + ปรับข้อความ (`5701af8`)
 
