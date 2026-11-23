@@ -189,8 +189,8 @@
    Compositor-only properties (opacity / transform / filter on small icons);
    every block carries a prefers-reduced-motion guard. */
 :root {
-  --page-slide-dur: 250ms;
-  --page-slide-distance: 8px;
+  --page-slide-dur: 300ms;
+  --page-slide-distance: 24px;
   --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --shake-distance: 6px;
@@ -234,6 +234,11 @@
 @keyframes t-step-in {
   from { opacity: 0; transform: translateX(var(--t-step-from, 0px)); }
   to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes t-step-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 /* Validation banner: percussive shake (80/60/80/60 = 280ms). Remount via key to replay. */
@@ -307,7 +312,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-step-enter,
+  /* Step change keeps a short fade (no movement) so the transition stays perceptible. */
+  .t-step-enter { animation: t-step-fade 150ms ease-out backwards; }
   .t-shake,
   .t-icon-in,
   .t-modal-in { animation: none !important; }
