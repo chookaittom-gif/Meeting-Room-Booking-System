@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ee50eacc-007c-4621-bab6-66892c677d5d` (commit `8e0a164`)
+- **Latest Deployed Version**: `32d45fb8-f351-466b-9fa6-0c6bf7134190` (commit `755e97b`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,16 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### เพิ่มเอฟเฟกต์เปลี่ยนหน้าในฟอร์มจอง (`755e97b`; deploy `32d45fb8`)
+
+- CSS ล้วน (ไม่เพิ่ม dependency, ไม่แตะ logic/API/DB) ใน `app/globals.css` (บล็อก "transitions.dev motion" ท้ายไฟล์, มี `prefers-reduced-motion` ครบ): (1) `app/book/page.tsx` ขั้นตอนเลื่อนเข้าตามทิศ `t-step-enter` (`stepDir`, 250ms, opacity+translateX ไม่ใส่ blur) (2) banner ข้อผิดพลาดสั่น `t-shake` (`errorTick` ใช้ `key` ให้เล่นซ้ำทุกครั้งที่กด "ถัดไป") (3) ไอคอนในปุ่ม ถัดไป/ส่งคำขอจอง สลับด้วย `t-icon-in` (4) `app/book/success/page.tsx` ติ๊กถูกวาดเส้น `t-success-check` (`stroke-dasharray: 9` = ความยาว path ที่วัดได้ 8.49) (5) `app/components/AlertDialog.tsx` เปิดแบบ scale `t-modal-in` (เฉพาะตอนเปิด)
+- ขอบเขต: เฉพาะ flow ผู้จอง + dialog กลาง; หน้าแอดมินไม่แก้; ไม่มี toast ในหน้าจองจึงข้าม
+- ตรวจ: `npm test` 158/158, `tsc --noEmit` ผ่าน; dev: banner ได้ animation `t-input-shake`, คลาสอื่นรับค่าถูก, หน้า success ไม่มี console error; prod smoke หลัง deploy: `/` `/book` `/book?room=floor7` `/book/success` `/report` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401, HTML/CSS ที่ deploy มี `t-success-check` และ `t-step-in`; ผู้ใช้แจ้งว่าทดสอบผ่านแล้วก่อนสั่ง deploy
+- ไม่มี migration; rollback: `npx wrangler rollback ee50eacc-007c-4621-bab6-66892c677d5d`
+- **ยังไม่ได้ตรวจ**: ภาพการเคลื่อนไหวจริงจากฝั่งผู้ช่วย (แผงเบราว์เซอร์ซ่อนอยู่ นาฬิกาแอนิเมชันไม่เดิน ตรวจได้แค่สถานะสุดท้าย) — อาศัยผลทดสอบของผู้ใช้
+- ถ้ารู้สึกหน่วง: ลด `--page-slide-dur` ใน `app/globals.css` จาก 250ms เหลือ 150ms
+- **ยังไม่ได้ push**: commit `755e97b` อยู่ในเครื่องเท่านั้น (deploy ทำด้วย `npm run deploy` จากเครื่อง) — push ขึ้น `main` จะทำให้ CI `.github/workflows/deploy.yml` deploy ซ้ำอีกรอบ
 
 ### จัดรูปแบบข้อความ Telegram เป็นหมวด + แก้ชื่ออาคารห้อง (`7b241df`, `8e0a164`; deploy `9fce2228`, `ee50eacc`)
 
