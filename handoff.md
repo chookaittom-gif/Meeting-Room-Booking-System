@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `f721f563-cf2e-4926-a50e-6417a70a381e` (commit `cbf14a2`)
+- **Latest Deployed Version**: `1258fb68-a53f-46d2-b304-acab15282cea` (commit `455adab`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### เตรียมเปิดใช้จริง: ตรวจ production + แก้ปุ่มบนมือถือ (`455adab`)
+
+- สถานะ production ที่ตรวจ (อ่านอย่างเดียว): `bookings` = 0 แถว (ยังไม่เคยมีการจองจริง), `line_notify_enabled=1` แต่ `line_notifications` ส่งสำเร็จ 0 ครั้ง (**LINE ยังไม่เคยพิสูจน์ end-to-end**), `telegram_notify_enabled=1`, ผู้ดูแล 4 บัญชี (`chookait` superadmin, `pathaithep`/`nathlada` admin, `kamonchanok` staff)
+- แก้: ช่องจำนวนอุปกรณ์สูง 32→44px + checkbox 16→20px (`app/book/page.tsx`); ตรวจขั้น 2–5 บนมือถือ 375px ไม่มีปุ่ม/ช่องเล็กกว่า 44px และไม่ overflow; `npm test` 158/158, `tsc` ผ่าน; deploy `1258fb68-a53f-46d2-b304-acab15282cea`; ไม่มี migration; Rollback: `npx wrangler rollback` ไป `f721f563-cf2e-4926-a50e-6417a70a381e`
+- สำรอง D1 ก่อนเปิดใช้: `~/meeting_db_backups/meeting_db-before-golive-20261123-153052.sql` (นอก repo มีข้อมูลส่วนบุคคล/แฮชรหัสผ่าน)
+- **ก่อนเปิดใช้ยังค้าง**: (1) ผู้ใช้แจ้งกลุ่ม LINE/Telegram ว่าจะมีข้อความทดสอบ แล้วให้ทดสอบจองจริง 1 รอบบน production (จองหลายวัน เมนูต่างกัน → ตรวจ LINE+Telegram → อนุมัติ → ลบรายการทดสอบ) (2) ผู้ใช้รีเซ็ตรหัสผ่านบัญชี `kamonchanok` ผ่านหน้า admin และลบไฟล์ `stafft*.txt` (3) ผู้ใช้ระบุกรอบเวลาตอบกลับสำหรับหน้า success (4) กำหนดผู้สำรอง D1 รายสัปดาห์
 
 ### ปรับส่วนเลือกวันที่/เวลาในฟอร์มจอง (`cbf14a2`)
 
