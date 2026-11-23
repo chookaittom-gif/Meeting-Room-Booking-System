@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `24b4d47a-2cad-48bc-bf6e-880b877be850` (commit `ce38d33`)
+- **Latest Deployed Version**: `e010a7fd-caa7-4a66-bd55-4a5e4c6996f8` (commit `5701af8`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### เมนูอาหารแยกรายวันสำหรับจองหลายวัน + ปรับข้อความ (`5701af8`)
+
+- จองหลายวันเลือก "กำหนดเมนูแยกแต่ละวัน" ได้ (ค่าเริ่มต้นปิด = เมนูเดียวกันทุกวัน); API `POST /api/bookings` รับ `items_by_day?: BookingInputItem[][]` (ความยาว = `days`, ใช้เฉพาะหลายวัน); ไม่ส่ง = ใช้ `items` ซ้ำทุกวันเหมือนเดิม; ราคามาจาก `FOOD_CATALOG` ฝั่ง server เท่านั้น
+- ไม่มี migration/สคีมาใหม่ (แต่ละวันเป็นแถวของตัวเองอยู่แล้ว); ยอดอาหารกลุ่ม = ผลรวมทุกวัน (`attachGroupMenus` ใน `lib/line-service.ts`, helper ฝั่ง client `lib/day-menu.ts`) ใน admin / LINE / Telegram / หน้า success
+- ข้อความ: เงินประกัน = "50% ของค่าห้อง 1 วัน (คิดครั้งเดียว)"; เตือนเมื่อช่วงวันคร่อมเสาร์-อาทิตย์; หน้า success มีกล่อง "ขั้นตอนต่อไป"
+- ตรวจ: `npm test` 158/158, `tsc` ผ่าน, ฟอร์ม 3 วัน (เมนูต่างกัน) ยอดอาหาร 2,500 / รวม 47,500 บน dev, มือถือ 375px ไม่ overflow; deploy `e010a7fd-caa7-4a66-bd55-4a5e4c6996f8`; ตรวจ production อ่านอย่างเดียว (หน้าหลัก/book/success/stats 200, admin ไม่มี cookie 401, bundle `/book` มีข้อความใหม่)
+- ยังไม่ได้ทดสอบ: ส่งคำขอจองจริงบน production, หน้า admin/ข้อความ LINE ในเบราว์เซอร์
+- Rollback: `npx wrangler rollback` ไป `24b4d47a-2cad-48bc-bf6e-880b877be850` (ไม่มี migration ที่ต้องย้อน; แถวที่สร้างด้วยเมนูรายวันยังอ่านได้ด้วยโค้ดเก่า แต่ยอดอาหารกลุ่มจะแสดงเป็น "วันแรก × จำนวนวัน")
 
 ### Deploy โค้ดที่ merge กับงาน LINE ของ remote (`ce38d33`)
 
