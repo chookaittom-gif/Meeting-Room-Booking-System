@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ad3a94c1-f5e7-472f-855d-e9913a5d544d` (commit `94e0a02`)
+- **Latest Deployed Version**: `24b4d47a-2cad-48bc-bf6e-880b877be850` (commit `ce38d33`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### Deploy โค้ดที่ merge กับงาน LINE ของ remote (`ce38d33`)
+
+- ที่มา: deploy `94037618` / `ad3a94c1` สร้างจากเครื่องที่ยังไม่มี commit `1726fa1`/`7cbad55` (แก้ LINE Flex อุปกรณ์ + wrap ชื่อ/เบอร์) ทำให้ production ขาดงานนั้น; push ถูกปฏิเสธ จึง merge `origin/main` (ชนเฉพาะ `handoff.md`) แล้ว deploy ใหม่
+- ตรวจ: `tsc` exit 0, `npm test` 147/147, `next build` exit 0; deploy `24b4d47a-2cad-48bc-bf6e-880b877be850`; ตรวจ production อ่านอย่างเดียว (หน้าหลัก/API 200, admin ไม่มี cookie 401, `days=9` 400)
+- ไม่มี migration ใหม่; Rollback: `npx wrangler rollback` ไป `ad3a94c1-f5e7-472f-855d-e9913a5d544d`
 
 ### แก้เงินประกันจองหลายวันให้คิดครั้งเดียว (`94e0a02`)
 
