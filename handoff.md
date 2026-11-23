@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `1258fb68-a53f-46d2-b304-acab15282cea` (commit `455adab`)
+- **Latest Deployed Version**: `66f296cf-d67c-4eaa-a835-e4819749c8be` (commit `d3d454f`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### ทดสอบจองจริงบน production ก่อนเปิดใช้ (`d3d454f`, deploy `66f296cf`)
+
+- หน้า success ระบุ "ติดต่อกลับภายใน 1 วันทำการ"; deploy `66f296cf-d67c-4eaa-a835-e4819749c8be`; rollback `npx wrangler rollback 1258fb68-a53f-46d2-b304-acab15282cea`
+- ทดสอบผ่านหน้าเว็บ production จริง: จอง 3 วัน (1–3 ธ.ค. 2569) หอประชุมชั้น 2 เมนูต่างกันรายวัน รหัส `BK-202611-PAB2` (ชื่อ "ทดสอบระบบก่อนเปิดใช้ (ลบทิ้ง)") → หน้า success ยอดรวม 47,500 (ห้อง 45,000 + อาหาร 2,500, ประกัน 7,500 ครั้งเดียว) ตรงกับที่คำนวณ
+- ตรวจ DB (อ่านอย่างเดียว): 3 แถว day 1/2/3 อาหาร 1,500/1,000/0, ค่าห้อง 15,000 ทุกวัน, ประกัน 7,500 เฉพาะวัน 1; `line_notifications` = `sent` 1 แถว attempts 1 ไม่มี error (LINE API รับข้อความ) — ผู้ใช้ต้องยืนยันว่าข้อความเข้ากลุ่ม LINE/Telegram จริงและเนื้อหาถูก
+- **ค้าง**: ผู้ใช้อนุมัติรายการทดสอบจาก /admin (ตรวจข้อความอนุมัติ LINE/Telegram) แล้วยกเลิก+ลบรายการ `BK-202611-PAB2` ออก; ผู้ดูแลสำรอง D1 รายสัปดาห์
 
 ### เตรียมเปิดใช้จริง: ตรวจ production + แก้ปุ่มบนมือถือ (`455adab`)
 
