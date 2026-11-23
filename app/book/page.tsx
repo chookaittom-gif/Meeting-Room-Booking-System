@@ -232,7 +232,8 @@ export default function BookingWizardPage() {
 
   const selectedItemsList = getSelectedItems();
   const totalPrice = selectedItemsList.reduce((sum, i) => sum + i.subtotal, 0);
-  const grandTotalPrice = roomDailyFee * bookingDays + totalPrice;
+  const grandTotalPrice = (roomDailyFee + totalPrice) * bookingDays;
+  const perDayNote = bookingDays > 1 ? `จำนวนที่เลือกคือ "ต่อวัน" และจะคูณ ${bookingDays} วัน` : "";
 
   // Submit to Server
   const handleSubmit = async () => {
@@ -933,6 +934,7 @@ export default function BookingWizardPage() {
               <p className="text-xs sm:text-sm text-[#595963] mt-1 font-medium">
                 เลือก &ldquo;ไม่ประสงค์&rdquo; หรือ &ldquo;ประสงค์&rdquo; (ราคาทั้งหมดรวม VAT แล้ว สามารถเลือกได้หลายรายการพร้อมกัน)
               </p>
+              {perDayNote && <p className="text-xs sm:text-sm text-[#582c83] mt-1 font-bold">{perDayNote}</p>}
             </div>
 
             {/* Toggle */}
@@ -1039,6 +1041,7 @@ export default function BookingWizardPage() {
               <p className="text-xs sm:text-sm text-[#595963] mt-1 font-medium">
                 เลือก &ldquo;ไม่ประสงค์&rdquo; หรือ &ldquo;ประสงค์&rdquo; (ราคารวม VAT แล้ว สามารถเลือกได้หลายรายการพร้อมกัน)
               </p>
+              {perDayNote && <p className="text-xs sm:text-sm text-[#582c83] mt-1 font-bold">{perDayNote}</p>}
             </div>
 
             {/* University policy disclaimer note */}
@@ -1210,7 +1213,10 @@ export default function BookingWizardPage() {
                     <span className="text-[#595963]">
                       ค่าอาหารและเครื่องดื่ม ({selectedItemsList.length} รายการ)
                     </span>
-                    <span className="font-bold text-[#1e1e24]">{totalPrice.toLocaleString()} บาท</span>
+                    <span className="font-bold text-[#1e1e24]">
+                      {bookingDays > 1 ? `${totalPrice.toLocaleString()} × ${bookingDays} วัน = ` : ""}
+                      {(totalPrice * bookingDays).toLocaleString()} บาท
+                    </span>
                   </div>
                   <div className="pt-2 border-t border-[#e6e2ea] flex items-center justify-between font-black text-base">
                     <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>

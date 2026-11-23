@@ -1,6 +1,7 @@
 import { thaiMonthYearFull } from "@/lib/monthly-report";
 import type { MonthlyReport } from "@/lib/monthly-report";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
+import { baseBookingCode } from "@/lib/types";
 
 interface Props {
   report: MonthlyReport;
@@ -352,7 +353,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                       </div>
                     )}
                     <div style={{ color: "#666" }}>
-                      รหัส: {b.booking_code}
+                      รหัส: {baseBookingCode(b.booking_code)}{b.days_total > 1 ? ` (วันที่ ${b.day_index}/${b.days_total})` : ""}
                     </div>
                   </td>
                   <td style={tdStyle}>

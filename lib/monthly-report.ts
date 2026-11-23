@@ -44,6 +44,8 @@ export interface ApprovedBookingDetail {
   starts_at: number;
   ends_at: number;
   total_amount_thb: number;
+  day_index: number;
+  days_total: number;
 }
 
 export interface MonthlyReport {
@@ -74,6 +76,8 @@ export function countWeekdays(monthKey: string): number {
 }
 
 const SERVICE_HOURS_PER_DAY = 8; // 08:30–16:30
+// Weekend / overtime bookings can exceed the weekday x 8h capacity; show at most 100% (hours stay real)
+const capPct = (pct: number) => Math.min(100, pct);
 
 const PURPOSE_LABELS: Record<string, string> = {
   seminar: "การอบรม/สัมมนา/สอบ",
@@ -121,7 +125,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
       room_name: room.name,
       count: r?.cnt || 0,
       hours,
-      utilization_pct: capacityHours > 0 ? Math.round((hours / capacityHours) * 1000) / 10 : 0,
+      utilization_pct: capacityHours > 0 ? capPct(Math.round((hours / capacityHours) * 1000) / 10) : 0,
       top_project: r?.top_project || null,
     };
   });
@@ -200,7 +204,9 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
          b.attendees_count,
          b.starts_at,
          b.ends_at,
-         (b.room_fee_thb + b.total_price_thb) AS total_amount_thb
+         (b.room_fee_thb + b.total_price_thb) AS total_amount_thb,
+         b.day_index,
+         b.days_total
        FROM bookings b
        JOIN rooms r ON b.room_id = r.id
        WHERE b.status = 'approved' AND b.starts_at >= ? AND b.starts_at < ?
@@ -225,7 +231,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
     total_rooms: rooms.length,
     total_bookings: totalCount,
     total_hours: totalHours,
-    overall_utilization_pct: totalCapacity > 0 ? Math.round((totalHours / totalCapacity) * 1000) / 10 : 0,
+    overall_utilization_pct: totalCapacity > 0 ? capPct(Math.round((totalHours / totalCapacity) * 1000) / 10) : 0,
     rooms: roomRows,
     purposes,
     financial: {

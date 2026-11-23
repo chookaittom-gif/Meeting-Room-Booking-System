@@ -53,6 +53,28 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     expect(r.cancelled_count).toBe(1);
   });
 
+  it('12.33 utilization is capped at 100% while hours stay real', async () => {
+    // one 200h approved booking in a month with 168h capacity (21 weekdays x 8h)
+    await db.prepare(`
+      INSERT INTO bookings (
+        id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone,
+        meeting_type, attendees_count, staff_count, table_layout, starts_at, ends_at, status,
+        total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
+      ) VALUES ('big', 'rk-big', 'BIG', 'floor7', 'งานยาว', 'โครงการ', 'สุดา', '0891234567',
+        'seminar', 50, 2, 'classroom', ?, ?, 'approved', 0, 0, 0, 1, 1)
+    `).bind(day1, day1 + 200 * H).run();
+    const r = await getMonthlyReport(db, '2030-03');
+    expect(r.total_hours).toBe(200);
+    expect(r.rooms.find((x) => x.room_id === 'floor7')!.utilization_pct).toBe(100);
+    expect(r.overall_utilization_pct).toBeLessThanOrEqual(100);
+  });
+
+  it('12.34 report annex rows carry day_index and days_total', async () => {
+    await seedGroup('G4', 3, 'approved');
+    const r = await getMonthlyReport(db, '2030-03');
+    expect(r.approved_bookings.map((b) => [b.day_index, b.days_total])).toEqual([[1, 3], [2, 3], [3, 3]]);
+  });
+
   it('12.32 stats: monthly + room counts once per group, approved hours per day', async () => {
     await seedGroup('G3', 3, 'approved');
     const s = await getBookingStats(db, 12, new Date(Date.UTC(2030, 2, 15)));

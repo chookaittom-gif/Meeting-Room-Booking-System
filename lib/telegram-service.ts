@@ -5,6 +5,8 @@ import {
   MEETING_TYPE_NAMES,
   formatBookingSchedule,
   formatMultiDayFeeLine,
+  formatCateringText,
+  groupFoodTotal,
   formatFeeDisplay,
 } from "./line-service";
 
@@ -224,7 +226,7 @@ export function pendingText(b: BookingWithDetails): string {
 }
 
 export function approvedText(b: BookingWithDetails): string {
-  const catering = b.items && b.items.length > 0 ? b.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ") : "ไม่ระบุอาหาร/เครื่องดื่ม";
+  const catering = formatCateringText(b);
   return [
     "✅ อนุมัติการจองห้องประชุมแล้ว",
     DIVIDER,
@@ -232,7 +234,7 @@ export function approvedText(b: BookingWithDetails): string {
     `🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
     `👤 ผู้ประสานงาน: ${b.coordinator_name} ${phone(b.coordinator_phone)}`,
     `🍽️ อาหาร/เครื่องดื่ม: ${catering}`,
-    `💰 ค่าบริการรวม: ${formatFeeDisplay(b.total_price_thb, b.meeting_type)}`,
+    `💰 ค่าบริการรวม: ${formatFeeDisplay(groupFoodTotal(b), b.meeting_type)}`,
     DIVIDER,
     `👉 ติดตามสถานะได้ที่: ${SITE_URL}`,
   ].join("\n");

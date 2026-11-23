@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { PublicCalendarEvent, BookingStatus } from "@/lib/types";
+import { PublicCalendarEvent, BookingStatus, baseBookingCode } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
 import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
 
@@ -337,7 +337,7 @@ export function PublicCalendar() {
                           <span className="text-xs font-bold text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-2.5 py-0.5 rounded-md">
                             {ev.room_name}
                           </span>
-                          <span className="text-xs font-mono text-[#52525b]">{ev.booking_code}</span>
+                          <span className="text-xs font-mono text-[#52525b]">{baseBookingCode(ev.booking_code)}</span>
                         </div>
                         <h4 className="font-bold text-base text-[#18181b] overflow-wrap-break-word">{ev.activity_name}</h4>
                         <p className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
@@ -420,7 +420,7 @@ export function PublicCalendar() {
                           {ev.room_name}
                         </span>
                       </div>
-                      <span className="text-xs font-mono text-[#52525b]">{ev.booking_code}</span>
+                      <span className="text-xs font-mono text-[#52525b]">{baseBookingCode(ev.booking_code)}</span>
                     </div>
 
                     <h4 className="font-bold text-sm text-[#18181b]">{ev.activity_name}</h4>
@@ -475,7 +475,7 @@ export function PublicCalendar() {
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[#52525b] font-medium">รหัสอ้างอิง:</span>
                 <span className="font-mono font-bold text-sm text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-3 py-1 rounded-lg">
-                  {selectedEvent.booking_code}
+                  {baseBookingCode(selectedEvent.booking_code)}
                 </span>
               </div>
 

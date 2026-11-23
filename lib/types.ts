@@ -196,6 +196,11 @@ export interface BookingRecord {
 
 export const MAX_BOOKING_DAYS = 5;
 
+/** Multi-day rows are stored as `${code}`, `${code}-D2`, ...; show the shared base code. */
+export function baseBookingCode(code: string): string {
+  return code.replace(/-D\d+$/, "");
+}
+
 export interface PublicCalendarEvent {
   id: string;
   booking_code: string;

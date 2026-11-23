@@ -107,6 +107,18 @@ export function formatMultiDayFeeLine(b: { days_total?: number; room_fee_thb?: n
   return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht((b.deposit_thb ?? 0) * days)}`;
 }
 
+// Food quantity/total are stored per day; multi-day messages show "ต่อวัน × N วัน" and the group total.
+export function formatCateringText(b: { items?: { item_name: string; quantity: number }[]; days_total?: number }): string {
+  if (!b.items || b.items.length === 0) return "ไม่ระบุอาหาร/เครื่องดื่ม";
+  const days = b.days_total ?? 1;
+  const text = b.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ");
+  return days > 1 ? `${text} ต่อวัน × ${days} วัน` : text;
+}
+
+export function groupFoodTotal(b: { total_price_thb: number; days_total?: number }): number {
+  return b.total_price_thb * (b.days_total && b.days_total > 1 ? b.days_total : 1);
+}
+
 // ponytail: single fee formatter for both LINE Flex & Telegram messages
 export function formatFeeDisplay(totalPrice: number, meetingType: string): string {
   if (meetingType === "internal") {
@@ -369,9 +381,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
 
   // Summary of items (catering) if any
-  const cateringSummary = booking.items && booking.items.length > 0
-    ? booking.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ")
-    : "ไม่ระบุอาหาร/เครื่องดื่ม";
+  const cateringSummary = formatCateringText(booking);
 
   return {
     type: "flex",
@@ -570,7 +580,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                   { type: "text", text: "ค่าบริการรวม:", size: "xs", color: "#8e8e99", flex: 3 },
                   {
                     type: "text",
-                    text: formatFeeDisplay(booking.total_price_thb, booking.meeting_type),
+                    text: formatFeeDisplay(groupFoodTotal(booking), booking.meeting_type),
                     size: "xs",
                     color: "#582c83",
                     flex: 5,

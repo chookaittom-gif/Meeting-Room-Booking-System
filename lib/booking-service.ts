@@ -311,8 +311,9 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
 /**
  * Multi-day booking: one row per day (same time window), linked by booking_group_id
  * (= id of the day-1 row). Day 1 keeps request_key/booking_code; later days get
- * `${key}#N` / `${code}-DN` to satisfy the UNIQUE columns. Food items and total_price_thb
- * live on day 1 only; room fee + deposit are per day. All-or-nothing: if any day
+ * `${key}#N` / `${code}-DN` to satisfy the UNIQUE columns. Every day row carries its own
+ * food items, total_price_thb, room fee and deposit (food quantity is per day), so reports sum
+ * naturally; the group total is the day-1 amounts x days. All-or-nothing: if any day
  * conflicts, the whole group is rejected (rows inserted by a racing request are removed).
  */
 async function createMultiDayBooking(
@@ -365,10 +366,12 @@ async function createMultiDayBooking(
   `;
 
   const inserts = [];
+  const rowIds: string[] = [];
   for (let i = 0; i < days; i++) {
     const { s, e } = range(i);
+    rowIds.push(i === 0 ? leadId : crypto.randomUUID());
     inserts.push(db.prepare(insertSql).bind(
-      i === 0 ? leadId : crypto.randomUUID(),
+      rowIds[i],
       i === 0 ? payload.request_key : `${payload.request_key}#${i + 1}`,
       i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
       payload.room_id,
@@ -386,7 +389,7 @@ async function createMultiDayBooking(
       payload.equipment_needed || null,
       s,
       e,
-      i === 0 ? total : 0,
+      total,
       roomFee,
       deposit,
       now,
@@ -415,13 +418,15 @@ async function createMultiDayBooking(
   }
 
   const batchStmts = [];
-  for (const item of detailedItems) {
-    batchStmts.push(
-      db.prepare(`
-        INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).bind(crypto.randomUUID(), leadId, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal)
-    );
+  for (const rowId of rowIds) {
+    for (const item of detailedItems) {
+      batchStmts.push(
+        db.prepare(`
+          INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).bind(crypto.randomUUID(), rowId, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal)
+      );
+    }
   }
   const historyId = crypto.randomUUID();
   batchStmts.push(

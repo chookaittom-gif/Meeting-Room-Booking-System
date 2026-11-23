@@ -69,14 +69,16 @@ describe('Phase 12: multi-day consecutive booking', () => {
     expect(all.every((r) => r.deposit_thb === all[0].deposit_thb)).toBe(true);
   });
 
-  it('12.2 keeps food items and food total on day 1 only', async () => {
-    const { booking } = await createBookingAtomic(db, payload());
+  it('12.2 repeats food items and food total on every day (quantity is per day)', async () => {
+    await createBookingAtomic(db, payload());
     const all = await rows();
     expect(all[0].total_price_thb).toBeGreaterThan(0);
-    expect(all[1].total_price_thb).toBe(0);
-    const items = (await db.prepare('SELECT booking_id FROM booking_items').all<any>()).results ?? [];
-    expect(items.length).toBeGreaterThan(0);
-    expect(items.every((i) => i.booking_id === booking.id)).toBe(true);
+    expect(all.every((r) => r.total_price_thb === all[0].total_price_thb)).toBe(true);
+    for (const r of all) {
+      const items = (await db.prepare('SELECT quantity FROM booking_items WHERE booking_id = ?').bind(r.id).all<any>()).results ?? [];
+      expect(items).toHaveLength(1);
+      expect(items[0].quantity).toBe(10);
+    }
   });
 
   it('12.3 rejects the whole group when any day conflicts and inserts nothing', async () => {

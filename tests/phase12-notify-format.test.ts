@@ -74,6 +74,24 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     }
   });
 
+  it('12.28 approved messages multiply the per-day food total by days and label items per day', () => {
+    const b = multi({ items: [{ item_code: 'lunch_set', item_name: 'ชุดอาหาร', quantity: 50, subtotal: 1500 }] });
+    const tg = approvedText(b);
+    const flex = JSON.stringify(buildLineFlexMessage(b));
+    for (const text of [tg, flex]) {
+      expect(text).toContain('4,500'); // 1,500 x 3 days
+      expect(text).toContain('ต่อวัน × 3 วัน');
+    }
+  });
+
+  it('12.29 single-day approved message keeps the plain food total and item text', () => {
+    const b = base({ items: [{ item_code: 'lunch_set', item_name: 'ชุดอาหาร', quantity: 50, subtotal: 1500 }] });
+    for (const text of [approvedText(b), JSON.stringify(buildLineFlexMessage(b))]) {
+      expect(text).toContain('1,500');
+      expect(text).not.toContain('ต่อวัน');
+    }
+  });
+
   it('12.24 Telegram single-day text has no multi-day lines', () => {
     for (const text of [pendingText(base({ status: 'pending' })), approvedText(base())]) {
       expect(text).not.toContain('วัน)');

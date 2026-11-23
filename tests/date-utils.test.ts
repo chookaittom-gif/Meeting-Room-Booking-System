@@ -52,3 +52,13 @@ describe("Date Utilities - Thai Buddhist Era", () => {
     expect(formatThaiEpochDate(epochSec, false)).toBe("31 ต.ค. 2569");
   });
 });
+
+import { baseBookingCode } from "../lib/types";
+
+describe("baseBookingCode", () => {
+  it("strips the per-day suffix of multi-day rows only", () => {
+    expect(baseBookingCode("BK-202611-AB12")).toBe("BK-202611-AB12");
+    expect(baseBookingCode("BK-202611-AB12-D2")).toBe("BK-202611-AB12");
+    expect(baseBookingCode("BK-202611-AB12-D5")).toBe("BK-202611-AB12");
+  });
+});
