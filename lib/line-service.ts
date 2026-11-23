@@ -1,3 +1,5 @@
+import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
+
 export interface BookingWithDetails {
   id: string;
   booking_code: string;
@@ -22,7 +24,10 @@ export interface BookingWithDetails {
   deposit_thb?: number;
   day_index?: number;
   days_total?: number;
+  booking_group_id?: string | null;
   items?: { item_code: string; item_name: string; quantity: number; subtotal: number }[];
+  day_menus?: DayMenu[];
+  group_food_total_thb?: number;
 }
 
 export const ROOM_NAMES: Record<string, string> = {
@@ -104,19 +109,56 @@ export function formatMultiDayFeeLine(b: { days_total?: number; room_fee_thb?: n
   const days = b.days_total ?? 1;
   if (days <= 1 || !b.room_fee_thb) return null;
   const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
-  return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht(b.deposit_thb ?? 0)} (ครั้งเดียว)`;
+  return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht(b.deposit_thb ?? 0)} (ครั้งเดียว) · 50% ของค่าห้อง 1 วัน`;
 }
 
-// Food quantity/total are stored per day; multi-day messages show "ต่อวัน × N วัน" and the group total.
-export function formatCateringText(b: { items?: { item_name: string; quantity: number }[]; days_total?: number }): string {
+// Food quantity/total are stored per day. Identical menus: "ต่อวัน × N วัน"; different menus: one line per day.
+export function formatCateringText(b: {
+  items?: { item_name: string; quantity: number }[];
+  days_total?: number;
+  day_menus?: DayMenu[];
+}): string {
+  if (b.day_menus && menusDiffer(b.day_menus)) {
+    return b.day_menus
+      .map((m) => {
+        const text = m.items.length > 0 ? m.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ") : "ไม่มีอาหาร/เครื่องดื่ม";
+        return `วันที่ ${m.day_index}: ${text}`;
+      })
+      .join("\n");
+  }
   if (!b.items || b.items.length === 0) return "ไม่ระบุอาหาร/เครื่องดื่ม";
   const days = b.days_total ?? 1;
   const text = b.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ");
   return days > 1 ? `${text} ต่อวัน × ${days} วัน` : text;
 }
 
-export function groupFoodTotal(b: { total_price_thb: number; days_total?: number }): number {
-  return b.total_price_thb * (b.days_total && b.days_total > 1 ? b.days_total : 1);
+export { groupFoodTotal, menusDiffer };
+export type { DayMenu };
+
+/**
+ * Multi-day only: loads every day's menu for the group and sets `day_menus` + `group_food_total_thb`
+ * on the given (lead or any day) booking. No-op for single-day bookings.
+ */
+export async function attachGroupMenus(
+  db: D1Database,
+  booking: { id: string; booking_group_id?: string | null; days_total?: number; day_menus?: DayMenu[]; group_food_total_thb?: number }
+): Promise<void> {
+  if ((booking.days_total ?? 1) <= 1) return;
+  const leadId = booking.booking_group_id ?? booking.id;
+  const rows = await db
+    .prepare("SELECT id, day_index, total_price_thb FROM bookings WHERE id = ? OR booking_group_id = ? ORDER BY day_index")
+    .bind(leadId, leadId)
+    .all<{ id: string; day_index: number; total_price_thb: number }>();
+  const menus: DayMenu[] = [];
+  for (const r of rows.results ?? []) {
+    const items = await db
+      .prepare("SELECT item_code, item_name, quantity, subtotal FROM booking_items WHERE booking_id = ?")
+      .bind(r.id)
+      .all<DayMenu["items"][number]>();
+    menus.push({ day_index: r.day_index ?? menus.length + 1, total_price_thb: r.total_price_thb ?? 0, items: items.results ?? [] });
+  }
+  booking.day_menus = menus;
+  booking.group_food_total_thb = menus.reduce((sum, m) => sum + m.total_price_thb, 0);
 }
 
 // ponytail: single fee formatter for both LINE Flex & Telegram messages
@@ -780,6 +822,7 @@ export async function sendLineApprovedNotification(
       .all<{ item_code: string; item_name: string; quantity: number; subtotal: number }>();
 
     booking.items = items.results || [];
+    await attachGroupMenus(db, booking);
 
     // 3. Get secrets
     const { token, groupId } = await getLineCredentials();
@@ -847,6 +890,7 @@ export async function sendLinePendingNotification(
     if (!booking) {
       return { success: false, error: `Booking not found: ${bookingId}` };
     }
+    await attachGroupMenus(db, booking);
 
     // Lazily reuse (or create) the queue row for this pending push — the OLDEST
     // row per booking (approval inserts its own later, read newest-first).

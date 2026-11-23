@@ -162,6 +162,8 @@ export interface CreateBookingPayload {
   ends_at: number;   // UTC epoch seconds
   days?: number;     // consecutive days (same time window each day); default 1
   items: BookingInputItem[];
+  /** Optional per-day menus for multi-day bookings (length must equal `days`). When absent, `items` is used for every day. */
+  items_by_day?: BookingInputItem[][];
 }
 
 export interface BookingRecord {

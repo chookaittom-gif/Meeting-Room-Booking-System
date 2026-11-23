@@ -23,7 +23,8 @@ export default function BookingSuccessPage() {
   const hasRoomFee = typeof booking?.room_fee_thb === "number" && booking.room_fee_thb > 0;
   const roomFeeTotal = (booking?.room_fee_thb || 0) * days;
   const depositTotal = booking?.deposit_thb || 0; // deposit is charged once
-  const foodTotal = (booking?.total_price_thb || 0) * days; // food is stored per day
+  // Food is stored per day; the API sends the sum of every day's own total (menus may differ per day).
+  const foodTotal: number = typeof booking?.group_food_total_thb === "number" ? booking.group_food_total_thb : (booking?.total_price_thb || 0) * days;
   const grandTotal = roomFeeTotal + foodTotal;
 
   return (
@@ -65,7 +66,7 @@ export default function BookingSuccessPage() {
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
                 <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : "ค่าห้องจ่ายรายวัน:"}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
-                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50%):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span> {days === 1 && <span className="text-xs text-[#8c8c96]">(*วางเงินประกันครึ่งนึงของค่าห้อง)</span>}</p>
+                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span></p>
                 {foodTotal > 0 && (
                   <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {foodTotal.toLocaleString()} บาท</p>
                 )}
@@ -77,6 +78,15 @@ export default function BookingSuccessPage() {
           </div>
         </div>
       )}
+
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 text-left text-xs sm:text-sm text-amber-900 space-y-1.5">
+        <p className="font-bold">ขั้นตอนต่อไป</p>
+        <ul className="list-disc pl-5 space-y-1 leading-relaxed">
+          <li>เจ้าหน้าที่จะตรวจสอบคำขอและติดต่อกลับทาง LINE หรือโทรศัพท์ตามข้อมูลที่ท่านให้ไว้</li>
+          <li>เจ้าหน้าที่จะแจ้งวิธีการและกำหนดเวลาชำระเงินประกันให้ท่านเมื่อติดต่อกลับ</li>
+          <li>หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิงการจอง</li>
+        </ul>
+      </div>
 
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
         <Link

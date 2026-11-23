@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatThaiDateString, formatThaiEpochDate, formatThaiEpochTime, addDaysToDateStr, countBookingDays, isOvertimeRange } from "../lib/date-utils";
+import { formatThaiDateString, formatThaiEpochDate, formatThaiEpochTime, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "../lib/date-utils";
 
 describe("Date Utilities - multi-day booking helpers", () => {
   it("addDaysToDateStr moves across month/year boundaries", () => {
@@ -23,6 +23,18 @@ describe("Date Utilities - multi-day booking helpers", () => {
     expect(isOvertimeRange("08:30", "16:30")).toBe(false);
     expect(isOvertimeRange("08:00", "12:00")).toBe(true);
     expect(isOvertimeRange("13:00", "17:00")).toBe(true);
+  });
+
+  it("spansWeekend detects Saturday/Sunday inside the range", () => {
+    // 2026-11-24 Tue .. 2026-11-26 Thu -> no weekend
+    expect(spansWeekend("2026-11-24", "2026-11-26")).toBe(false);
+    // Thu 26 .. Mon 30 -> includes Sat 28 / Sun 29
+    expect(spansWeekend("2026-11-26", "2026-11-30")).toBe(true);
+    // single Saturday
+    expect(spansWeekend("2026-11-28", "2026-11-28")).toBe(true);
+    // invalid / reversed range
+    expect(spansWeekend("2026-11-30", "2026-11-26")).toBe(false);
+    expect(spansWeekend("bad", "2026-11-26")).toBe(false);
   });
 });
 

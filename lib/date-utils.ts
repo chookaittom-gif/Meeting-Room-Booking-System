@@ -76,6 +76,18 @@ export function countBookingDays(startDate: string, endDate: string): number {
   return diff < 0 ? 0 : diff + 1;
 }
 
+/** True when any day in [startDate, endDate] (YYYY-MM-DD, inclusive) is a Saturday or Sunday. */
+export function spansWeekend(startDate: string, endDate: string): boolean {
+  const days = countBookingDays(startDate, endDate);
+  if (days < 1) return false;
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  for (let i = 0; i < days; i++) {
+    const dow = new Date(Date.UTC(sy, sm - 1, sd + i)).getUTCDay();
+    if (dow === 0 || dow === 6) return true;
+  }
+  return false;
+}
+
 /** True when HH:mm range falls outside office hours 08:30–16:30 ("นอกเวลาราชการ"). */
 export function isOvertimeRange(startHHmm: string, endHHmm: string): boolean {
   const mins = (t: string) => {

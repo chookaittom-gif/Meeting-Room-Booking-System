@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { verifySessionToken } from "@/lib/auth";
+import { attachGroupMenus } from "@/lib/line-service";
 
 export async function GET(req: NextRequest) {
   try {
@@ -58,6 +59,7 @@ export async function GET(req: NextRequest) {
     for (const b of bookings) {
       const itemsRes = await db.prepare("SELECT * FROM booking_items WHERE booking_id = ?").bind(b.id).all();
       b.items = itemsRes.results || [];
+      await attachGroupMenus(db, b); // multi-day: day_menus + group_food_total_thb
 
       const historyRes = await db.prepare("SELECT * FROM booking_status_history WHERE booking_id = ? ORDER BY changed_at ASC").bind(b.id).all();
       b.history = historyRes.results || [];

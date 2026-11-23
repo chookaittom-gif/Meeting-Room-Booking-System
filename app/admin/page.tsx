@@ -8,6 +8,7 @@ import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { AdminUserManagementModal } from "@/app/components/AdminUserManagementModal";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
+import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import {
   ShieldCheck,
   LogOut,
@@ -628,7 +629,29 @@ export default function AdminDashboardPage() {
                       <span className="text-gray-300">•</span>
                       <span>ผังโต๊ะ: <strong className="text-[#1e1e24]">{b.table_layout}</strong></span>
                     </div>
-                    {b.items && b.items.length > 0 && (
+                    {menusDiffer(b.day_menus) && (
+                      <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs space-y-1.5">
+                        <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                          <Utensils className="w-3.5 h-3.5 text-amber-700" />
+                          <span>อาหาร/เครื่องดื่ม (เมนูต่างกันรายวัน):</span>
+                        </div>
+                        {b.day_menus.map((m: any) => (
+                          <div key={m.day_index} className="flex flex-wrap items-center gap-1.5">
+                            <strong className="text-amber-900">วันที่ {m.day_index}:</strong>
+                            {m.items.length === 0 ? (
+                              <span className="text-amber-800/80">ไม่มีอาหาร/เครื่องดื่ม</span>
+                            ) : (
+                              m.items.map((item: any, idx: number) => (
+                                <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-950 font-medium">
+                                  {item.item_name} <strong className="ml-1 text-amber-800">× {item.quantity}</strong>
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {!menusDiffer(b.day_menus) && b.items && b.items.length > 0 && (
                       <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs">
                         <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-1">
                           <Utensils className="w-3.5 h-3.5 text-amber-700" />
@@ -672,21 +695,21 @@ export default function AdminDashboardPage() {
                             <span className="text-amber-800 font-medium">เงินประกัน (50%):</span>
                             <span className="font-bold text-amber-700">{(b.deposit_thb || 0).toLocaleString()} บาท{(b.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
                           </div>
-                          {b.total_price_thb > 0 && (
+                          {groupFoodTotal(b) > 0 && (
                             <div className="flex justify-between items-center text-xs">
-                              <span className="text-[#595963]">{(b.days_total || 1) > 1 ? `ค่าอาหาร/เครื่องดื่ม (${b.total_price_thb.toLocaleString()} × ${b.days_total} วัน):` : "ค่าอาหาร/เครื่องดื่ม:"}</span>
-                              <span className="font-semibold text-[#1e1e24]">{(b.total_price_thb * (b.days_total || 1)).toLocaleString()} บาท</span>
+                              <span className="text-[#595963]">{(b.days_total || 1) > 1 ? (menusDiffer(b.day_menus) ? `ค่าอาหาร/เครื่องดื่ม (รวม ${b.days_total} วัน):` : `ค่าอาหาร/เครื่องดื่ม (${b.total_price_thb.toLocaleString()} × ${b.days_total} วัน):`) : "ค่าอาหาร/เครื่องดื่ม:"}</span>
+                              <span className="font-semibold text-[#1e1e24]">{groupFoodTotal(b).toLocaleString()} บาท</span>
                             </div>
                           )}
                           <div className="flex justify-between items-center font-bold pt-1 border-t border-dashed border-[#e6e2ea]">
                             <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น:</span>
-                            <span className="text-[#582c83] text-sm font-black">{((b.room_fee_thb + (b.total_price_thb || 0)) * (b.days_total || 1)).toLocaleString()} บาท</span>
+                            <span className="text-[#582c83] text-sm font-black">{(b.room_fee_thb * (b.days_total || 1) + groupFoodTotal(b)).toLocaleString()} บาท</span>
                           </div>
                         </>
                       ) : (
                         <div className="flex justify-between items-center font-bold">
                           <span className="text-[#595963]">ยอดรวม (VAT):</span>
-                          <span className="text-[#582c83] text-sm font-black">{((b.total_price_thb || 0) * (b.days_total || 1)).toLocaleString()} บาท</span>
+                          <span className="text-[#582c83] text-sm font-black">{groupFoodTotal(b).toLocaleString()} บาท</span>
                         </div>
                       )}
                     </div>
@@ -889,15 +912,15 @@ export default function AdminDashboardPage() {
                   <span className="text-amber-800 font-medium">เงินประกันการจองห้อง (50%):</span>
                   <span className="font-bold text-amber-700">{(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{(selectedBookingDetails.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
                 </div>
-                {selectedBookingDetails.total_price_thb > 0 && (
+                {groupFoodTotal(selectedBookingDetails) > 0 && (
                   <div className="flex justify-between items-center">
-                    <span className="text-[#595963]">{(selectedBookingDetails.days_total || 1) > 1 ? `ค่าอาหารและเครื่องดื่ม (${selectedBookingDetails.total_price_thb.toLocaleString()} × ${selectedBookingDetails.days_total} วัน):` : "ค่าอาหารและเครื่องดื่ม:"}</span>
-                    <span className="font-bold text-[#1e1e24]">{(selectedBookingDetails.total_price_thb * (selectedBookingDetails.days_total || 1)).toLocaleString()} บาท</span>
+                    <span className="text-[#595963]">{(selectedBookingDetails.days_total || 1) > 1 ? (menusDiffer(selectedBookingDetails.day_menus) ? `ค่าอาหารและเครื่องดื่ม (รวม ${selectedBookingDetails.days_total} วัน):` : `ค่าอาหารและเครื่องดื่ม (${selectedBookingDetails.total_price_thb.toLocaleString()} × ${selectedBookingDetails.days_total} วัน):`) : "ค่าอาหารและเครื่องดื่ม:"}</span>
+                    <span className="font-bold text-[#1e1e24]">{groupFoodTotal(selectedBookingDetails).toLocaleString()} บาท</span>
                   </div>
                 )}
                 <div className="pt-2 border-t border-[#e6e2ea] flex justify-between items-center text-sm font-black">
                   <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
-                  <span className="text-[#582c83]">{((selectedBookingDetails.room_fee_thb + (selectedBookingDetails.total_price_thb || 0)) * (selectedBookingDetails.days_total || 1)).toLocaleString()} บาท</span>
+                  <span className="text-[#582c83]">{(selectedBookingDetails.room_fee_thb * (selectedBookingDetails.days_total || 1) + groupFoodTotal(selectedBookingDetails)).toLocaleString()} บาท</span>
                 </div>
               </div>
             ) : null}
@@ -905,7 +928,37 @@ export default function AdminDashboardPage() {
             {/* Food items */}
             <div className="space-y-2">
               <h4 className="font-bold text-xs text-[#582c83]">รายการอาหารและเครื่องดื่ม</h4>
-              {!selectedBookingDetails.items || selectedBookingDetails.items.length === 0 ? (
+              {menusDiffer(selectedBookingDetails.day_menus) ? (
+                <div className="space-y-3">
+                  {selectedBookingDetails.day_menus.map((m: any) => (
+                    <div key={m.day_index} className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-xs">
+                      <div className="bg-[#f5f0fa] text-[#582c83] font-bold px-3 py-2 flex justify-between border-b border-[#e6e2ea]">
+                        <span>วันที่ {m.day_index}</span>
+                        <span>{(m.total_price_thb || 0).toLocaleString()} บาท</span>
+                      </div>
+                      {m.items.length === 0 ? (
+                        <p className="px-3 py-2.5 text-gray-500 italic">ไม่มีอาหารและเครื่องดื่ม</p>
+                      ) : (
+                        <table className="w-full text-left">
+                          <tbody className="divide-y divide-[#e6e2ea]">
+                            {m.items.map((it: any, idx: number) => (
+                              <tr key={idx}>
+                                <td className="py-2 px-3 font-medium text-[#1e1e24]">{it.item_name}</td>
+                                <td className="py-2 px-3 text-center text-[#595963]">{it.quantity}</td>
+                                <td className="py-2 px-3 text-right font-bold text-[#1e1e24]">{it.subtotal.toLocaleString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  ))}
+                  <div className="flex justify-between px-3 py-2 rounded-2xl bg-[#faf8fd] border border-[#e6e2ea] text-xs font-bold">
+                    <span className="text-gray-600">ยอดรวมอาหารทุกวัน (VAT):</span>
+                    <span className="text-[#582c83] font-black">{groupFoodTotal(selectedBookingDetails).toLocaleString()} บาท</span>
+                  </div>
+                </div>
+              ) : !selectedBookingDetails.items || selectedBookingDetails.items.length === 0 ? (
                 <p className="text-xs text-gray-500 italic p-3 bg-gray-50 rounded-2xl border border-gray-100">ไม่มีรายการอาหารและเครื่องดื่ม</p>
               ) : (
                 <div className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-xs">

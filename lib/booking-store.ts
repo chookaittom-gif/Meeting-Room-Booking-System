@@ -37,6 +37,19 @@ export interface BookingFormData {
   // Step 4 (Snacks)
   wants_snacks: boolean;
   snack_items: Record<string, number>;
+
+  // Multi-day only: when per_day_menu is on, day_menus[i] is the menu of day i+1
+  // (the four fields above stay as the shared menu used when it is off).
+  per_day_menu: boolean;
+  day_menus: DayMenuForm[];
+}
+
+/** Food choices (lunch + snacks) of one booked day. */
+export interface DayMenuForm {
+  wants_lunch: boolean;
+  lunch_items: Record<string, number>;
+  wants_snacks: boolean;
+  snack_items: Record<string, number>;
 }
 
 const STORAGE_KEY = "suan_dusit_booking_draft_v1";
@@ -77,6 +90,8 @@ export function getDefaultFormData(): BookingFormData {
     lunch_items: {},
     wants_snacks: false,
     snack_items: {},
+    per_day_menu: false,
+    day_menus: [],
   };
 }
 

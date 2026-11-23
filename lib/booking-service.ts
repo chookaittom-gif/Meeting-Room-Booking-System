@@ -105,9 +105,18 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('สามารถจองล่วงหน้าได้ไม่เกิน 30 วัน');
   }
 
-  // Items validation
-  if (payload.items && payload.items.length > 0) {
-    for (const item of payload.items) {
+  // Per-day menus (multi-day only): one item list per booked day
+  if (payload.items_by_day !== undefined) {
+    if (days <= 1 || !Array.isArray(payload.items_by_day) || payload.items_by_day.length !== days) {
+      throw new ValidationError('รายการอาหารรายวันต้องมีจำนวนเท่ากับจำนวนวันที่จอง');
+    }
+  }
+
+  // Items validation (shared list + every per-day list)
+  for (const list of [payload.items, ...(payload.items_by_day ?? [])]) {
+    if (!list || list.length === 0) continue;
+    if (!Array.isArray(list)) throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
+    for (const item of list) {
       if (!FOOD_CATALOG[item.item_code]) {
         throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item.item_code}`);
       }
@@ -343,7 +352,10 @@ async function createMultiDayBooking(
   const pre = await findBusy();
   if (pre.length > 0) throw new BookingConflictError(conflictMsg, pre);
 
-  const { total, detailedItems } = calculateTotalPrice(payload.items || []);
+  // Menu per day: `items_by_day[i]` when provided, otherwise the shared `items` for every day.
+  const dayCalcs = Array.from({ length: days }, (_, i) =>
+    calculateTotalPrice((payload.items_by_day ? payload.items_by_day[i] : payload.items) || [])
+  );
   const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
   const leadId = crypto.randomUUID();
   const bookingCode = generateBookingCode();
@@ -390,7 +402,7 @@ async function createMultiDayBooking(
       payload.equipment_needed || null,
       s,
       e,
-      total,
+      dayCalcs[i].total,
       roomFee,
       i === 0 ? deposit : 0, // deposit is charged once (day 1)
       now,
@@ -419,8 +431,9 @@ async function createMultiDayBooking(
   }
 
   const batchStmts = [];
-  for (const rowId of rowIds) {
-    for (const item of detailedItems) {
+  for (let d = 0; d < rowIds.length; d++) {
+    const rowId = rowIds[d];
+    for (const item of dayCalcs[d].detailedItems) {
       batchStmts.push(
         db.prepare(`
           INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)

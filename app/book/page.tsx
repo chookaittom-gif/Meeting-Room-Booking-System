@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems } from "@/lib/booking-store";
-import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
+import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm } from "@/lib/booking-store";
+import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS } from "@/lib/types";
@@ -24,6 +24,7 @@ export default function BookingWizardPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  const [activeDay, setActiveDay] = useState(0); // day tab shown in steps 3-4 when menus are set per day
   const [clash, setClash] = useState<{ conflicts: BusyRange[]; slots: FreeSlot[]; otherRoomId: string | null } | null>(null);
 
   // Prefill room from ?room= query (e.g. /book?room=floor7 from homepage CTA)
@@ -49,6 +50,68 @@ export default function BookingWizardPage() {
   const roomDeposit = roomFeeInfo?.deposit ?? 0;
   const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;
   const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
+  const hasWeekend = bookingDays > 1 && spansWeekend(formData.booking_date, formData.end_date);
+
+  // ---- Menus: one shared menu, or one menu per booked day (multi-day only) ----
+  const perDay = formData.per_day_menu && bookingDays > 1;
+  const sharedMenu: DayMenuForm = {
+    wants_lunch: formData.wants_lunch,
+    lunch_items: formData.lunch_items,
+    wants_snacks: formData.wants_snacks,
+    snack_items: formData.snack_items,
+  };
+  const menuForDay = (i: number): DayMenuForm => (perDay ? formData.day_menus[i] ?? sharedMenu : sharedMenu);
+  const dayCount = Math.max(1, bookingDays);
+  const currentDay = Math.min(activeDay, dayCount - 1);
+  const menu = menuForDay(currentDay);
+
+  // Edit the menu being shown (the shared one, or the active day's)
+  const patchMenu = (patch: Partial<DayMenuForm>) => {
+    if (!perDay) {
+      updateFormData(patch);
+      return;
+    }
+    const next = Array.from({ length: dayCount }, (_, i) => menuForDay(i));
+    next[currentDay] = { ...next[currentDay], ...patch };
+    updateFormData({ day_menus: next });
+  };
+
+  const setPerDayMenu = (on: boolean) => {
+    if (on) {
+      // Start every day from the shared menu so nothing is lost
+      updateFormData({ per_day_menu: true, day_menus: Array.from({ length: dayCount }, () => ({ ...sharedMenu })) });
+    } else {
+      // Back to one menu for all days: keep day 1's choices
+      const first = formData.day_menus[0] ?? sharedMenu;
+      updateFormData({ per_day_menu: false, day_menus: [], ...first });
+      setActiveDay(0);
+    }
+  };
+
+  const copyMenuFromPreviousDay = () => {
+    if (!perDay || currentDay === 0) return;
+    const next = Array.from({ length: dayCount }, (_, i) => menuForDay(i));
+    next[currentDay] = JSON.parse(JSON.stringify(next[currentDay - 1]));
+    updateFormData({ day_menus: next });
+  };
+
+  const itemsOfMenu = (m: DayMenuForm) => {
+    const items: { item: FoodItemCatalog; qty: number; subtotal: number }[] = [];
+    const push = (map: Record<string, number>) => {
+      for (const [code, qty] of Object.entries(map)) {
+        if (qty > 0 && FOOD_CATALOG[code]) {
+          const item = FOOD_CATALOG[code];
+          items.push({ item, qty, subtotal: item.unitPrice * qty });
+        }
+      }
+    };
+    if (m.wants_lunch) push(m.lunch_items);
+    if (m.wants_snacks) push(m.snack_items);
+    return items;
+  };
+  const dayItems = Array.from({ length: dayCount }, (_, i) => itemsOfMenu(menuForDay(i)));
+  const dayFoodTotals = dayItems.map((list) => list.reduce((sum, i) => sum + i.subtotal, 0));
+  const foodGrandTotal = dayFoodTotals.reduce((sum, t) => sum + t, 0);
 
   // Validate current step before advancing
   const validateStep = (step: number): boolean => {
@@ -120,20 +183,21 @@ export default function BookingWizardPage() {
       }
     }
 
-    if (step === 3 && formData.wants_lunch) {
-      // If wants lunch, at least one lunch item with quantity > 0 must be selected
-      const selected = Object.entries(formData.lunch_items).filter(([_, qty]) => qty > 0);
-      if (selected.length === 0) {
-        setErrorMsg("ท่านเลือกประสงค์อาหารกลางวัน กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'");
-        return false;
-      }
-    }
-
-    if (step === 4 && formData.wants_snacks) {
-      const selected = Object.entries(formData.snack_items).filter(([_, qty]) => qty > 0);
-      if (selected.length === 0) {
-        setErrorMsg("ท่านเลือกประสงค์อาหารว่าง กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'");
-        return false;
+    if (step === 3 || step === 4) {
+      // Every booked day must be consistent: "wants" => at least one item with quantity > 0
+      for (let i = 0; i < dayCount; i++) {
+        const m = menuForDay(i);
+        const dayLabel = perDay ? ` ของวันที่ ${i + 1}` : "";
+        if (step === 3 && m.wants_lunch && !Object.values(m.lunch_items).some((qty) => qty > 0)) {
+          setErrorMsg(`ท่านเลือกประสงค์อาหารกลางวัน${dayLabel} กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'`);
+          if (perDay) setActiveDay(i);
+          return false;
+        }
+        if (step === 4 && m.wants_snacks && !Object.values(m.snack_items).some((qty) => qty > 0)) {
+          setErrorMsg(`ท่านเลือกประสงค์อาหารว่าง${dayLabel} กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'`);
+          if (perDay) setActiveDay(i);
+          return false;
+        }
       }
     }
 
@@ -209,31 +273,75 @@ export default function BookingWizardPage() {
   };
 
   // Calculate price summary
-  const getSelectedItems = () => {
-    const items: { item: FoodItemCatalog; qty: number; subtotal: number }[] = [];
-    if (formData.wants_lunch) {
-      for (const [code, qty] of Object.entries(formData.lunch_items)) {
-        if (qty > 0 && FOOD_CATALOG[code]) {
-          const item = FOOD_CATALOG[code];
-          items.push({ item, qty, subtotal: item.unitPrice * qty });
-        }
-      }
-    }
-    if (formData.wants_snacks) {
-      for (const [code, qty] of Object.entries(formData.snack_items)) {
-        if (qty > 0 && FOOD_CATALOG[code]) {
-          const item = FOOD_CATALOG[code];
-          items.push({ item, qty, subtotal: item.unitPrice * qty });
-        }
-      }
-    }
-    return items;
-  };
+  // (itemsOfMenu / dayItems / dayFoodTotals / foodGrandTotal are defined above, next to the menu helpers)
+  const selectedItemsList = dayItems[0]; // shared menu, or day 1's menu when menus are set per day
+  const totalPrice = dayFoodTotals[0];
+  const grandTotalPrice = roomDailyFee * bookingDays + foodGrandTotal;
+  const perDayNote =
+    bookingDays > 1
+      ? perDay
+        ? `กำหนดเมนูแยกแต่ละวัน — กำลังเลือกเมนูของวันที่ ${currentDay + 1} จาก ${bookingDays} วัน`
+        : `เมนูที่เลือกจะใช้เหมือนกันทุกวัน (จำนวนที่เลือกคือ "ต่อวัน" และคูณ ${bookingDays} วัน)`
+      : "";
 
-  const selectedItemsList = getSelectedItems();
-  const totalPrice = selectedItemsList.reduce((sum, i) => sum + i.subtotal, 0);
-  const grandTotalPrice = (roomDailyFee + totalPrice) * bookingDays;
-  const perDayNote = bookingDays > 1 ? `จำนวนที่เลือกคือ "ต่อวัน" และจะคูณ ${bookingDays} วัน` : "";
+  // Shown at the top of steps 3-4 for multi-day bookings: same menu every day, or one menu per day
+  const dayMenuControls =
+    bookingDays > 1 ? (
+      <div className="rounded-2xl border border-[#e6e2ea] bg-[#faf7fd] p-4 space-y-3">
+        <label className="flex items-start gap-3 text-xs sm:text-sm font-bold text-[#1e1e24] cursor-pointer min-h-[44px]">
+          <input
+            type="checkbox"
+            checked={perDay}
+            onChange={(e) => setPerDayMenu(e.target.checked)}
+            className="w-5 h-5 mt-0.5 accent-[#582c83] shrink-0"
+          />
+          <span>
+            กำหนดเมนูแยกแต่ละวัน
+            <span className="block text-xs font-medium text-[#595963] mt-0.5">
+              เลือกเมื่อเมนูหรืองบอาหารแต่ละวันไม่เท่ากัน (ถ้าไม่เลือก เมนูเดียวกันจะใช้ทุกวัน)
+            </span>
+          </span>
+        </label>
+
+        {perDay && (
+          <>
+            <div role="tablist" aria-label="เลือกวันที่ต้องการกำหนดเมนู" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+              {Array.from({ length: dayCount }, (_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === currentDay}
+                  onClick={() => setActiveDay(i)}
+                  className={`shrink-0 min-h-[44px] min-w-[104px] px-3 py-1.5 rounded-xl border text-left transition-colors ${
+                    i === currentDay
+                      ? "bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] text-white border-transparent shadow-xs"
+                      : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:bg-[#faf7fd]"
+                  }`}
+                >
+                  <span className="block text-xs font-black">วันที่ {i + 1}</span>
+                  <span className={`block text-[11px] whitespace-nowrap ${i === currentDay ? "text-white/85" : "text-[#595963]"}`}>
+                    {formatThaiDateString(addDaysToDateStr(formData.booking_date, i))}
+                  </span>
+                  <span className={`block text-[11px] font-bold ${i === currentDay ? "text-white" : "text-[#582c83]"}`}>
+                    {dayFoodTotals[i] > 0 ? `${dayFoodTotals[i].toLocaleString()} บาท` : "ไม่มีอาหาร"}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {currentDay > 0 && (
+              <button
+                type="button"
+                onClick={copyMenuFromPreviousDay}
+                className="inline-flex items-center min-h-[44px] px-4 py-2 rounded-xl border border-[#582c83]/30 bg-white text-[#582c83] text-xs font-bold hover:bg-[#f5f0fa] transition-colors"
+              >
+                คัดลอกเมนูจากวันที่ {currentDay}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    ) : null;
 
   // Submit to Server
   const handleSubmit = async () => {
@@ -247,10 +355,8 @@ export default function BookingWizardPage() {
     const startsAt = toEpochSeconds(formData.booking_date, formData.start_time);
     const endsAt = toEpochSeconds(formData.booking_date, formData.end_time);
 
-    const itemsPayload = selectedItemsList.map((i) => ({
-      item_code: i.item.code,
-      quantity: i.qty,
-    }));
+    const toPayloadItems = (list: typeof selectedItemsList) => list.map((i) => ({ item_code: i.item.code, quantity: i.qty }));
+    const itemsPayload = toPayloadItems(selectedItemsList);
 
     const payload = {
       request_key: formData.request_key,
@@ -275,6 +381,8 @@ export default function BookingWizardPage() {
       ends_at: endsAt,
       ...(bookingDays > 1 ? { days: bookingDays } : {}),
       items: itemsPayload,
+      // Different menu per day: one item list per booked day (otherwise the server repeats `items` every day)
+      ...(perDay ? { items_by_day: dayItems.map(toPayloadItems) } : {}),
     };
 
     try {
@@ -569,11 +677,11 @@ export default function BookingWizardPage() {
                       </p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
-                      <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50%):</span>
+                      <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
                       <p className="text-lg font-black text-amber-700">
                         {roomDeposit.toLocaleString()} <span className="text-xs font-bold text-amber-800">บาท</span>
                       </p>
-                      <p className="text-xs text-[#8c8c96] font-normal">*วางเงินประกันการจองห้องครึ่งนึงของค่าห้อง</p>
+                      <p className="text-xs text-[#8c8c96] font-normal">*วางเงินประกันครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว แม้จองหลายวัน)</p>
                     </div>
                   </div>
                 )}
@@ -649,6 +757,11 @@ export default function BookingWizardPage() {
                       ? `จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`
                       : `รวม ${bookingDays} วัน • ค่าห้อง ${(roomDailyFee * bookingDays).toLocaleString()} บาท • เงินประกัน ${roomDeposit.toLocaleString()} บาท (ครั้งเดียว)`}
                   </p>
+                  {hasWeekend && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
+                      ⚠️ ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์ กรุณาติดต่อเจ้าหน้าที่ล่วงหน้าเพื่อยืนยันการเปิดให้บริการ
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -937,40 +1050,42 @@ export default function BookingWizardPage() {
               {perDayNote && <p className="text-xs sm:text-sm text-[#582c83] mt-1 font-bold">{perDayNote}</p>}
             </div>
 
+            {dayMenuControls}
+
             {/* Toggle */}
             <div className="flex gap-4">
               <label className={`flex-1 p-4 rounded-2xl border cursor-pointer text-center font-bold text-sm touch-target flex items-center justify-center gap-2 transition-colors ${
-                !formData.wants_lunch
+                !menu.wants_lunch
                   ? "bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] text-white border-transparent shadow-xs"
                   : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:bg-[#faf7fd]"
               }`}>
                 <input
                   type="radio"
                   name="wants_lunch"
-                  checked={!formData.wants_lunch}
-                  onChange={() => updateFormData({ wants_lunch: false })}
+                  checked={!menu.wants_lunch}
+                  onChange={() => patchMenu({ wants_lunch: false })}
                   className="sr-only"
                 />
                 ไม่ประสงค์อาหารกลางวัน
               </label>
 
               <label className={`flex-1 p-4 rounded-2xl border cursor-pointer text-center font-bold text-sm touch-target flex items-center justify-center gap-2 transition-colors ${
-                formData.wants_lunch
+                menu.wants_lunch
                   ? "bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] text-white border-transparent shadow-xs"
                   : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:bg-[#faf7fd]"
               }`}>
                 <input
                   type="radio"
                   name="wants_lunch"
-                  checked={formData.wants_lunch}
-                  onChange={() => updateFormData({ wants_lunch: true })}
+                  checked={menu.wants_lunch}
+                  onChange={() => patchMenu({ wants_lunch: true })}
                   className="sr-only"
                 />
                 ประสงค์อาหารกลางวัน
               </label>
             </div>
 
-            {formData.wants_lunch && (
+            {menu.wants_lunch && (
               <div className="space-y-4 pt-4 border-t border-[#e6e2ea]">
                 <p className="text-xs font-bold text-[#582c83]">
                   เลือกรายการอาหารกลางวันที่ต้องการและระบุจำนวน:
@@ -986,7 +1101,7 @@ export default function BookingWizardPage() {
                     "food_booth",
                   ].map((code) => {
                     const item = FOOD_CATALOG[code];
-                    const currentQty = formData.lunch_items[code] || 0;
+                    const currentQty = menu.lunch_items[code] || 0;
 
                     return (
                       <div
@@ -1012,9 +1127,9 @@ export default function BookingWizardPage() {
                             value={currentQty}
                             onChange={(e) => {
                               const val = Math.max(0, Number(e.target.value));
-                              updateFormData({
+                              patchMenu({
                                 lunch_items: {
-                                  ...formData.lunch_items,
+                                  ...menu.lunch_items,
                                   [code]: val,
                                 },
                               });
@@ -1044,6 +1159,8 @@ export default function BookingWizardPage() {
               {perDayNote && <p className="text-xs sm:text-sm text-[#582c83] mt-1 font-bold">{perDayNote}</p>}
             </div>
 
+            {dayMenuControls}
+
             {/* University policy disclaimer note */}
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 leading-relaxed font-medium">
               ⚠️ หมายเหตุ: &ldquo;มหาวิทยาลัยไม่อนุญาตให้นำอาหารและเครื่องดื่มจากภายนอกเข้ามารับประทานในหอประชุมโดยไม่ได้รับอนุญาต ทั้งสำหรับมหาวิทยาลัยและหน่วยงานภายนอก&rdquo;
@@ -1052,37 +1169,37 @@ export default function BookingWizardPage() {
             {/* Toggle */}
             <div className="flex gap-4">
               <label className={`flex-1 p-4 rounded-2xl border cursor-pointer text-center font-bold text-sm touch-target flex items-center justify-center gap-2 transition-colors ${
-                !formData.wants_snacks
+                !menu.wants_snacks
                   ? "bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] text-white border-transparent shadow-xs"
                   : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:bg-[#faf7fd]"
               }`}>
                 <input
                   type="radio"
                   name="wants_snacks"
-                  checked={!formData.wants_snacks}
-                  onChange={() => updateFormData({ wants_snacks: false })}
+                  checked={!menu.wants_snacks}
+                  onChange={() => patchMenu({ wants_snacks: false })}
                   className="sr-only"
                 />
                 ไม่ประสงค์อาหารว่าง
               </label>
 
               <label className={`flex-1 p-4 rounded-2xl border cursor-pointer text-center font-bold text-sm touch-target flex items-center justify-center gap-2 transition-colors ${
-                formData.wants_snacks
+                menu.wants_snacks
                   ? "bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] text-white border-transparent shadow-xs"
                   : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:bg-[#faf7fd]"
               }`}>
                 <input
                   type="radio"
                   name="wants_snacks"
-                  checked={formData.wants_snacks}
-                  onChange={() => updateFormData({ wants_snacks: true })}
+                  checked={menu.wants_snacks}
+                  onChange={() => patchMenu({ wants_snacks: true })}
                   className="sr-only"
                 />
                 ประสงค์อาหารว่างและเครื่องดื่ม
               </label>
             </div>
 
-            {formData.wants_snacks && (
+            {menu.wants_snacks && (
               <div className="space-y-4 pt-4 border-t border-[#e6e2ea]">
                 <p className="text-xs font-bold text-[#582c83]">
                   เลือกรายการของว่างและเครื่องดื่มที่ต้องการ:
@@ -1098,7 +1215,7 @@ export default function BookingWizardPage() {
                     "afternoon_tea",
                   ].map((code) => {
                     const item = FOOD_CATALOG[code];
-                    const currentQty = formData.snack_items[code] || 0;
+                    const currentQty = menu.snack_items[code] || 0;
 
                     return (
                       <div
@@ -1124,9 +1241,9 @@ export default function BookingWizardPage() {
                             value={currentQty}
                             onChange={(e) => {
                               const val = Math.max(0, Number(e.target.value));
-                              updateFormData({
+                              patchMenu({
                                 snack_items: {
-                                  ...formData.snack_items,
+                                  ...menu.snack_items,
                                   [code]: val,
                                 },
                               });
@@ -1211,11 +1328,11 @@ export default function BookingWizardPage() {
                   </div>
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
-                      ค่าอาหารและเครื่องดื่ม ({selectedItemsList.length} รายการ)
+                      ค่าอาหารและเครื่องดื่ม ({perDay ? `รวม ${bookingDays} วัน • เมนูแยกรายวัน` : `${selectedItemsList.length} รายการ`})
                     </span>
                     <span className="font-bold text-[#1e1e24]">
-                      {bookingDays > 1 ? `${totalPrice.toLocaleString()} × ${bookingDays} วัน = ` : ""}
-                      {(totalPrice * bookingDays).toLocaleString()} บาท
+                      {bookingDays > 1 && !perDay ? `${totalPrice.toLocaleString()} × ${bookingDays} วัน = ` : ""}
+                      {foodGrandTotal.toLocaleString()} บาท
                     </span>
                   </div>
                   <div className="pt-2 border-t border-[#e6e2ea] flex items-center justify-between font-black text-base">
@@ -1244,10 +1361,10 @@ export default function BookingWizardPage() {
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-amber-700" />
-                        เงินประกันการจองห้อง (50% ของค่าห้อง):
+                        เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):
                       </span>
                       <p className="text-xs text-amber-800/80">
-                        *วางเงินประกันการจองห้องครึ่งนึงของค่าห้องเพื่อยืนยันสิทธิ์การใช้งาน
+                        *วางเงินประกันครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว) เพื่อยืนยันสิทธิ์การใช้งาน
                       </p>
                     </div>
                     <span className="text-base font-black text-amber-900 sm:text-right">
@@ -1259,7 +1376,38 @@ export default function BookingWizardPage() {
             </div>
 
             {/* Itemized Food Breakdown */}
-            {selectedItemsList.length > 0 ? (
+            {perDay ? (
+              <div className="space-y-3 pt-2">
+                <span className="text-sm font-bold text-[#1e1e24]">รายละเอียดอาหารและเครื่องดื่มรายวัน</span>
+                {dayItems.map((list, i) => (
+                  <div key={i} className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-sm">
+                    <div className="bg-[#f5f0fa] text-[#582c83] text-xs font-bold px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[#e6e2ea]">
+                      <span>วันที่ {i + 1} • {formatThaiDateString(addDaysToDateStr(formData.booking_date, i))}</span>
+                      <span>{dayFoodTotals[i].toLocaleString()} บาท</span>
+                    </div>
+                    {list.length === 0 ? (
+                      <p className="px-4 py-3 text-xs text-[#595963]">ไม่ประสงค์อาหารและเครื่องดื่ม</p>
+                    ) : (
+                      <table className="w-full text-left">
+                        <tbody className="divide-y divide-[#e6e2ea]">
+                          {list.map((it, idx) => (
+                            <tr key={idx}>
+                              <td className="py-2.5 px-4 font-medium text-[#1e1e24]">{it.item.name}</td>
+                              <td className="py-2.5 px-4 text-center text-[#595963] whitespace-nowrap">{it.qty} {it.item.unit}</td>
+                              <td className="py-2.5 px-4 text-right font-bold text-[#1e1e24]">{it.subtotal.toLocaleString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                ))}
+                <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-[#faf8fd] border border-[#e6e2ea] text-sm font-bold">
+                  <span className="text-[#1e1e24]">รวมค่าอาหารและเครื่องดื่มทุกวัน:</span>
+                  <span className="text-[#582c83] font-black">{foodGrandTotal.toLocaleString()} บาท</span>
+                </div>
+              </div>
+            ) : selectedItemsList.length > 0 ? (
               <div className="space-y-3 pt-2">
                 <span className="text-sm font-bold text-[#1e1e24]">รายละเอียดอาหารและเครื่องดื่มที่เลือก</span>
                 <div className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-sm">

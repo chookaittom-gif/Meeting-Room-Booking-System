@@ -5,7 +5,7 @@ import {
   BookingConflictError,
   ValidationError,
 } from "@/lib/booking-service";
-import { sendLinePendingNotification } from "@/lib/line-service";
+import { sendLinePendingNotification, attachGroupMenus } from "@/lib/line-service";
 import { sendTelegramPendingNotification } from "@/lib/telegram-service";
 import { CreateBookingPayload } from "@/lib/types";
 
@@ -22,6 +22,13 @@ export async function POST(req: NextRequest) {
     }
 
     const { booking, isExisting } = await createBookingAtomic(db, body);
+    // Multi-day: food differs per day, so the group total is the sum of every day's own total.
+    const withMenus: { id: string; days_total?: number; booking_group_id?: string | null; group_food_total_thb?: number } = { ...booking };
+    try {
+      await attachGroupMenus(db, withMenus);
+    } catch (menuErr) {
+      console.error("Group menu totals failed (falling back to day-1 x days):", menuErr);
+    }
 
     // Non-blocking LINE notification for new pending booking
     if (!isExisting) {
@@ -45,6 +52,7 @@ export async function POST(req: NextRequest) {
         starts_at: booking.starts_at,
         ends_at: booking.ends_at,
         total_price_thb: booking.total_price_thb,
+        group_food_total_thb: withMenus.group_food_total_thb ?? booking.total_price_thb,
         room_fee_thb: booking.room_fee_thb,
         deposit_thb: booking.deposit_thb,
         day_index: booking.day_index ?? 1,

@@ -7,6 +7,7 @@ import {
   formatMultiDayFeeLine,
   formatCateringText,
   groupFoodTotal,
+  attachGroupMenus,
   formatFeeDisplay,
 } from "./line-service";
 
@@ -259,6 +260,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         .all<{ item_code: string; item_name: string; quantity: number; subtotal: number }>();
       booking.items = items.results || [];
     }
+    await attachGroupMenus(db, booking);
 
     const sent = await callTelegram(cfg.token, "sendMessage", {
       chat_id: cfg.chatId,
