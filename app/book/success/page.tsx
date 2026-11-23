@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ArrowRight, Home } from "lucide-react";
+import { ArrowRight, Home } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 
 export default function BookingSuccessPage() {
@@ -30,7 +30,12 @@ export default function BookingSuccessPage() {
   return (
     <div className="w-full max-w-xl mx-auto py-8 text-center space-y-6">
       <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-3xl border border-emerald-200 flex items-center justify-center mx-auto shadow-sm">
-        <CheckCircle2 className="w-12 h-12" />
+        <span className="t-success-check" data-state="in" aria-hidden="true">
+          <svg className="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </span>
       </div>
 
       <div className="space-y-2">

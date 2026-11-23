@@ -36,6 +36,8 @@ export default function BookingWizardPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  const [stepDir, setStepDir] = useState<"next" | "back">("next"); // slide direction for the step transition
+  const [errorTick, setErrorTick] = useState(0); // bumps each validation attempt so the error banner re-shakes
   const [activeDay, setActiveDay] = useState(0); // day tab shown in steps 3-4 when menus are set per day
   const [clash, setClash] = useState<{ conflicts: BusyRange[]; slots: FreeSlot[]; otherRoomId: string | null } | null>(null);
 
@@ -128,6 +130,7 @@ export default function BookingWizardPage() {
   // Validate current step before advancing
   const validateStep = (step: number): boolean => {
     setErrorMsg(null);
+    setErrorTick((t) => t + 1);
 
     if (step === 1) {
       if (!formData.activity_name.trim()) {
@@ -274,12 +277,14 @@ export default function BookingWizardPage() {
       }
       setClash(null);
     }
+    setStepDir("next");
     setCurrentStep((prev) => Math.min(prev + 1, 5));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleBack = () => {
     setErrorMsg(null);
+    setStepDir("back");
     setCurrentStep((prev) => Math.max(prev - 1, 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -475,8 +480,9 @@ export default function BookingWizardPage() {
       {/* Error Banner */}
       {errorMsg && (
         <div
+          key={errorTick}
           role="alert"
-          className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 text-red-800 text-sm animate-in fade-in shadow-2xs"
+          className="t-shake bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 text-red-800 text-sm shadow-2xs"
         >
           <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
           <div className="flex-1 font-medium">{errorMsg}</div>
@@ -538,6 +544,7 @@ export default function BookingWizardPage() {
 
       {/* Form Step Body */}
       <div className="bg-white/88 backdrop-blur-2xl rounded-3xl border border-white/80 p-6 sm:p-9 shadow-[0_16px_48px_rgba(88,44,131,0.06)] space-y-6">
+        <div key={currentStep} className="t-step-enter space-y-6" data-dir={stepDir}>
         {/* ============================================================ */}
         {/* STEP 1: ข้อมูลกิจกรรม */}
         {/* ============================================================ */}
@@ -1503,6 +1510,7 @@ export default function BookingWizardPage() {
             )}
           </div>
         )}
+        </div>
 
         {/* Wizard Controls */}
         <div className="flex items-center justify-between pt-6 border-t border-[#e6e2ea] mt-8 gap-4">
@@ -1529,13 +1537,13 @@ export default function BookingWizardPage() {
             >
               {isChecking ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span key="busy" className="t-icon-in"><Loader2 className="w-4 h-4 animate-spin" /></span>
                   กำลังตรวจสอบ...
                 </>
               ) : (
                 <>
                   ถัดไป
-                  <ChevronRight className="w-4 h-4" />
+                  <span key="idle" className="t-icon-in"><ChevronRight className="w-4 h-4" /></span>
                 </>
               )}
             </button>
@@ -1548,12 +1556,12 @@ export default function BookingWizardPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span key="busy" className="t-icon-in"><Loader2 className="w-5 h-5 animate-spin" /></span>
                   กำลังส่งคำขอจอง...
                 </>
               ) : (
                 <>
-                  <CheckCircle className="w-5 h-5" />
+                  <span key="idle" className="t-icon-in"><CheckCircle className="w-5 h-5" /></span>
                   ยืนยันและส่งคำขอจอง
                 </>
               )}

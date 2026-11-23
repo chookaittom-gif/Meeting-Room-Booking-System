@@ -183,3 +183,134 @@
   box-shadow: var(--shadow-card-hover);
   transform: translateY(-2px);
 }
+
+/* ─── transitions.dev motion ─────────────────────────────────────────────
+   Wizard step slide, banner shake, icon swap, success check, dialog open.
+   Compositor-only properties (opacity / transform / filter on small icons);
+   every block carries a prefers-reduced-motion guard. */
+:root {
+  --page-slide-dur: 250ms;
+  --page-slide-distance: 8px;
+  --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shake-distance: 6px;
+  --shake-overshoot: 4px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --icon-swap-dur: 250ms;
+  --icon-swap-blur: 2px;
+  --icon-swap-start-scale: 0.25;
+  --icon-swap-ease: ease-in-out;
+
+  --check-opacity-dur: 500ms;
+  --check-rotate-dur: 500ms;
+  --check-rotate-from: 80deg;
+  --check-bob-dur: 500ms;
+  --check-y-amount: 40px;
+  --check-blur-dur: 500ms;
+  --check-blur-from: 10px;
+  --check-path-dur: 500ms;
+  --check-path-delay: 80ms;
+  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-opacity: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-rotate: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
+  --check-ease-path: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --modal-open-dur: 250ms;
+  --modal-scale: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Wizard step: enters from the direction of travel. `backwards` fill so no
+   transform/filter lingers afterwards (keeps fixed-position popups intact). */
+.t-step-enter {
+  animation: t-step-in var(--page-slide-dur) var(--page-slide-ease) backwards;
+}
+.t-step-enter[data-dir="next"] { --t-step-from: var(--page-slide-distance); }
+.t-step-enter[data-dir="back"] { --t-step-from: calc(var(--page-slide-distance) * -1); }
+@keyframes t-step-in {
+  from { opacity: 0; transform: translateX(var(--t-step-from, 0px)); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Validation banner: percussive shake (80/60/80/60 = 280ms). Remount via key to replay. */
+.t-shake {
+  animation: t-input-shake calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear;
+}
+@keyframes t-input-shake {
+  0%      { transform: translateX(0);                                 animation-timing-function: var(--shake-ease); }
+  28.57%  { transform: translateX(var(--shake-distance));             animation-timing-function: var(--shake-ease); }
+  57.14%  { transform: translateX(calc(var(--shake-distance) * -1));  animation-timing-function: var(--shake-ease); }
+  78.57%  { transform: translateX(var(--shake-overshoot));            animation-timing-function: var(--shake-ease); }
+  100%    { transform: translateX(0); }
+}
+
+/* Icon swap (enter side): a keyed icon pops in from small + blurred. */
+.t-icon-in {
+  display: inline-flex;
+  animation: t-icon-in var(--icon-swap-dur) var(--icon-swap-ease) backwards;
+}
+@keyframes t-icon-in {
+  from { opacity: 0; filter: blur(var(--icon-swap-blur)); transform: scale(var(--icon-swap-start-scale)); }
+  to   { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+
+/* Success check */
+.t-success-check {
+  display: inline-block;
+  transform-origin: center;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+.t-success-check svg { display: block; overflow: visible; }
+/* 9 = ceil(getTotalLength()) of the tick path "m9 12 2 2 4-4" (2.83 + 5.66 = 8.49) */
+.t-success-check svg path {
+  stroke-dasharray: 9;
+  stroke-dashoffset: 9;
+}
+.t-success-check[data-state="in"] {
+  animation:
+    t-check-fade   var(--check-opacity-dur) var(--check-ease-opacity) forwards,
+    t-check-rotate var(--check-rotate-dur)  var(--check-ease-rotate)  forwards,
+    t-check-blur   var(--check-blur-dur)    var(--check-ease-out)     forwards,
+    t-check-bob    var(--check-bob-dur)     var(--check-ease-bob)     forwards;
+}
+.t-success-check[data-state="in"] svg path {
+  animation: t-check-draw var(--check-path-dur) var(--check-ease-path) var(--check-path-delay, 0ms) forwards;
+}
+@keyframes t-check-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes t-check-rotate {
+  from { transform: rotate(var(--check-rotate-from)); }
+  to   { transform: rotate(0deg); }
+}
+@keyframes t-check-blur {
+  from { filter: blur(var(--check-blur-from)); }
+  to   { filter: blur(0); }
+}
+@keyframes t-check-bob {
+  from { translate: 0 var(--check-y-amount); }
+  to   { translate: 0 0; }
+}
+@keyframes t-check-draw { to { stroke-dashoffset: 0; } }
+
+/* Dialog open (enter only; the dialog unmounts on close) */
+.t-modal-in {
+  transform-origin: center;
+  animation: t-modal-in var(--modal-open-dur) var(--modal-ease) backwards;
+}
+@keyframes t-modal-in {
+  from { opacity: 0; transform: scale(var(--modal-scale)); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-step-enter,
+  .t-shake,
+  .t-icon-in,
+  .t-modal-in { animation: none !important; }
+  .t-success-check { animation: none !important; opacity: 1; }
+  .t-success-check svg path { animation: none !important; stroke-dashoffset: 0 !important; }
+}

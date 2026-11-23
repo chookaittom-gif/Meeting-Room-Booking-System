@@ -71,7 +71,7 @@ function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (conf
         role="alertdialog"
         aria-modal="true"
         aria-label={dialog.title}
-        className="w-full max-w-sm bg-white rounded-3xl border border-[#e6e2ea] shadow-[0_24px_64px_rgba(88,44,131,0.22)] p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-sm bg-white rounded-3xl border border-[#e6e2ea] shadow-[0_24px_64px_rgba(88,44,131,0.22)] p-6 space-y-4 t-modal-in"
       >
         <div className="flex items-start justify-between gap-3">
           <span
