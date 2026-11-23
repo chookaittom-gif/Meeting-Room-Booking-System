@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `66f296cf-d67c-4eaa-a835-e4819749c8be` (commit `d3d454f`)
+- **Latest Deployed Version**: `636bb1d2-e42b-4bb6-805b-84745c10047f` (commit `5b35326`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 23 พฤศจิกายน 2569)
+
+### ปรับหน่วยนับในรายงานรายเดือน + คำเตือนจำนวนอาหาร (`5b35326`, deploy `636bb1d2`)
+
+- ตรวจข้อมูลรายการ `BK-202611-A74F` (ทดสอบ 3 วัน 24–26 พ.ย. ยอด 90,350) แล้วตัวเลขตรงกันทั้งหน้าสรุปและรายงาน; แก้ 3 จุดตามที่ตกลง: (1) `MonthlyReportSheet.tsx` ข้อ 7 แสดง "N คำขอ (รวม M วัน)" ให้ตรงกับข้อ 1–3 ซึ่งนับตามกลุ่มการจอง, (2) แถวรวมผู้เข้าร่วมในตารางหน้า 2 ต่อท้าย "คน-วัน", (3) `app/book/page.tsx` ขั้นอาหารกลางวัน แสดงคำเตือนสีเหลืองแบบไม่บังคับเมื่ออาหารที่เลือกรองรับน้อยกว่าผู้เข้าร่วม (โต๊ะจีน = 8 คน, บูธ = 50 คน)
+- ไม่แก้ (ตกลงแล้ว): จำนวนอาหารเป็นค่าที่ผู้จองกรอกเอง, รายงานรวมรายการอนุมัติที่ยังไม่ถึงวัน, เงินมัดจำเก็บที่แถววันแรกของการจองข้ามเดือน
+- ตรวจ: `npm test` ผ่าน 158/158, `npm run typecheck` ผ่าน; prod smoke: `/` `/book` `/report` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401; ไม่มี migration; rollback `npx wrangler rollback 66f296cf-d67c-4eaa-a835-e4819749c8be`
+- **ค้างอยู่**: รายการทดสอบ `BK-202611-A74F` ยังอยู่ในฐานข้อมูล production (ปนในรายงานเดือน พ.ย. 2569) — ผู้ใช้ตกลงให้ลบหลังตรวจเสร็จ แต่ต้องแสดงแถวที่จะลบและรอคำสั่งก่อน ยังไม่ได้ลบ
+- ยังไม่ได้เปิดหน้าเว็บตรวจคำเตือนอาหารด้วยตา (ตรวจแค่ typecheck/test และ deploy สำเร็จ)
 
 ### ทดสอบจองจริงบน production ก่อนเปิดใช้ (`d3d454f`, deploy `66f296cf`)
 
