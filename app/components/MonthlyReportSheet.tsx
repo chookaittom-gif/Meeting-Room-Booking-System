@@ -278,7 +278,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           </h2>
           {hasApprovedBookings ? (
             <p>
-              มีรายการคำขอที่ได้รับการอนุมัติทั้งสิ้น <strong>{approvedBookings.length}</strong> รายการ (แสดงรายละเอียดในตารางแนบท้าย)
+              มีรายการคำขอที่ได้รับการอนุมัติทั้งสิ้น <strong>{fmt(report.total_bookings)}</strong> คำขอ (รวม <strong>{approvedBookings.length}</strong> วัน แสดงรายละเอียดรายวันในตารางแนบท้าย)
             </p>
           ) : (
             <p style={{ color: "#555" }}>ไม่มีรายการคำขอที่อนุมัติในเดือนนี้</p>
@@ -375,7 +375,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   รวมทั้งสิ้น ({approvedBookings.length} รายการ)
                 </td>
                 <td style={{ ...tdStyle, textAlign: "center" }}>
-                  {fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.attendees_count || 0), 0))}
+                  {fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.attendees_count || 0), 0))} คน-วัน
                 </td>
                 <td style={{ ...tdStyle, textAlign: "right", color: "#582c83" }}>
                   {fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.total_amount_thb || 0), 0))}

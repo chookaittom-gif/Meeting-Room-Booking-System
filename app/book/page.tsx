@@ -1184,6 +1184,20 @@ export default function BookingWizardPage() {
                     );
                   })}
                 </div>
+
+                {(() => {
+                  const lunchCovered = Object.entries(menu.lunch_items || {}).reduce((sum, [code, qty]) => {
+                    const perUnit = code === "chinese_table" ? 8 : code === "food_booth" ? 50 : 1;
+                    return sum + (Number(qty) || 0) * perUnit;
+                  }, 0);
+                  const attendees = Number(formData.attendees_count) || 0;
+                  if (lunchCovered >= attendees) return null;
+                  return (
+                    <div role="alert" className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900">
+                      อาหารที่เลือกรองรับได้ประมาณ {lunchCovered.toLocaleString()} คน แต่มีผู้เข้าร่วม {attendees.toLocaleString()} คน — หากต้องการให้ครบทุกคนกรุณาปรับจำนวน (หรือกดถัดไปได้หากตั้งใจสั่งไม่ครบ)
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
