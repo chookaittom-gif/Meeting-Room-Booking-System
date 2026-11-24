@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
 
 export interface AdminSession {
   adminId: string;
@@ -8,7 +9,23 @@ export interface AdminSession {
   exp: number;
 }
 
-const DEFAULT_SECRET = 'suan-dusit-lampang-meeting-room-default-secret-key-2026';
+// Used ONLY outside production (vitest / local dev). Production must provide SESSION_SECRET.
+const DEV_FALLBACK_SECRET = 'dev-only-session-secret-not-for-production';
+
+/** Session signing secret: explicit arg > Cloudflare env SESSION_SECRET > dev fallback (non-production only). */
+async function resolveSecret(explicit?: string): Promise<string> {
+  if (explicit) return explicit;
+  let fromEnv: string | undefined;
+  try {
+    const { env } = await getCloudflareContext();
+    fromEnv = (env as { SESSION_SECRET?: string }).SESSION_SECRET;
+  } catch {
+    // no Cloudflare context (tests / next dev)
+  }
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV !== 'production') return DEV_FALLBACK_SECRET;
+  throw new Error('SESSION_SECRET is not configured'); // fail closed: never sign with a source-embedded key
+}
 
 export async function hashPassword(plain: string): Promise<string> {
   const salt = await bcrypt.genSalt(12);
@@ -31,26 +48,26 @@ async function getCryptoKey(secret: string): Promise<CryptoKey> {
   );
 }
 
-export async function createSessionToken(session: Omit<AdminSession, 'exp'>, secret = DEFAULT_SECRET): Promise<string> {
+export async function createSessionToken(session: Omit<AdminSession, 'exp'>, secret?: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + 8 * 60 * 60; // 8 hours
   const role = session.role || (session.username === 'chookait' ? 'superadmin' : 'admin');
   const payload: AdminSession = { ...session, role, exp };
   const payloadBase64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
 
-  const key = await getCryptoKey(secret);
+  const key = await getCryptoKey(await resolveSecret(secret));
   const signatureBuffer = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadBase64));
   const signatureBase64 = Buffer.from(signatureBuffer).toString('base64url');
 
   return `${payloadBase64}.${signatureBase64}`;
 }
 
-export async function verifySessionToken(token: string, secret = DEFAULT_SECRET): Promise<AdminSession | null> {
+export async function verifySessionToken(token: string, secret?: string): Promise<AdminSession | null> {
   try {
     const parts = token.split('.');
     if (parts.length !== 2) return null;
 
     const [payloadBase64, signatureBase64] = parts;
-    const key = await getCryptoKey(secret);
+    const key = await getCryptoKey(await resolveSecret(secret));
 
     const isValid = await crypto.subtle.verify(
       'HMAC',

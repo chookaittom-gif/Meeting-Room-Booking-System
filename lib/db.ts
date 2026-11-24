@@ -4,7 +4,7 @@ export interface Env {
   DB: D1Database;
   LINE_CHANNEL_ACCESS_TOKEN?: string;
   LINE_GROUP_ID?: string;
-  ADMIN_SESSION_SECRET?: string;
+  SESSION_SECRET?: string;
   TELEGRAM_ENCRYPTION_KEY?: string;
 }
 
