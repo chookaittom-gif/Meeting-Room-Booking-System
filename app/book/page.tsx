@@ -17,6 +17,14 @@ const STEPS = [
   { id: 5, label: "สรุปและยืนยัน", icon: CheckCircle },
 ];
 
+const TABLE_LAYOUT_OPTIONS: { id: TableLayout; name: string; desc: string }[] = [
+  { id: "theater", name: "Theater (โรงละคร)", desc: "แถวเก้าอี้หันหน้าสู่เวที เหมาะกับผู้ฟังจำนวนมาก" },
+  { id: "classroom", name: "Classroom (ห้องเรียน)", desc: "โต๊ะพร้อมเก้าอี้ เหมาะกับการอบรมและจดบันทึก" },
+  { id: "cluster", name: "Cluster / Banquet (โต๊ะกลม)", desc: "โต๊ะกลุ่ม เหมาะกับการระดมสมองและรับประทานอาหาร" },
+  { id: "ushape", name: "U-Shape (ตัวยู)", desc: "จัดโต๊ะเป็นรูปตัวยู เหมาะกับการประชุมสัมมนาเชิงสนทนา" },
+  { id: "boardroom", name: "Boardroom (โต๊ะประชุมยาว)", desc: "โต๊ะกลางยาว เหมาะกับการประชุมผู้บริหาร" },
+];
+
 // Selectable times: every 30 minutes from 06:00 to 22:00 (24-hour, regardless of device language)
 const TIME_SLOTS: string[] = Array.from({ length: 33 }, (_, i) => {
   const mins = 6 * 60 + i * 30;
@@ -266,7 +274,11 @@ export default function BookingWizardPage() {
   };
 
   const handleNext = async () => {
-    if (!validateStep(currentStep)) return;
+    if (!validateStep(currentStep)) {
+      // the error banner sits above the form; bring it into view
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (currentStep === 1) {
       setIsChecking(true);
       const clashed = await explainClash();
@@ -876,13 +888,7 @@ export default function BookingWizardPage() {
                 รูปแบบโต๊ะและเก้าอี้ <span className="text-red-500">*</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {[
-                  { id: "theater", name: "Theater (โรงละคร)", desc: "แถวเก้าอี้หันหน้าสู่เวที เหมาะกับผู้ฟังจำนวนมาก" },
-                  { id: "classroom", name: "Classroom (ห้องเรียน)", desc: "โต๊ะพร้อมเก้าอี้ เหมาะกับการอบรมและจดบันทึก" },
-                  { id: "cluster", name: "Cluster / Banquet (โต๊ะกลม)", desc: "โต๊ะกลุ่ม เหมาะกับการระดมสมองและรับประทานอาหาร" },
-                  { id: "ushape", name: "U-Shape (ตัวยู)", desc: "จัดโต๊ะเป็นรูปตัวยู เหมาะกับการประชุมสัมมนาเชิงสนทนา" },
-                  { id: "boardroom", name: "Boardroom (โต๊ะประชุมยาว)", desc: "โต๊ะกลางยาว เหมาะกับการประชุมผู้บริหาร" },
-                ].map((item) => (
+                {TABLE_LAYOUT_OPTIONS.map((item) => (
                   <label
                     key={item.id}
                     className={`flex flex-col p-4 rounded-2xl border cursor-pointer transition-colors ${
@@ -1200,11 +1206,11 @@ export default function BookingWizardPage() {
                     const perUnit = code === "chinese_table" ? 8 : code === "food_booth" ? 50 : 1;
                     return sum + (Number(qty) || 0) * perUnit;
                   }, 0);
-                  const attendees = Number(formData.attendees_count) || 0;
+                  const attendees = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
                   if (lunchCovered >= attendees) return null;
                   return (
                     <div role="alert" className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900">
-                      อาหารที่เลือกรองรับได้ประมาณ {lunchCovered.toLocaleString()} คน แต่มีผู้เข้าร่วม {attendees.toLocaleString()} คน — หากต้องการให้ครบทุกคนกรุณาปรับจำนวน (หรือกดถัดไปได้หากตั้งใจสั่งไม่ครบ)
+                      อาหารที่เลือกรองรับได้ประมาณ {lunchCovered.toLocaleString()} คน แต่มีผู้เข้าร่วมและเจ้าหน้าที่ {attendees.toLocaleString()} คน — หากต้องการให้ครบทุกคนกรุณาปรับจำนวน (หรือกดถัดไปได้หากตั้งใจสั่งไม่ครบ)
                     </div>
                   );
                 })()}
@@ -1364,7 +1370,7 @@ export default function BookingWizardPage() {
                 </span></p>
                 <p className="text-xs text-[#595963]">เวลา: {formData.start_time} – {formData.end_time} น.</p>
                 <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count} = รวม {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน</p>
-                <p className="text-xs text-[#595963]">ผังโต๊ะ: {formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
+                <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_OPTIONS.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
                 {((formData.equipment_items && formData.equipment_items.length > 0) || formData.equipment_other || formData.equipment_notes) && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-1">
                     <span className="text-xs font-bold text-[#582c83]">อุปกรณ์และหมายเหตุ:</span>
