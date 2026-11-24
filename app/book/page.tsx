@@ -84,6 +84,11 @@ export default function BookingWizardPage() {
   const holdStartEpoch = (eventDate: string) =>
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0);
+  // Setup day choices: event day, or up to 2 days earlier, but never a day that has already passed (Bangkok)
+  const todayBkk = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  const setupDayOptions = Array.from({ length: MAX_SETUP_DAYS_BEFORE + 1 }, (_, n) => n).filter(
+    (n) => !formData.booking_date || addDaysToDateStr(formData.booking_date, -n) >= todayBkk
+  );
   // Setup choices: 30-minute steps 06:00 – 19:00; on the event day it must be before the start time
   const setupSlots = formData.setup_days_before > 0 ? TIME_SLOTS : TIME_SLOTS.filter((t) => t < formData.start_time);
 
@@ -252,6 +257,10 @@ export default function BookingWizardPage() {
         const [sh, sm] = formData.setup_time.split(":").map(Number);
         const setupMins = sh * 60 + sm;
         const daysBefore = formData.setup_days_before;
+        if (formData.booking_date && addDaysToDateStr(formData.booking_date, -daysBefore) < todayBkk) {
+          setErrorMsg("วันเข้าจัดเตรียมต้องไม่เป็นวันที่ผ่านมาแล้ว กรุณาเลือกวันเข้าจัดเตรียมใหม่");
+          return false;
+        }
         if (
           !Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_SETUP_DAYS_BEFORE ||
           setupMins < 6 * 60 || setupMins > 19 * 60 || (daysBefore === 0 && setupMins >= startMins)
@@ -1071,7 +1080,7 @@ export default function BookingWizardPage() {
                       className={INPUT_CLS}
                       aria-label="วันที่เข้าจัดเตรียม/ซ้อม"
                     >
-                      {Array.from({ length: MAX_SETUP_DAYS_BEFORE + 1 }, (_, n) => (
+                      {setupDayOptions.map((n) => (
                         <option key={n} value={n}>
                           {n === 0 ? "วันจัดงาน" : `${n} วันก่อนวันจัดงาน`}
                           {formData.booking_date ? ` (${formatThaiDateString(addDaysToDateStr(formData.booking_date, -n))})` : ""}

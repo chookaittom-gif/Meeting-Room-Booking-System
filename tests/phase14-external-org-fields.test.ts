@@ -135,6 +135,11 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, request_key: 'setup-late' }))).rejects.toThrow(/จัดเตรียม/);
   });
 
+  it('14.4d rejects a setup day that has already passed', async () => {
+    // event tomorrow 09:00; setup 2 days before = yesterday
+    await expect(createBookingAtomic(db, payload({ setup_starts_at: nine - 2 * DAY, request_key: 'setup-past' }))).rejects.toThrow(/ผ่านมาแล้ว/);
+  });
+
   it('14.4c a setup 2 days earlier holds the room on those days', async () => {
     await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 2 * DAY })); // holds from 09:00 two days before
     await expect(createBookingAtomic(db, payload({
