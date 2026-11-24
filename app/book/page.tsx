@@ -6,7 +6,7 @@ import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItem
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_LEAD_SEC, isValidEmail, isValidThaiTaxId, BookingExtraDetails } from "@/lib/types";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -24,6 +24,9 @@ const TABLE_LAYOUT_OPTIONS: { id: TableLayout; name: string; desc: string }[] = 
   { id: "ushape", name: "U-Shape (ตัวยู)", desc: "จัดโต๊ะเป็นรูปตัวยู เหมาะกับการประชุมสัมมนาเชิงสนทนา" },
   { id: "boardroom", name: "Boardroom (โต๊ะประชุมยาว)", desc: "โต๊ะกลางยาว เหมาะกับการประชุมผู้บริหาร" },
 ];
+
+const INPUT_CLS =
+  "w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs";
 
 // Selectable times: every 30 minutes from 06:00 to 22:00 (24-hour, regardless of device language)
 const TIME_SLOTS: string[] = Array.from({ length: 33 }, (_, i) => {
@@ -73,6 +76,17 @@ export default function BookingWizardPage() {
   const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;
   const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
   const hasWeekend = bookingDays > 1 && spansWeekend(formData.booking_date, formData.end_date);
+  const isInternal = formData.meeting_type === "internal";
+  const wantsInvoice = formData.wants_invoice && !isInternal; // free internal meetings need no invoice
+  const holdStartTime = formData.setup_time || formData.start_time; // the room is held from setup time
+  const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0);
+  // Setup choices: 30-minute steps from 3 h before the start, not before 06:00
+  const setupSlots = TIME_SLOTS.filter((t) => {
+    const [h, m] = t.split(":").map(Number);
+    const [sh, sm] = formData.start_time.split(":").map(Number);
+    const diff = sh * 60 + sm - (h * 60 + m);
+    return diff > 0 && diff <= MAX_SETUP_LEAD_SEC / 60;
+  });
 
   // ---- Menus: one shared menu, or one menu per booked day (multi-day only) ----
   const perDay = formData.per_day_menu && bookingDays > 1;
@@ -135,6 +149,30 @@ export default function BookingWizardPage() {
   const dayFoodTotals = dayItems.map((list) => list.reduce((sum, i) => sum + i.subtotal, 0));
   const foodGrandTotal = dayFoodTotals.reduce((sum, t) => sum + t, 0);
 
+  const anyLunch = Array.from({ length: dayCount }, (_, i) => menuForDay(i)).some((m) => m.wants_lunch);
+  const anySnacks = Array.from({ length: dayCount }, (_, i) => menuForDay(i)).some((m) => m.wants_snacks);
+
+  // Special diets + snack serving times (null when nothing was filled in)
+  const buildExtraDetails = (): BookingExtraDetails | null => {
+    const extra: BookingExtraDetails = {};
+    const note = formData.diet_allergy_note.trim();
+    if (anyLunch && (dietTotal > 0 || note)) {
+      extra.diet = {
+        halal: formData.diet_halal || 0,
+        vegetarian: formData.diet_vegetarian || 0,
+        jay: formData.diet_jay || 0,
+        ...(note ? { allergy_note: note } : {}),
+      };
+    }
+    if (anySnacks && (formData.snack_time_morning || formData.snack_time_afternoon)) {
+      extra.snack_times = {
+        ...(formData.snack_time_morning ? { morning: formData.snack_time_morning } : {}),
+        ...(formData.snack_time_afternoon ? { afternoon: formData.snack_time_afternoon } : {}),
+      };
+    }
+    return extra.diet || extra.snack_times ? extra : null;
+  };
+
   // Validate current step before advancing
   const validateStep = (step: number): boolean => {
     setErrorMsg(null);
@@ -153,10 +191,28 @@ export default function BookingWizardPage() {
         setErrorMsg("กรุณาระบุชื่อผู้ประสานงาน");
         return false;
       }
+      if (!formData.organization_name.trim()) {
+        setErrorMsg("กรุณาระบุชื่อหน่วยงาน/องค์กร");
+        return false;
+      }
       const phoneClean = formData.coordinator_phone.replace(/[-\s]/g, "");
       if (!/^0\d{9}$/.test(phoneClean)) {
         setErrorMsg("เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลักและขึ้นต้นด้วย 0 (เช่น 0812345678)");
         return false;
+      }
+      if (formData.coordinator_email.trim() && !isValidEmail(formData.coordinator_email.trim())) {
+        setErrorMsg("รูปแบบอีเมลไม่ถูกต้อง");
+        return false;
+      }
+      if (wantsInvoice) {
+        if (!formData.invoice_name.trim() || !formData.invoice_address.trim() || !formData.invoice_branch.trim()) {
+          setErrorMsg("กรุณากรอกชื่อ ที่อยู่ และสาขา สำหรับออกใบเสร็จ/ใบแจ้งหนี้ให้ครบ");
+          return false;
+        }
+        if (!isValidThaiTaxId(formData.invoice_tax_id.replace(/[-\s]/g, ""))) {
+          setErrorMsg("เลขประจำตัวผู้เสียภาษีไม่ถูกต้อง (ต้องเป็นตัวเลข 13 หลัก)");
+          return false;
+        }
       }
       if (formData.attendees_count <= 0) {
         setErrorMsg("จำนวนผู้เข้าร่วมต้องมากกว่า 0 คน");
@@ -188,6 +244,14 @@ export default function BookingWizardPage() {
       if (startMins < 6 * 60 || endMins > 22 * 60) {
         setErrorMsg("เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.");
         return false;
+      }
+      if (formData.setup_time) {
+        const [sh, sm] = formData.setup_time.split(":").map(Number);
+        const setupMins = sh * 60 + sm;
+        if (setupMins >= startMins || startMins - setupMins > MAX_SETUP_LEAD_SEC / 60 || setupMins < 6 * 60) {
+          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่มไม่เกิน 3 ชั่วโมง และไม่ก่อน 06:00 น.");
+          return false;
+        }
       }
       if (formData.multi_day && (bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS)) {
         setErrorMsg(
@@ -247,14 +311,14 @@ export default function BookingWizardPage() {
       for (let i = 0; i < bookingDays; i++) {
         const d = addDaysToDateStr(formData.booking_date, i);
         const busy = await fetchBusy(formData.room_id, d);
-        if (busy) found.push(...findConflicts(busy, toEpochSeconds(d, formData.start_time), toEpochSeconds(d, formData.end_time)));
+        if (busy) found.push(...findConflicts(busy, toEpochSeconds(d, holdStartTime), toEpochSeconds(d, formData.end_time)));
       }
       const conflicts = known ?? found;
       if (conflicts.length === 0) return false;
       setClash({ conflicts, slots: [], otherRoomId: null });
       return true;
     }
-    const start = toEpochSeconds(formData.booking_date, formData.start_time);
+    const start = toEpochSeconds(formData.booking_date, holdStartTime); // setup time holds the room too
     const end = toEpochSeconds(formData.booking_date, formData.end_time);
     const otherId = formData.room_id === "floor7" ? "floor2" : "floor7";
     const [busy, otherBusy] = await Promise.all([
@@ -412,6 +476,18 @@ export default function BookingWizardPage() {
       items: itemsPayload,
       // Different menu per day: one item list per booked day (otherwise the server repeats `items` every day)
       ...(perDay ? { items_by_day: dayItems.map(toPayloadItems) } : {}),
+      organization_name: formData.organization_name.trim(),
+      coordinator_email: formData.coordinator_email.trim() || undefined,
+      invoice: wantsInvoice
+        ? {
+            name: formData.invoice_name.trim(),
+            address: formData.invoice_address.trim(),
+            tax_id: formData.invoice_tax_id.replace(/[-\s]/g, ""),
+            branch: formData.invoice_branch.trim(),
+          }
+        : null,
+      setup_starts_at: formData.setup_time ? toEpochSeconds(formData.booking_date, formData.setup_time) : null,
+      extra_details: buildExtraDetails(),
     };
 
     try {
@@ -601,6 +677,21 @@ export default function BookingWizardPage() {
                 />
               </div>
 
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  ชื่อหน่วยงาน/องค์กร <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={200}
+                  placeholder="เช่น คณะพยาบาลศาสตร์ หรือ สำนักงานสาธารณสุขจังหวัดลำปาง"
+                  value={formData.organization_name}
+                  onChange={(e) => updateFormData({ organization_name: e.target.value })}
+                  aria-required="true"
+                  className={INPUT_CLS}
+                />
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   ผู้ประสานงาน <span className="text-red-500">*</span>
@@ -638,6 +729,19 @@ export default function BookingWizardPage() {
                   value={formData.coordinator_line_id}
                   onChange={(e) => updateFormData({ coordinator_line_id: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">อีเมล (ถ้ามี)</label>
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  value={formData.coordinator_email}
+                  onChange={(e) => updateFormData({ coordinator_email: e.target.value })}
+                  className={INPUT_CLS}
                 />
               </div>
 
@@ -718,6 +822,46 @@ export default function BookingWizardPage() {
                   </div>
                 )}
               </div>
+
+              {/* ใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน (งานที่มีค่าใช้จ่ายเท่านั้น) */}
+              {!isInternal && (
+                <div className="sm:col-span-2 space-y-3">
+                  <label className="flex items-center gap-2.5 cursor-pointer touch-target">
+                    <input
+                      type="checkbox"
+                      checked={formData.wants_invoice}
+                      onChange={(e) =>
+                        updateFormData({
+                          wants_invoice: e.target.checked,
+                          ...(e.target.checked && !formData.invoice_name ? { invoice_name: formData.organization_name } : {}),
+                        })
+                      }
+                      className="w-5 h-5 accent-[#582c83]"
+                    />
+                    <span className="text-xs sm:text-sm font-bold text-[#1e1e24]">ต้องการใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน</span>
+                  </label>
+                  {formData.wants_invoice && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd]">
+                      <div className="sm:col-span-2 space-y-1.5">
+                        <label className="text-xs font-bold text-[#1e1e24]">ชื่อสำหรับออกใบเสร็จ <span className="text-red-500">*</span></label>
+                        <input type="text" maxLength={200} value={formData.invoice_name} onChange={(e) => updateFormData({ invoice_name: e.target.value })} aria-required="true" className={INPUT_CLS} />
+                      </div>
+                      <div className="sm:col-span-2 space-y-1.5">
+                        <label className="text-xs font-bold text-[#1e1e24]">ที่อยู่ <span className="text-red-500">*</span></label>
+                        <textarea rows={2} maxLength={500} value={formData.invoice_address} onChange={(e) => updateFormData({ invoice_address: e.target.value })} aria-required="true" className={INPUT_CLS} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#1e1e24]">เลขประจำตัวผู้เสียภาษี (13 หลัก) <span className="text-red-500">*</span></label>
+                        <input type="text" inputMode="numeric" maxLength={13} placeholder="0000000000000" value={formData.invoice_tax_id} onChange={(e) => updateFormData({ invoice_tax_id: e.target.value.replace(/\D/g, "") })} aria-required="true" className={INPUT_CLS} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#1e1e24]">สาขา <span className="text-red-500">*</span></label>
+                        <input type="text" maxLength={50} placeholder="สำนักงานใหญ่ หรือ เลขสาขา" value={formData.invoice_branch} onChange={(e) => updateFormData({ invoice_branch: e.target.value })} aria-required="true" className={INPUT_CLS} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
@@ -867,6 +1011,22 @@ export default function BookingWizardPage() {
                     ⚠️ เวลาที่เลือกอยู่นอกเวลาราชการ เจ้าหน้าที่จะพิจารณาตอนอนุมัติ (ค่าห้องราคาเดียวกับในเวลาราชการ)
                   </p>
                 )}
+                <div className="col-span-2 space-y-1.5">
+                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">เวลาเข้าจัดเตรียม/ซ้อม (ถ้ามี)</label>
+                  <select
+                    value={formData.setup_time}
+                    onChange={(e) => updateFormData({ setup_time: e.target.value })}
+                    className={INPUT_CLS}
+                  >
+                    <option value="">ไม่ต้องการ (เข้าห้องตามเวลาเริ่มต้น)</option>
+                    {withCurrentTime(setupSlots, formData.setup_time).map((t) => (
+                      <option key={t} value={t}>{t} น.</option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-[#595963]">
+                    เข้าได้ก่อนเวลาเริ่มไม่เกิน 3 ชั่วโมงในวันเดียวกัน ห้องจะถูกกันไว้ตั้งแต่เวลานี้ (ไม่คิดค่าบริการเพิ่ม)
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -1215,6 +1375,47 @@ export default function BookingWizardPage() {
                     </div>
                   );
                 })()}
+
+                {/* อาหารพิเศษ (ใช้เหมือนกันทุกวัน) */}
+                <div className="space-y-3 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd]">
+                  <p className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    อาหารพิเศษ (ถ้ามี){bookingDays > 1 ? " — ใช้เหมือนกันทุกวัน" : ""}
+                  </p>
+                  <div className="grid grid-cols-3 gap-3">
+                    {([
+                      ["diet_halal", "ฮาลาล"],
+                      ["diet_vegetarian", "มังสวิรัติ"],
+                      ["diet_jay", "เจ"],
+                    ] as const).map(([key, label]) => (
+                      <div key={key} className="space-y-1">
+                        <label className="text-xs text-[#595963]">{label} (คน)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={formData[key]}
+                          onChange={(e) => updateFormData({ [key]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                          className={`${INPUT_CLS} text-center font-bold`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-[#595963]">แพ้อาหาร/ข้อจำกัดอื่น ๆ</label>
+                    <input
+                      type="text"
+                      maxLength={500}
+                      placeholder="เช่น แพ้กุ้ง 2 คน, ไม่ทานเนื้อวัว 3 คน"
+                      value={formData.diet_allergy_note}
+                      onChange={(e) => updateFormData({ diet_allergy_note: e.target.value })}
+                      className={INPUT_CLS}
+                    />
+                  </div>
+                  {dietTotal > (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0) && (
+                    <p role="alert" className="text-xs font-medium text-amber-900">
+                      จำนวนอาหารพิเศษรวม {dietTotal} คน มากกว่าจำนวนผู้เข้าร่วมและเจ้าหน้าที่ กรุณาตรวจสอบอีกครั้ง
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -1332,6 +1533,27 @@ export default function BookingWizardPage() {
                     );
                   })}
                 </div>
+
+                {/* เวลาเสิร์ฟ (ใช้เหมือนกันทุกวัน) */}
+                <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd]">
+                  <p className="col-span-2 text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    เวลาเสิร์ฟอาหารว่าง (ถ้ามี){bookingDays > 1 ? " — ใช้เหมือนกันทุกวัน" : ""}
+                  </p>
+                  {([
+                    ["snack_time_morning", "รอบเช้า"],
+                    ["snack_time_afternoon", "รอบบ่าย"],
+                  ] as const).map(([key, label]) => (
+                    <div key={key} className="space-y-1">
+                      <label className="text-xs text-[#595963]">{label}</label>
+                      <select value={formData[key]} onChange={(e) => updateFormData({ [key]: e.target.value })} className={INPUT_CLS}>
+                        <option value="">ไม่ระบุ</option>
+                        {TIME_SLOTS.map((t) => (
+                          <option key={t} value={t}>{t} น.</option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1356,9 +1578,21 @@ export default function BookingWizardPage() {
                 <p className="text-sm font-bold text-[#1e1e24]">{formData.activity_name}</p>
                 <p className="text-xs text-[#595963]">โครงการ: {formData.project_name}</p>
                 <p className="text-xs text-[#595963]">ลักษณะงาน: {formData.meeting_type === "wedding" ? "จัดเลี้ยงและงานแต่งงาน" : formData.meeting_type === "internal" ? "ประชุมภายในองค์กร" : "อบรมสัมมนาทั่วไป"}</p>
+                <p className="text-xs text-[#595963]">หน่วยงาน: <span className="font-semibold text-[#1e1e24]">{formData.organization_name}</span></p>
                 <p className="text-xs text-[#595963]">ผู้ประสานงาน: {formData.coordinator_name} (โทร {formData.coordinator_phone})</p>
                 {formData.coordinator_line_id && (
                   <p className="text-xs text-[#595963]">LINE: {formData.coordinator_line_id}</p>
+                )}
+                {formData.coordinator_email.trim() && (
+                  <p className="text-xs text-[#595963] break-all">อีเมล: {formData.coordinator_email.trim()}</p>
+                )}
+                {wantsInvoice && (
+                  <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-0.5">
+                    <span className="text-xs font-bold text-[#582c83]">ออกใบเสร็จ/ใบแจ้งหนี้ในนาม:</span>
+                    <p className="text-xs text-[#1e1e24]">{formData.invoice_name} ({formData.invoice_branch})</p>
+                    <p className="text-xs text-[#595963]">{formData.invoice_address}</p>
+                    <p className="text-xs text-[#595963]">เลขผู้เสียภาษี: {formData.invoice_tax_id}</p>
+                  </div>
                 )}
               </div>
 
@@ -1370,6 +1604,29 @@ export default function BookingWizardPage() {
                   {bookingDays > 1 ? ` – ${formatThaiDateString(formData.end_date)} (${bookingDays} วัน)` : ""}
                 </span></p>
                 <p className="text-xs text-[#595963]">เวลา: {formData.start_time} – {formData.end_time} น.</p>
+                {formData.setup_time && (
+                  <p className="text-xs text-[#595963]">เข้าจัดเตรียม/ซ้อม: {formData.setup_time} น.</p>
+                )}
+                {(() => {
+                  const extra = buildExtraDetails();
+                  const d = extra?.diet;
+                  const t = extra?.snack_times;
+                  return (
+                    <>
+                      {d && (
+                        <p className="text-xs text-[#595963]">
+                          อาหารพิเศษ: {[d.halal ? `ฮาลาล ${d.halal}` : "", d.vegetarian ? `มังสวิรัติ ${d.vegetarian}` : "", d.jay ? `เจ ${d.jay}` : ""].filter(Boolean).join(", ") || "-"}
+                          {d.allergy_note ? ` • ${d.allergy_note}` : ""}
+                        </p>
+                      )}
+                      {t && (
+                        <p className="text-xs text-[#595963]">
+                          เสิร์ฟอาหารว่าง: {[t.morning ? `เช้า ${t.morning}` : "", t.afternoon ? `บ่าย ${t.afternoon}` : ""].filter(Boolean).join(", ")} น.
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
                 <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count} = รวม {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน</p>
                 <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_OPTIONS.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
                 {((formData.equipment_items && formData.equipment_items.length > 0) || formData.equipment_other || formData.equipment_notes) && (

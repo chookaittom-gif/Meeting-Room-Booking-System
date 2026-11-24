@@ -164,6 +164,42 @@ export interface CreateBookingPayload {
   items: BookingInputItem[];
   /** Optional per-day menus for multi-day bookings (length must equal `days`). When absent, `items` is used for every day. */
   items_by_day?: BookingInputItem[][];
+  /** Booking organization / unit. Required by the public POST /api/bookings route. */
+  organization_name?: string;
+  coordinator_email?: string;
+  /** Present when the booker wants a receipt/invoice issued to the organization. */
+  invoice?: BookingInvoiceInput | null;
+  /** Setup / rehearsal start (UTC epoch seconds, same day, before starts_at). Holds the room from this time. */
+  setup_starts_at?: number | null;
+  extra_details?: BookingExtraDetails | null;
+}
+
+export interface BookingInvoiceInput {
+  name: string;
+  address: string;
+  tax_id: string; // 13 digits
+  branch: string; // "สำนักงานใหญ่" or branch number
+}
+
+/** Stored as JSON in bookings.extra_details */
+export interface BookingExtraDetails {
+  diet?: { halal?: number; vegetarian?: number; jay?: number; allergy_note?: string };
+  snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
+}
+
+/** Max time a setup/rehearsal may start before the event (seconds). */
+export const MAX_SETUP_LEAD_SEC = 3 * 3600;
+
+/** Thai 13-digit taxpayer / citizen ID with mod-11 check digit. */
+export function isValidThaiTaxId(id: string): boolean {
+  if (!/^\d{13}$/.test(id)) return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(id[i]) * (13 - i);
+  return (11 - (sum % 11)) % 10 === Number(id[12]);
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
 }
 
 export interface BookingRecord {
@@ -192,6 +228,15 @@ export interface BookingRecord {
   booking_group_id?: string | null; // = id of the day-1 row for multi-day bookings
   day_index?: number;
   days_total?: number;
+  organization_name?: string | null;
+  coordinator_email?: string | null;
+  invoice_requested?: number;
+  invoice_name?: string | null;
+  invoice_address?: string | null;
+  invoice_tax_id?: string | null;
+  invoice_branch?: string | null;
+  setup_starts_at?: number | null;
+  extra_details?: string | null; // JSON BookingExtraDetails
   created_at: number;
   updated_at: number;
 }

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { dayBounds, BusyRange } from "@/lib/availability";
+import { OCCUPIED_FROM_SQL } from "@/lib/booking-service";
 
-// Read-only: busy time ranges of one room on one day. No personal data.
+// Read-only: busy time ranges (incl. setup time) of one room on one day. No personal data.
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -21,9 +22,9 @@ export async function GET(req: NextRequest) {
     const { open, close } = dayBounds(date);
     const { results } = await db
       .prepare(
-        `SELECT starts_at, ends_at, status FROM bookings
-         WHERE room_id = ? AND status IN ('pending', 'approved') AND starts_at < ? AND ends_at > ?
-         ORDER BY starts_at`
+        `SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
+         WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
+         ORDER BY 1`
       )
       .bind(room, close, open)
       .all<BusyRange>();

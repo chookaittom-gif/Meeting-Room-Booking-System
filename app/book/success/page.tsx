@@ -59,6 +59,9 @@ export default function BookingSuccessPage() {
 
           <div className="text-xs text-[#595963] space-y-1.5 font-medium">
             <p><strong className="text-[#1e1e24]">กิจกรรม:</strong> {booking.activity_name}</p>
+            {booking.organization_name && (
+              <p><strong className="text-[#1e1e24]">หน่วยงาน:</strong> {booking.organization_name}</p>
+            )}
             <p><strong className="text-[#1e1e24]">ห้อง:</strong> {booking.room_id === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2"}</p>
             {booking.starts_at && (
               <p><strong className="text-[#1e1e24]">วัน-เวลา:</strong> <span className="text-[#582c83] font-semibold">
@@ -66,6 +69,9 @@ export default function BookingSuccessPage() {
                 {days > 1 ? ` – ${formatThaiEpochDate(booking.starts_at + (days - 1) * 86400)} (${days} วัน)` : ""}{" "}
                 ({formatThaiEpochTime(booking.starts_at)} – {formatThaiEpochTime(booking.ends_at)}{days > 1 ? " ทุกวัน" : ""})
               </span></p>
+            )}
+            {booking.setup_starts_at && (
+              <p><strong className="text-[#1e1e24]">เข้าจัดเตรียม/ซ้อม:</strong> {formatThaiEpochTime(booking.setup_starts_at)} น.</p>
             )}
 
             {hasRoomFee ? (

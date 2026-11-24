@@ -10,6 +10,7 @@ import {
   attachGroupMenus,
   formatFeeDisplay,
 } from "./line-service";
+import { notificationExtras } from "./booking-extras";
 
 const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
@@ -207,6 +208,7 @@ export function pendingText(b: BookingWithDetails): string {
     "📋 การจอง",
     `   📌 กิจกรรม: ${b.activity_name}`,
     ...(b.project_name ? [`   📁 โครงการ: ${b.project_name}`] : []),
+    ...(b.organization_name ? [`   🏛️ หน่วยงาน: ${b.organization_name}`] : []),
     `   🏢 ห้อง: ${ROOM_NAMES[b.room_id] || b.room_id}`,
     `   📅 วันที่: ${dateStr}`,
     `   ⏰ เวลา: ${timeStr}`,
@@ -217,6 +219,7 @@ export function pendingText(b: BookingWithDetails): string {
     "",
     "🛠️ การเตรียมงาน",
     `   🎤 อุปกรณ์: ${equipment}`,
+    ...notificationExtras(b).map((r) => `   • ${r.label}: ${r.value}`),
     ...(notes ? [`   📝 หมายเหตุ: ${notes}`] : []),
     "",
     "👤 ติดต่อ",
@@ -242,10 +245,12 @@ export function approvedText(b: BookingWithDetails): string {
     "",
     "📋 การจอง",
     `   📌 กิจกรรม: ${b.activity_name}`,
+    ...(b.organization_name ? [`   🏛️ หน่วยงาน: ${b.organization_name}`] : []),
     `   🏢 ห้อง: ${ROOM_NAMES[b.room_id] || b.room_id}`,
     `   📅 วันที่: ${dateStr}`,
     `   ⏰ เวลา: ${timeStr}`,
     `   🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
+    ...notificationExtras(b).map((r) => `   • ${r.label}: ${r.value}`),
     "",
     "🧾 ค่าใช้จ่าย",
     ...(feeLine ? [`   💵 ${feeLine}`] : []),

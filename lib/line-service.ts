@@ -1,4 +1,5 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
+import { notificationExtras } from "./booking-extras";
 
 export interface BookingWithDetails {
   id: string;
@@ -28,6 +29,9 @@ export interface BookingWithDetails {
   items?: { item_code: string; item_name: string; quantity: number; subtotal: number }[];
   day_menus?: DayMenu[];
   group_food_total_thb?: number;
+  organization_name?: string | null;
+  setup_starts_at?: number | null;
+  extra_details?: string | null;
 }
 
 export const ROOM_NAMES: Record<string, string> = {
@@ -229,6 +233,22 @@ export async function getLineCredentials(): Promise<{ token?: string; groupId?: 
 /**
  * Builds a valid LINE Flex Message for a newly created booking (Pending approval).
  */
+/** Flex rows for organization + setup / snack times / special diets (no email, address or tax ID). */
+function lineExtraRows(booking: BookingWithDetails): object[] {
+  const rows = [
+    ...(booking.organization_name ? [{ label: "หน่วยงาน", value: booking.organization_name }] : []),
+    ...notificationExtras(booking),
+  ];
+  return rows.map((r) => ({
+    type: "box",
+    layout: "horizontal",
+    contents: [
+      { type: "text", text: `${r.label}:`, size: "xs", color: "#8e8e99", flex: 3 },
+      { type: "text", text: r.value, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+    ],
+  }));
+}
+
 export function buildLinePendingFlexMessage(booking: BookingWithDetails): object {
   const roomName = ROOM_NAMES[booking.room_id] || booking.room_id;
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
@@ -359,6 +379,7 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                   { type: "text", text: `${booking.attendees_count} + เจ้าหน้าที่ ${booking.staff_count} = รวม ${booking.attendees_count + booking.staff_count} คน`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
                 ],
               },
+              ...lineExtraRows(booking),
               {
                 type: "box",
                 layout: "vertical",
@@ -593,6 +614,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                   },
                 ],
               },
+              ...lineExtraRows(booking),
               ...(booking.vvip_seats > 0 || booking.vip_seats > 0
                 ? [
                     {

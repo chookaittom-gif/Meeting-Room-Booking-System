@@ -9,6 +9,7 @@ import { AdminUserManagementModal } from "@/app/components/AdminUserManagementMo
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
+import { formatSetupTime, formatDietSummary, formatSnackTimes } from "@/lib/booking-extras";
 import {
   ShieldCheck,
   LogOut,
@@ -671,6 +672,9 @@ export default function AdminDashboardPage() {
                   {/* Coordinator & Price */}
                   <div className="bg-[#faf8fd] rounded-2xl p-3.5 border border-[#e6e2ea] space-y-1.5 text-xs">
                     <span className="font-bold text-[#582c83] block">ผู้ประสานงาน:</span>
+                    {b.organization_name && (
+                      <p className="text-[#595963]">หน่วยงาน: <span className="font-semibold text-[#1e1e24]">{b.organization_name}</span></p>
+                    )}
                     <p className="font-bold text-[#1e1e24]">{b.coordinator_name}</p>
                     <p className="flex items-center gap-1 text-[#595963]">
                       <Phone className="w-3 h-3 text-[#582c83]" />
@@ -682,6 +686,11 @@ export default function AdminDashboardPage() {
                       <p className="flex items-center gap-1 text-[#595963]">
                         <MessageSquare className="w-3 h-3 text-emerald-600" />
                         LINE: {b.coordinator_line_id}
+                      </p>
+                    )}
+                    {b.coordinator_email && (
+                      <p className="text-[#595963] break-all">
+                        อีเมล: <a href={`mailto:${b.coordinator_email}`} className="hover:underline text-[#582c83] font-semibold">{b.coordinator_email}</a>
                       </p>
                     )}
                     <div className="pt-2 border-t border-[#e6e2ea] space-y-1">
@@ -924,6 +933,33 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             ) : null}
+
+            {/* Organization / invoice / setup / special requests */}
+            {(() => {
+              const d = selectedBookingDetails;
+              const setup = formatSetupTime(d);
+              const diet = formatDietSummary(d);
+              const snack = formatSnackTimes(d);
+              if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack) return null;
+              return (
+                <div className="space-y-1.5 p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf8fd] text-xs">
+                  <h4 className="font-bold text-[#582c83]">หน่วยงานและความต้องการเพิ่มเติม</h4>
+                  {d.organization_name && <p><span className="text-[#595963]">หน่วยงาน:</span> <span className="font-semibold">{d.organization_name}</span></p>}
+                  {d.coordinator_email && <p className="break-all"><span className="text-[#595963]">อีเมล:</span> {d.coordinator_email}</p>}
+                  {setup && <p><span className="text-[#595963]">เข้าจัดเตรียม/ซ้อม:</span> {setup}</p>}
+                  {snack && <p><span className="text-[#595963]">เสิร์ฟอาหารว่าง:</span> {snack}</p>}
+                  {diet && <p><span className="text-[#595963]">อาหารพิเศษ:</span> {diet}</p>}
+                  {d.invoice_requested ? (
+                    <div className="pt-1.5 mt-1.5 border-t border-[#e6e2ea] space-y-0.5">
+                      <p className="font-bold text-[#1e1e24]">ออกใบเสร็จ/ใบแจ้งหนี้ในนาม</p>
+                      <p>{d.invoice_name} ({d.invoice_branch})</p>
+                      <p className="text-[#595963] whitespace-pre-line">{d.invoice_address}</p>
+                      <p className="text-[#595963]">เลขผู้เสียภาษี: <span className="font-mono">{d.invoice_tax_id}</span></p>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()}
 
             {/* Food items */}
             <div className="space-y-2">

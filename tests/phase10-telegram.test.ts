@@ -56,7 +56,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const s = Math.floor(t.getTime() / 1000);
     return {
       request_key: crypto.randomUUID(), room_id: 'floor2', activity_name: 'อบรม', project_name: 'โครงการ',
-      coordinator_name: 'สุดา', coordinator_phone: '0891234567', meeting_type: 'seminar', attendees_count: 60,
+      coordinator_name: 'สุดา', organization_name: 'หน่วยงานทดสอบ', coordinator_phone: '0891234567', meeting_type: 'seminar', attendees_count: 60,
       staff_count: 5, table_layout: 'classroom', vvip_seats: 0, vip_seats: 0,
       equipment_needed: JSON.stringify({ items: ['โปรเจ็คเตอร์'], other: 'ขาตั้งป้าย', notes: 'ทดสอบเสียงก่อน' }),
       starts_at: s, ends_at: s + 3 * 3600, items: [], ...o,

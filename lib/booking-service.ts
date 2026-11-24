@@ -1,4 +1,5 @@
-import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS } from './types';
+import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_LEAD_SEC, isValidThaiTaxId, isValidEmail } from './types';
+export { isValidThaiTaxId, isValidEmail } from './types';
 import type { BusyRange } from './availability';
 
 export class BookingConflictError extends Error {
@@ -125,7 +126,83 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
       }
     }
   }
+
+  validateOrgAndExtraFields(payload);
 }
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Optional organization / invoice / setup / extra-details fields. Only validated when provided. */
+function validateOrgAndExtraFields(payload: CreateBookingPayload) {
+  if (payload.organization_name !== undefined && payload.organization_name.trim().length > 200) {
+    throw new ValidationError('ชื่อหน่วยงานยาวเกินไป');
+  }
+  const email = payload.coordinator_email?.trim();
+  if (email && !isValidEmail(email)) {
+    throw new ValidationError('รูปแบบอีเมลไม่ถูกต้อง');
+  }
+
+  const inv = payload.invoice;
+  if (inv) {
+    if (!inv.name?.trim() || !inv.address?.trim() || !inv.branch?.trim()) {
+      throw new ValidationError('กรุณากรอกชื่อ ที่อยู่ และสาขา สำหรับออกใบเสร็จ/ใบแจ้งหนี้ให้ครบ');
+    }
+    if (!isValidThaiTaxId((inv.tax_id || '').replace(/[-\s]/g, ''))) {
+      throw new ValidationError('เลขประจำตัวผู้เสียภาษีไม่ถูกต้อง (13 หลัก)');
+    }
+  }
+
+  if (payload.setup_starts_at !== undefined && payload.setup_starts_at !== null) {
+    const setup = payload.setup_starts_at;
+    const lead = payload.starts_at - setup;
+    const { hour, minute } = getBangkokHour(setup);
+    if (!Number.isInteger(setup) || lead <= 0 || lead > MAX_SETUP_LEAD_SEC || hour * 60 + minute < 6 * 60) {
+      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่มไม่เกิน 3 ชั่วโมง และไม่ก่อน 06:00 น.');
+    }
+  }
+
+  const diet = payload.extra_details?.diet;
+  if (diet) {
+    for (const k of ['halal', 'vegetarian', 'jay'] as const) {
+      const v = diet[k];
+      if (v !== undefined && (!Number.isInteger(v) || v < 0)) {
+        throw new ValidationError('จำนวนอาหารพิเศษต้องเป็นจำนวนเต็มไม่ติดลบ');
+      }
+    }
+    if ((diet.allergy_note?.length ?? 0) > 500) throw new ValidationError('ข้อมูลการแพ้อาหารยาวเกินไป');
+  }
+  const times = payload.extra_details?.snack_times;
+  if (times) {
+    for (const t of [times.morning, times.afternoon]) {
+      if (t && !HHMM.test(t)) throw new ValidationError('รูปแบบเวลาเสิร์ฟอาหารว่างไม่ถูกต้อง');
+    }
+  }
+}
+
+/** Column names + values for the organization / invoice / setup / extra fields (same order). */
+const EXTRA_COLUMNS = `organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
+      invoice_tax_id, invoice_branch, setup_starts_at, extra_details`;
+const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?';
+
+function extraColumnValues(payload: CreateBookingPayload, dayOffsetSec = 0): (string | number | null)[] {
+  const inv = payload.invoice;
+  const extra = payload.extra_details;
+  const hasExtra = !!extra && (!!extra.diet || !!extra.snack_times);
+  return [
+    payload.organization_name?.trim() || null,
+    payload.coordinator_email?.trim() || null,
+    inv ? 1 : 0,
+    inv ? inv.name.trim() : null,
+    inv ? inv.address.trim() : null,
+    inv ? inv.tax_id.replace(/[-\s]/g, '') : null,
+    inv ? inv.branch.trim() : null,
+    payload.setup_starts_at ? payload.setup_starts_at + dayOffsetSec : null,
+    hasExtra ? JSON.stringify(extra) : null,
+  ];
+}
+
+/** SQL expression for when a booking starts holding the room (setup time, else start time). */
+export const OCCUPIED_FROM_SQL = 'COALESCE(setup_starts_at, starts_at)';
 
 export function calculateTotalPrice(items: { item_code: string; quantity: number }[]): {
   total: number;
@@ -211,6 +288,7 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
   const bookingId = crypto.randomUUID();
   const bookingCode = generateBookingCode();
   const now = Math.floor(Date.now() / 1000);
+  const occupiedFrom = payload.setup_starts_at || payload.starts_at;
 
   // 5. Atomic INSERT with Conflict Detection (WHERE NOT EXISTS)
   // Strict inequality: ends_at = existing.starts_at OR starts_at = existing.ends_at does NOT conflict
@@ -220,14 +298,15 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
       activity_name, project_name, coordinator_name, coordinator_phone, coordinator_line_id,
       meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
       equipment_needed,
-      starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
+      starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
+      ${EXTRA_COLUMNS}
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
     WHERE NOT EXISTS (
       SELECT 1 FROM bookings
       WHERE room_id = ?
         AND status IN ('pending', 'approved')
-        AND starts_at < ?
+        AND ${OCCUPIED_FROM_SQL} < ?
         AND ends_at > ?
     )
     ON CONFLICT(request_key) DO NOTHING;
@@ -257,10 +336,11 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     deposit,
     now,
     now,
+    ...extraColumnValues(payload),
     // WHERE NOT EXISTS params:
     payload.room_id,
-    payload.ends_at,   // existing starts_at < new ends_at
-    payload.starts_at  // existing ends_at > new starts_at
+    payload.ends_at,   // existing occupied-from < new ends_at
+    occupiedFrom       // existing ends_at > new occupied-from (setup time or start)
   );
 
   const res = await insertBookingStmt.run();
@@ -274,10 +354,10 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     }
     // Otherwise it was a room time collision! Read the clashing ranges (times + status only) for the message.
     const { results } = await db.prepare(`
-      SELECT starts_at, ends_at, status FROM bookings
-      WHERE room_id = ? AND status IN ('pending', 'approved') AND starts_at < ? AND ends_at > ?
-      ORDER BY starts_at
-    `).bind(payload.room_id, payload.ends_at, payload.starts_at).all<BusyRange>();
+      SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
+      WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
+      ORDER BY 1
+    `).bind(payload.room_id, payload.ends_at, occupiedFrom).all<BusyRange>();
     throw new BookingConflictError(undefined, results ?? []);
   }
 
@@ -332,16 +412,17 @@ async function createMultiDayBooking(
   days: number
 ): Promise<{ booking: BookingRecord; isExisting: boolean }> {
   const DAY = 86400;
-  const range = (i: number) => ({ s: payload.starts_at + i * DAY, e: payload.ends_at + i * DAY });
+  // s = when the room is held that day (setup time if given), e = event end
+  const range = (i: number) => ({ s: (payload.setup_starts_at || payload.starts_at) + i * DAY, e: payload.ends_at + i * DAY });
 
   const findBusy = async (): Promise<BusyRange[]> => {
     const busy: BusyRange[] = [];
     for (let i = 0; i < days; i++) {
       const { s, e } = range(i);
       const { results } = await db.prepare(`
-        SELECT starts_at, ends_at, status FROM bookings
-        WHERE room_id = ? AND status IN ('pending', 'approved') AND starts_at < ? AND ends_at > ?
-        ORDER BY starts_at
+        SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
+        WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
+        ORDER BY 1
       `).bind(payload.room_id, e, s).all<BusyRange>();
       busy.push(...(results ?? []));
     }
@@ -368,12 +449,13 @@ async function createMultiDayBooking(
       meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
       equipment_needed,
       starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
-      booking_group_id, day_index, days_total
+      booking_group_id, day_index, days_total,
+      ${EXTRA_COLUMNS}
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
     WHERE NOT EXISTS (
       SELECT 1 FROM bookings
-      WHERE room_id = ? AND status IN ('pending', 'approved') AND starts_at < ? AND ends_at > ?
+      WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
     )
     ON CONFLICT(request_key) DO NOTHING;
   `;
@@ -400,7 +482,7 @@ async function createMultiDayBooking(
       payload.vvip_seats || 0,
       payload.vip_seats || 0,
       payload.equipment_needed || null,
-      s,
+      payload.starts_at + i * DAY, // event start (s may be the earlier setup time)
       e,
       dayCalcs[i].total,
       roomFee,
@@ -410,6 +492,7 @@ async function createMultiDayBooking(
       leadId,
       i + 1,
       days,
+      ...extraColumnValues(payload, i * DAY),
       // WHERE NOT EXISTS params:
       payload.room_id,
       e,

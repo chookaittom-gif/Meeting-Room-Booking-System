@@ -21,6 +21,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Public form: organization name is required for every new booking
+    if (typeof body?.organization_name !== "string" || !body.organization_name.trim()) {
+      throw new ValidationError("จำเป็นต้องระบุชื่อหน่วยงาน/องค์กร");
+    }
+
     const { booking, isExisting } = await createBookingAtomic(db, body);
     // Multi-day: food differs per day, so the group total is the sum of every day's own total.
     const withMenus: { id: string; days_total?: number; booking_group_id?: string | null; group_food_total_thb?: number } = { ...booking };
@@ -49,6 +54,8 @@ export async function POST(req: NextRequest) {
         status: booking.status,
         room_id: booking.room_id,
         activity_name: booking.activity_name,
+        organization_name: booking.organization_name ?? null,
+        setup_starts_at: booking.setup_starts_at ?? null,
         starts_at: booking.starts_at,
         ends_at: booking.ends_at,
         total_price_thb: booking.total_price_thb,

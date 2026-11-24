@@ -11,6 +11,14 @@ export interface BookingFormData {
   coordinator_name: string;
   coordinator_phone: string;
   coordinator_line_id: string;
+  organization_name: string;
+  coordinator_email: string;
+  wants_invoice: boolean;
+  invoice_name: string;
+  invoice_address: string;
+  invoice_tax_id: string;
+  invoice_branch: string;
+  setup_time: string;   // HH:mm, "" = no setup/rehearsal time
   meeting_type: MeetingType;
   attendees_count: number;
   staff_count: number;
@@ -33,10 +41,16 @@ export interface BookingFormData {
   // Step 3 (Lunch)
   wants_lunch: boolean;
   lunch_items: Record<string, number>;
+  diet_halal: number;
+  diet_vegetarian: number;
+  diet_jay: number;
+  diet_allergy_note: string;
 
   // Step 4 (Snacks)
   wants_snacks: boolean;
   snack_items: Record<string, number>;
+  snack_time_morning: string;   // HH:mm or ""
+  snack_time_afternoon: string; // HH:mm or ""
 
   // Multi-day only: when per_day_menu is on, day_menus[i] is the menu of day i+1
   // (the four fields above stay as the shared menu used when it is off).
@@ -70,6 +84,14 @@ export function getDefaultFormData(): BookingFormData {
     coordinator_name: "",
     coordinator_phone: "",
     coordinator_line_id: "",
+    organization_name: "",
+    coordinator_email: "",
+    wants_invoice: false,
+    invoice_name: "",
+    invoice_address: "",
+    invoice_tax_id: "",
+    invoice_branch: "สำนักงานใหญ่",
+    setup_time: "",
     meeting_type: "seminar",
     attendees_count: 50,
     staff_count: 5,
@@ -83,13 +105,19 @@ export function getDefaultFormData(): BookingFormData {
     vvip_seats: 0,
     vip_seats: 0,
     equipment_items: [],
-    equipment_quantities: { projector: 1, microphone: 1, computer: 1 },
+    equipment_quantities: { projector: 1, microphone: 1, computer: 1, name_plates: 10 },
     equipment_other: "",
     equipment_notes: "",
     wants_lunch: false,
     lunch_items: {},
+    diet_halal: 0,
+    diet_vegetarian: 0,
+    diet_jay: 0,
+    diet_allergy_note: "",
     wants_snacks: false,
     snack_items: {},
+    snack_time_morning: "",
+    snack_time_afternoon: "",
     per_day_menu: false,
     day_menus: [],
   };
@@ -172,6 +200,12 @@ export const EQUIPMENT_OPTIONS: EquipmentOption[] = [
   { id: "sound_system", name: "เครื่องเสียง", label: "เครื่องเสียง (Sound System)", hasQty: false },
   { id: "computer", name: "คอมพิวเตอร์", label: "คอมพิวเตอร์ (Computer)", hasQty: true },
   { id: "wifi", name: "Wi-Fi", label: "Wi-Fi อินเทอร์เน็ต", hasQty: false },
+  // Ceremony equipment
+  { id: "podium", name: "แท่นบรรยาย", label: "แท่นบรรยาย (Podium)", hasQty: false },
+  { id: "stage", name: "เวที", label: "เวที (Stage)", hasQty: false },
+  { id: "backdrop", name: "ฉากหลัง/Backdrop", label: "ฉากหลัง/Backdrop", hasQty: false },
+  { id: "name_plates", name: "ป้ายชื่อตั้งโต๊ะ", label: "ป้ายชื่อตั้งโต๊ะ (Name plates)", hasQty: true },
+  { id: "livestream", name: "ไลฟ์สตรีม", label: "ไลฟ์สตรีม (Live streaming)", hasQty: false },
 ];
 
 export function formatEquipmentItems(

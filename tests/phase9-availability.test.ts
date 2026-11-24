@@ -30,6 +30,7 @@ describe('Phase 9: overlap details and availability', () => {
     activity_name: 'กิจกรรมลับห้ามเปิดเผย',
     project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงานลับ',
+    organization_name: 'หน่วยงานทดสอบ',
     coordinator_phone: '0891234567',
     meeting_type: 'seminar',
     attendees_count: 60,
