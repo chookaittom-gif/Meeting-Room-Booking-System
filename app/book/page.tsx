@@ -47,6 +47,17 @@ const toMins = (t: string): number => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
 };
 
+const minsToTime = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+const chipCls = (selected: boolean, ok: boolean): string =>
+  `min-h-[44px] px-3 rounded-lg border text-sm font-semibold ${
+    selected
+      ? "bg-[#582c83] text-white border-[#582c83]"
+      : ok
+        ? "bg-white text-[#1e1e24] border-[#e6e2ea] hover:border-[#582c83]"
+        : "bg-[#f4f4f5] text-[#a1a1aa] border-[#e6e2ea] cursor-not-allowed"
+  }`;
+
 // 24-hour HH:MM text field. Auto-inserts ":", only passes a complete valid time up; reverts to the committed value on blur.
 function TimeInput({
   value,
@@ -110,6 +121,7 @@ export default function BookingWizardPage() {
   // Busy ranges of the event day, used only to grey out taken time slots (null = unknown: stay open, server decides)
   const [dayBusy, setDayBusy] = useState<BusyRange[] | null>(null);
   const [customTime, setCustomTime] = useState(false); // show typed start/end fields next to the presets
+  const [setupCustom, setSetupCustom] = useState(false); // show the typed setup time field
   useEffect(() => {
     setDayBusy(null);
     if (!formData.booking_date) return;
@@ -186,6 +198,24 @@ export default function BookingWizardPage() {
       : undefined;
   const presetMatch = TIME_PRESETS.some((p) => formData.start_time === p.start && formData.end_time === p.end);
   const showCustomTime = customTime || !presetMatch;
+  // Setup quick picks: on the event day = 1h / 2h before the start; on an earlier day = morning / afternoon
+  const setupChips: { label: string; time: string; ok: boolean }[] =
+    formData.setup_days_before === 0
+      ? [60, 120].map((d) => {
+          const m = sMin - d;
+          const time = Number.isNaN(m) || m < 6 * 60 ? "" : minsToTime(m);
+          return {
+            label: `ก่อนเริ่ม ${d / 60} ชม.${time ? ` (${time})` : ""}`,
+            time,
+            ok: !!time && !busyBetween(slotEpoch(time), slotEpoch(formData.start_time)),
+          };
+        })
+      : [
+          { label: "เช้า 08:30", time: "08:30", ok: true },
+          { label: "บ่าย 13:00", time: "13:00", ok: true },
+        ];
+  const setupChipMatch = setupChips.some((c) => c.time && c.time === formData.setup_time);
+  const showSetupCustom = setupCustom || (!!formData.setup_time && !setupChipMatch);
 
   // ---- Menus: one shared menu, or one menu per booked day (multi-day only) ----
   const perDay = formData.per_day_menu && bookingDays > 1;
@@ -1201,27 +1231,71 @@ export default function BookingWizardPage() {
                 )}
                 <div className="col-span-2 space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">เวลาเข้าจัดเตรียม/ซ้อม (ถ้ามี)</label>
-                  <select
-                    value={formData.setup_days_before}
-                    onChange={(e) => updateFormData({ setup_days_before: Number(e.target.value) })}
-                    className={INPUT_CLS}
-                    aria-label="วันที่เข้าจัดเตรียม/ซ้อม"
-                  >
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="วันที่เข้าจัดเตรียม/ซ้อม">
                     {setupDayOptions.map((n) => (
-                      <option key={n} value={n}>
-                        {n === 0 ? "วันจัดงาน" : `${n} วันก่อนวันจัดงาน`}
-                        {formData.booking_date ? ` (${formatThaiDateString(addDaysToDateStr(formData.booking_date, -n))})` : ""}
-                      </option>
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={formData.setup_days_before === n}
+                        onClick={() => updateFormData({ setup_days_before: n })}
+                        className={`${chipCls(formData.setup_days_before === n, true)} flex flex-col items-center justify-center leading-tight py-1`}
+                      >
+                        <span>{n === 0 ? "วันจัดงาน" : `${n} วันก่อน`}</span>
+                        {formData.booking_date && (
+                          <span className="text-xs font-normal">{formatThaiDateString(addDaysToDateStr(formData.booking_date, -n))}</span>
+                        )}
+                      </button>
                     ))}
-                  </select>
-                  <TimeInput
-                    value={formData.setup_time}
-                    onChange={(t) => updateFormData({ setup_time: t })}
-                    ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม (24 ชั่วโมง เช่น 07:30)"
-                    placeholder="เว้นว่าง = ไม่ต้องการ"
-                    allowEmpty
-                    invalid={!!setupErr}
-                  />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={!formData.setup_time && !showSetupCustom}
+                      onClick={() => {
+                        setSetupCustom(false);
+                        updateFormData({ setup_time: "", setup_days_before: 0 });
+                      }}
+                      className={chipCls(!formData.setup_time && !showSetupCustom, true)}
+                    >
+                      ไม่ต้องการ
+                    </button>
+                    {setupChips.map((c) => {
+                      const selected = !!c.time && c.time === formData.setup_time;
+                      return (
+                        <button
+                          key={c.label}
+                          type="button"
+                          disabled={!c.ok && !selected}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            setSetupCustom(false);
+                            updateFormData({ setup_time: c.time });
+                          }}
+                          className={chipCls(selected, c.ok)}
+                        >
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      aria-pressed={showSetupCustom && !setupChipMatch}
+                      onClick={() => setSetupCustom(true)}
+                      className={chipCls(showSetupCustom && !setupChipMatch, true)}
+                    >
+                      กำหนดเอง
+                    </button>
+                  </div>
+                  {showSetupCustom && (
+                    <TimeInput
+                      value={formData.setup_time}
+                      onChange={(t) => updateFormData({ setup_time: t })}
+                      ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม (24 ชั่วโมง เช่น 07:30)"
+                      placeholder="เช่น 07:30"
+                      allowEmpty
+                      invalid={!!setupErr}
+                    />
+                  )}
                   {setupErr && <p className="text-xs text-red-600">{setupErr}</p>}
                   <p className="text-xs text-[#595963]">
                     {formData.setup_days_before === 0
