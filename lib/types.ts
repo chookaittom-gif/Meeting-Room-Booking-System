@@ -183,7 +183,7 @@ export interface BookingInvoiceInput {
   name: string;
   address: string;
   tax_id: string; // 13 digits
-  branch: string; // "สำนักงานใหญ่" or branch number
+  branch?: string | null; // "สำนักงานใหญ่" or branch number; empty/null = organization has no branch
 }
 
 /** Stored as JSON in bookings.extra_details */

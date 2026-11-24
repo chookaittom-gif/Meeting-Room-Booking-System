@@ -144,8 +144,8 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
 
   const inv = payload.invoice;
   if (inv) {
-    if (!inv.name?.trim() || !inv.address?.trim() || !inv.branch?.trim()) {
-      throw new ValidationError('กรุณากรอกชื่อ ที่อยู่ และสาขา สำหรับออกใบเสร็จ/ใบแจ้งหนี้ให้ครบ');
+    if (!inv.name?.trim() || !inv.address?.trim()) {
+      throw new ValidationError('กรุณากรอกชื่อและที่อยู่ สำหรับออกใบเสร็จ/ใบแจ้งหนี้ให้ครบ');
     }
     if (!isValidThaiTaxId((inv.tax_id || '').replace(/[-\s]/g, ''))) {
       throw new ValidationError('เลขประจำตัวผู้เสียภาษีไม่ถูกต้อง (13 หลัก)');
@@ -195,7 +195,7 @@ function extraColumnValues(payload: CreateBookingPayload, dayOffsetSec = 0): (st
     inv ? inv.name.trim() : null,
     inv ? inv.address.trim() : null,
     inv ? inv.tax_id.replace(/[-\s]/g, '') : null,
-    inv ? inv.branch.trim() : null,
+    inv ? inv.branch?.trim() || null : null,
     payload.setup_starts_at ? payload.setup_starts_at + dayOffsetSec : null,
     hasExtra ? JSON.stringify(extra) : null,
     payload.terms_accepted_at ?? null,

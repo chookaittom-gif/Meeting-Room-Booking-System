@@ -1069,7 +1069,7 @@ export default function AdminDashboardPage() {
                   {d.invoice_requested ? (
                     <div className="pt-1.5 mt-1.5 border-t border-[#e6e2ea] space-y-0.5">
                       <p className="font-bold text-[#1e1e24]">ออกใบเสร็จ/ใบแจ้งหนี้ในนาม</p>
-                      <p>{d.invoice_name} ({d.invoice_branch})</p>
+                      <p>{d.invoice_name}{d.invoice_branch ? ` (${d.invoice_branch})` : ""}</p>
                       <p className="text-[#595963] whitespace-pre-line">{d.invoice_address}</p>
                       <p className="text-[#595963]">เลขผู้เสียภาษี: <span className="font-mono">{d.invoice_tax_id}</span></p>
                     </div>

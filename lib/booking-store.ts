@@ -3,6 +3,21 @@
 import { useEffect, useState } from "react";
 import { CreateBookingPayload, FoodItemCatalog, FOOD_CATALOG, TableLayout, MeetingType } from "./types";
 
+export type InvoiceBranchType = "" | "head" | "branch" | "none";
+
+/** Branch text sent to the API: "สำนักงานใหญ่", the branch number, or null when the organization has no branch. */
+export function resolveInvoiceBranch(f: Pick<BookingFormData, "invoice_branch_type" | "invoice_branch">): string | null {
+  if (f.invoice_branch_type === "head") return "สำนักงานใหญ่";
+  if (f.invoice_branch_type === "branch") return f.invoice_branch.trim() || null;
+  return null;
+}
+
+/** Branch choice is answered (and a branch number is given when "branch" is chosen). */
+export function isInvoiceBranchAnswered(f: Pick<BookingFormData, "invoice_branch_type" | "invoice_branch">): boolean {
+  if (f.invoice_branch_type === "") return false;
+  return f.invoice_branch_type !== "branch" || f.invoice_branch.trim() !== "";
+}
+
 export interface BookingFormData {
   request_key: string;
   // Step 1
@@ -17,7 +32,8 @@ export interface BookingFormData {
   invoice_name: string;
   invoice_address: string;
   invoice_tax_id: string;
-  invoice_branch: string;
+  invoice_branch_type: InvoiceBranchType; // "" = not answered yet
+  invoice_branch: string; // branch number, used only when invoice_branch_type = "branch"
   setup_time: string;   // HH:mm, "" = no setup/rehearsal time
   meeting_type: MeetingType;
   attendees_count: number;
@@ -94,7 +110,8 @@ export function getDefaultFormData(): BookingFormData {
     invoice_name: "",
     invoice_address: "",
     invoice_tax_id: "",
-    invoice_branch: "สำนักงานใหญ่",
+    invoice_branch_type: "",
+    invoice_branch: "",
     setup_time: "",
     meeting_type: "seminar",
     attendees_count: 50,

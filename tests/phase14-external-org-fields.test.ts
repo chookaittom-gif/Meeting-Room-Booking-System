@@ -80,6 +80,19 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     expect(JSON.parse(booking.extra_details!).diet.halal).toBe(3);
   });
 
+  it('14.2b invoice branch is optional: null/empty/missing is stored as NULL, a value is kept', async () => {
+    const base = { name: 'หน่วยงานไม่มีสาขา', address: '1 ถ.ตัวอย่าง', tax_id: TAX_ID };
+    const none = await createBookingAtomic(db, payload({ invoice: { ...base, branch: null } }));
+    expect(none.booking.invoice_requested).toBe(1);
+    expect(none.booking.invoice_branch).toBeNull();
+    const blank = await createBookingAtomic(db, payload({ room_id: 'floor7', invoice: { ...base, branch: '  ' } }));
+    expect(blank.booking.invoice_branch).toBeNull();
+    const missing = await createBookingAtomic(db, payload({ room_id: 'floor7', starts_at: nine + 4 * H, ends_at: nine + 6 * H, invoice: { ...base } }));
+    expect(missing.booking.invoice_branch).toBeNull();
+    const branch = await createBookingAtomic(db, payload({ room_id: 'floor7', starts_at: nine + 7 * H, ends_at: nine + 9 * H, invoice: { ...base, branch: ' 00001 ' } }));
+    expect(branch.booking.invoice_branch).toBe('00001');
+  });
+
   it('14.3 old-style payloads (no new fields) still work at the service level', async () => {
     const { booking } = await createBookingAtomic(db, payload({ organization_name: undefined }));
     expect(booking.organization_name).toBeNull();

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
-import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm } from "@/lib/booking-store";
+import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
@@ -206,8 +206,12 @@ export default function BookingWizardPage() {
         return false;
       }
       if (wantsInvoice) {
-        if (!formData.invoice_name.trim() || !formData.invoice_address.trim() || !formData.invoice_branch.trim()) {
-          setErrorMsg("กรุณากรอกชื่อ ที่อยู่ และสาขา สำหรับออกใบเสร็จ/ใบแจ้งหนี้ให้ครบ");
+        if (!formData.invoice_name.trim() || !formData.invoice_address.trim()) {
+          setErrorMsg("กรุณากรอกชื่อและที่อยู่ สำหรับออกใบเสร็จ/ใบแจ้งหนี้ให้ครบ");
+          return false;
+        }
+        if (!isInvoiceBranchAnswered(formData)) {
+          setErrorMsg(formData.invoice_branch_type === "branch" ? "กรุณาระบุเลขสาขา" : "กรุณาเลือกสาขา (สำนักงานใหญ่ / สาขา / ไม่มีสาขา)");
           return false;
         }
         if (!isValidThaiTaxId(formData.invoice_tax_id.replace(/[-\s]/g, ""))) {
@@ -489,7 +493,7 @@ export default function BookingWizardPage() {
             name: formData.invoice_name.trim(),
             address: formData.invoice_address.trim(),
             tax_id: formData.invoice_tax_id.replace(/[-\s]/g, ""),
-            branch: formData.invoice_branch.trim(),
+            branch: resolveInvoiceBranch(formData),
           }
         : null,
       setup_starts_at: formData.setup_time ? toEpochSeconds(formData.booking_date, formData.setup_time) : null,
@@ -866,9 +870,30 @@ export default function BookingWizardPage() {
                         <label className="text-xs font-bold text-[#1e1e24]">เลขประจำตัวผู้เสียภาษี (13 หลัก) <span className="text-red-500">*</span></label>
                         <input type="text" inputMode="numeric" maxLength={13} placeholder="0000000000000" value={formData.invoice_tax_id} onChange={(e) => updateFormData({ invoice_tax_id: e.target.value.replace(/\D/g, "") })} aria-required="true" className={INPUT_CLS} />
                       </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-[#1e1e24]">สาขา <span className="text-red-500">*</span></label>
-                        <input type="text" maxLength={50} placeholder="สำนักงานใหญ่ หรือ เลขสาขา" value={formData.invoice_branch} onChange={(e) => updateFormData({ invoice_branch: e.target.value })} aria-required="true" className={INPUT_CLS} />
+                      <div className="sm:col-span-2 space-y-1.5">
+                        <span id="invoice-branch-label" className="text-xs font-bold text-[#1e1e24]">สาขา <span className="text-red-500">*</span></span>
+                        <div role="radiogroup" aria-labelledby="invoice-branch-label" aria-required="true" className="flex flex-wrap gap-x-5 gap-y-2">
+                          {([
+                            ["head", "สำนักงานใหญ่"],
+                            ["branch", "สาขา"],
+                            ["none", "ไม่มีสาขา/ไม่ระบุ"],
+                          ] as [InvoiceBranchType, string][]).map(([value, label]) => (
+                            <label key={value} className="flex items-center gap-2 min-h-[44px] cursor-pointer text-xs sm:text-sm text-[#1e1e24]">
+                              <input
+                                type="radio"
+                                name="invoice_branch_type"
+                                value={value}
+                                checked={formData.invoice_branch_type === value}
+                                onChange={() => updateFormData({ invoice_branch_type: value, invoice_branch: "" })}
+                                className="w-5 h-5 accent-[#582c83]"
+                              />
+                              {label}
+                            </label>
+                          ))}
+                        </div>
+                        {formData.invoice_branch_type === "branch" && (
+                          <input type="text" maxLength={50} placeholder="เลขสาขา เช่น 00001" value={formData.invoice_branch} onChange={(e) => updateFormData({ invoice_branch: e.target.value })} aria-label="เลขสาขา" aria-required="true" className={INPUT_CLS} />
+                        )}
                       </div>
                     </div>
                   )}
@@ -1601,7 +1626,7 @@ export default function BookingWizardPage() {
                 {wantsInvoice && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-0.5">
                     <span className="text-xs font-bold text-[#582c83]">ออกใบเสร็จ/ใบแจ้งหนี้ในนาม:</span>
-                    <p className="text-xs text-[#1e1e24]">{formData.invoice_name} ({formData.invoice_branch})</p>
+                    <p className="text-xs text-[#1e1e24]">{formData.invoice_name}{resolveInvoiceBranch(formData) ? ` (${resolveInvoiceBranch(formData)})` : ""}</p>
                     <p className="text-xs text-[#595963]">{formData.invoice_address}</p>
                     <p className="text-xs text-[#595963]">เลขผู้เสียภาษี: {formData.invoice_tax_id}</p>
                   </div>
