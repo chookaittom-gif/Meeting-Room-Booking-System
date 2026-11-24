@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `2888a6cd-3c82-443f-b699-42e7464e84fb` (commit `b5eb7a7`, deploy โดย CI; rollback: `npx wrangler rollback f37479c0-e318-4620-8040-81231df2d13e`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `88239056-968b-42d2-a3ec-14c7ce5f0b3d` (commit `d6f96a5`, deploy โดย CI; rollback: `npx wrangler rollback 2888a6cd-3c82-443f-b699-42e7464e84fb`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,11 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 24 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### ช่องพิมพ์เวลาบล็อกเกิน 19:00 + แก้ข้อความ (`d6f96a5`; deploy CI `88239056-968b-42d2-a3ec-14c7ce5f0b3d`; ไม่มี migration)
+
+- `TimeInput` (`app/book/page.tsx`) มีพารามิเตอร์ `maxMins`: ปุ่มที่ทำให้เวลาเกินขีดจำกัดถูกเมิน (เริ่ม/เข้าจัดเตรียม < 19:00, สิ้นสุด ≤ 19:00); ข้อความใต้ช่องเป็น "จองได้ตั้งแต่ 06:00 แต่เวลาเลิกต้องไม่เกิน 19:00 น. พิมพ์เวลา เช่น 09:15 หรือ 14:30" (ตัดคำว่า "24 ชั่วโมง") พร้อม `ariaLabel` 3 จุด; validation ฝั่ง server/ขั้นตอนไม่เปลี่ยน
+- ตรวจ: `tsc` ผ่าน, vitest 199/199, CI ผ่าน; ทดสอบพิมพ์จริงด้วย playwright-cli บน dev และ production: 2000/1900(เริ่ม)/1901(สิ้นสุด) ถูกบล็อก, 1859, 0930, สิ้นสุด 1900/1830 พิมพ์ได้, ไม่มี console error; prod smoke `/` `/book` `/status` `/stats` `/admin` = 200, admin API ไม่มี cookie = 401
 
 ### เวลาเข้าจัดเตรียมต้องก่อน 19:00 น. (`b5eb7a7`; deploy CI `2888a6cd-3c82-443f-b699-42e7464e84fb`; ไม่มี migration)
 
