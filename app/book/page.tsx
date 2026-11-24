@@ -27,7 +27,7 @@ const TABLE_LAYOUT_OPTIONS: { id: TableLayout; name: string; desc: string }[] = 
 ];
 
 const INPUT_CLS =
-  "w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs";
+  "w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs";
 
 // Selectable times: every 30 minutes from 06:00 to 19:00 (24-hour, regardless of device language)
 const TIME_SLOTS: string[] = Array.from({ length: 27 }, (_, i) => {
@@ -47,7 +47,11 @@ const toMins = (t: string): number => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
 };
 
-const minsToTime = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+// Time controls: a 3:1 border (WCAG 1.4.11) so unselected controls keep a visible shape
+const TIME_FIELD_CLS = INPUT_CLS.replace("border-[#e6e2ea]", "border-[#8c8c96]");
+const TIME_FIELD_ERR_CLS = INPUT_CLS.replace("border-[#e6e2ea]", "border-red-500");
+
+const minsToTime =(m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 // 24-hour HH:MM text field. Auto-inserts ":", only passes a complete valid time up; reverts to the committed value on blur.
 function TimeInput({
@@ -57,6 +61,7 @@ function TimeInput({
   placeholder,
   allowEmpty,
   invalid,
+  errorId,
 }: {
   value: string;
   onChange: (t: string) => void;
@@ -64,6 +69,7 @@ function TimeInput({
   placeholder?: string;
   allowEmpty?: boolean;
   invalid?: boolean;
+  errorId?: string; // id of the message shown while invalid
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
@@ -90,9 +96,10 @@ function TimeInput({
       placeholder={placeholder ?? "HH:MM"}
       aria-label={ariaLabel}
       aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorId : undefined}
       onChange={(e) => handle(e.target.value)}
       onBlur={() => setDraft(value)}
-      className={`${INPUT_CLS} ${invalid ? "border-red-400" : ""}`}
+      className={invalid ? TIME_FIELD_ERR_CLS : TIME_FIELD_CLS}
     />
   );
 }
@@ -805,7 +812,7 @@ export default function BookingWizardPage() {
                   value={formData.activity_name}
                   onChange={(e) => updateFormData({ activity_name: e.target.value })}
                   aria-required="true"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
               </div>
 
@@ -819,7 +826,7 @@ export default function BookingWizardPage() {
                   value={formData.project_name}
                   onChange={(e) => updateFormData({ project_name: e.target.value })}
                   aria-required="true"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
               </div>
 
@@ -848,7 +855,7 @@ export default function BookingWizardPage() {
                   value={formData.coordinator_name}
                   onChange={(e) => updateFormData({ coordinator_name: e.target.value })}
                   aria-required="true"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
               </div>
 
@@ -863,7 +870,7 @@ export default function BookingWizardPage() {
                   value={formData.coordinator_phone}
                   onChange={(e) => updateFormData({ coordinator_phone: e.target.value.replace(/\D/g, "") })}
                   aria-required="true"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
               </div>
 
@@ -874,7 +881,7 @@ export default function BookingWizardPage() {
                   placeholder="LINE ID สำหรับการติดต่อ"
                   value={formData.coordinator_line_id}
                   onChange={(e) => updateFormData({ coordinator_line_id: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
               </div>
 
@@ -1047,7 +1054,7 @@ export default function BookingWizardPage() {
                   onChange={(e) => updateFormData({ attendees_count: Number(e.target.value) })}
                   aria-required="true"
                   aria-describedby="attendees-hint"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
                 <p id="attendees-hint" className="text-xs text-[#595963]">ตรวจความจุสูงสุดเทียบกับจำนวนนี้ (ไม่เกิน {maxCapacity} คน)</p>
               </div>
@@ -1060,7 +1067,7 @@ export default function BookingWizardPage() {
                   value={formData.staff_count}
                   onChange={(e) => updateFormData({ staff_count: Number(e.target.value) })}
                   aria-describedby="staff-hint"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
                 <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)</p>
               </div>
@@ -1144,8 +1151,8 @@ export default function BookingWizardPage() {
               </div>
 
               <div className="relative grid grid-cols-2 gap-3 sm:col-span-2">
-                <div className="col-span-2 flex flex-wrap items-center gap-2">
-                  <span className="text-xs sm:text-sm font-bold text-[#1e1e24]">เลือกช่วงเวลาด่วน:</span>
+                <div className="col-span-2 flex flex-wrap items-center gap-2" role="group" aria-labelledby="time-presets-label">
+                  <span id="time-presets-label" className="text-xs sm:text-sm font-bold text-[#1e1e24]">เลือกช่วงเวลาด่วน:</span>
                   {TIME_PRESETS.map((p) => {
                     const selected = formData.start_time === p.start && formData.end_time === p.end;
                     const sameDaySetupClash = !!formData.setup_time && formData.setup_days_before === 0 && formData.setup_time >= p.start;
@@ -1165,7 +1172,7 @@ export default function BookingWizardPage() {
                           selected
                             ? "bg-[#582c83] text-white border-[#582c83]"
                             : ok
-                              ? "bg-white text-[#1e1e24] border-[#e6e2ea] hover:border-[#582c83]"
+                              ? "bg-white text-[#1e1e24] border-[#8c8c96] hover:border-[#582c83]"
                               : "bg-[#f4f4f5] text-[#a1a1aa] border-[#e6e2ea] cursor-not-allowed"
                         }`}
                       >
@@ -1180,7 +1187,7 @@ export default function BookingWizardPage() {
                     className={`min-h-[44px] px-3 rounded-lg border text-sm font-semibold ${
                       showCustomTime && !presetMatch
                         ? "bg-[#582c83] text-white border-[#582c83]"
-                        : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:border-[#582c83]"
+                        : "bg-white text-[#1e1e24] border-[#8c8c96] hover:border-[#582c83]"
                     }`}
                   >
                     กำหนดเอง
@@ -1196,8 +1203,9 @@ export default function BookingWizardPage() {
                     onChange={(t) => updateFormData({ start_time: t })}
                     ariaLabel="เวลาเริ่มต้น (24 ชั่วโมง เช่น 09:15)"
                     invalid={!!startErr}
+                    errorId="start-time-error"
                   />
-                  {startErr && <p className="text-xs text-red-600">{startErr}</p>}
+                  {startErr && <p id="start-time-error" role="alert" className="text-xs text-red-600">{startErr}</p>}
                 </div>
 
                 <div className="space-y-1.5">
@@ -1209,8 +1217,9 @@ export default function BookingWizardPage() {
                     onChange={(t) => updateFormData({ end_time: t })}
                     ariaLabel="เวลาสิ้นสุด (24 ชั่วโมง เช่น 11:45)"
                     invalid={!!endErr}
+                    errorId="end-time-error"
                   />
-                  {endErr && <p className="text-xs text-red-600">{endErr}</p>}
+                  {endErr && <p id="end-time-error" role="alert" className="text-xs text-red-600">{endErr}</p>}
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
@@ -1243,7 +1252,7 @@ export default function BookingWizardPage() {
                         updateFormData({ setup_days_before: Number(d), setup_time: t });
                       }
                     }}
-                    className={INPUT_CLS}
+                    className={TIME_FIELD_CLS}
                     aria-label="เวลาเข้าจัดเตรียม/ซ้อม"
                   >
                     <option value="none">ไม่ต้องการ (เข้าห้องตามเวลาเริ่มต้น)</option>
@@ -1263,7 +1272,7 @@ export default function BookingWizardPage() {
                       <select
                         value={formData.setup_days_before}
                         onChange={(e) => updateFormData({ setup_days_before: Number(e.target.value) })}
-                        className={INPUT_CLS}
+                        className={TIME_FIELD_CLS}
                         aria-label="วันที่เข้าจัดเตรียม/ซ้อม"
                       >
                         {setupDayOptions.map((n) => (
@@ -1280,10 +1289,11 @@ export default function BookingWizardPage() {
                         placeholder="เช่น 07:30"
                         allowEmpty
                         invalid={!!setupErr}
+                        errorId="setup-time-error"
                       />
                     </>
                   )}
-                  {setupErr && <p className="text-xs text-red-600">{setupErr}</p>}
+                  {setupErr && <p id="setup-time-error" role="alert" className="text-xs text-red-600">{setupErr}</p>}
                   <p className="text-xs text-[#595963]">
                     {formData.setup_days_before === 0
                       ? `เข้าในวันจัดงานได้ก่อนเวลาเริ่มต้น (${formData.start_time} น.) เท่านั้น ถ้าต้องการเวลาหลังจากนั้น ให้เลือกวันก่อนวันจัดงานด้านบน`
@@ -1347,7 +1357,7 @@ export default function BookingWizardPage() {
                   min={0}
                   value={formData.vvip_seats}
                   onChange={(e) => updateFormData({ vvip_seats: Number(e.target.value) })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
                 <p className="text-xs text-[#595963]">แถวหน้าสุดสำหรับแขกคนสำคัญระดับประธาน</p>
               </div>
@@ -1359,7 +1369,7 @@ export default function BookingWizardPage() {
                   min={0}
                   value={formData.vip_seats}
                   onChange={(e) => updateFormData({ vip_seats: Number(e.target.value) })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
                 <p className="text-xs text-[#595963]">แถวถัดมาสำหรับผู้บริหารหรือวิทยากร</p>
               </div>
@@ -1497,7 +1507,7 @@ export default function BookingWizardPage() {
                   placeholder="เช่น สายต่อ HDMI, พอยเตอร์เลเซอร์, ขาตั้งไมค์เพิ่มเติม"
                   value={formData.equipment_other || ""}
                   onChange={(e) => updateFormData({ equipment_other: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
               </div>
 
@@ -1511,7 +1521,7 @@ export default function BookingWizardPage() {
                   placeholder="ระบุข้อความหรือคำขอพิเศษเพิ่มเติมสำหรับการจัดเตรียมสถานที่"
                   value={formData.equipment_notes || ""}
                   onChange={(e) => updateFormData({ equipment_notes: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
               </div>
             </div>
