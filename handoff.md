@@ -8,12 +8,26 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `7b39acc3-c8d1-45f1-aa52-02b404843903` (commit `d49b553`, deploy ด้วย `npm run deploy`)
+- **Latest Deployed Version**: `77f2244e-7480-4bb3-9285-d51cd31b69d1` (commit `5eff2af`, deploy ด้วย `npm run deploy`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
   - Database ID: `62750b8e-5aef-4c94-af6f-e5d9a71f7d28`
   - Binding: `DB`
+
+---
+
+## 🆕 งานล่าสุด (วันที่ 24 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### ปรับเวลา/เข้าจัดเตรียม/เบอร์ติดต่อ (3 commit; **ยังไม่มี migration**)
+
+- **`9203111` — deploy `373c3907-c9da-4aaa-8884-fd07e048aa77`**: เวลาจอง **06:00–19:00** (เดิม 22:00: ช่องเลือก 27 ช่อง, `validateStep`, `lib/booking-service.ts` `validateBookingPayload`); เวลาเข้าจัดเตรียม/ซ้อมเลือกได้ **ก่อนวันจัดงานไม่เกิน 2 วันปฏิทิน** (`MAX_SETUP_DAYS_BEFORE` ใน `lib/types.ts` แทน `MAX_SETUP_LEAD_SEC`; ฟิลด์ฟอร์มใหม่ `setup_days_before`; server ตรวจวันที่ + ช่วง 06:00–19:00; ห้องถูกกันตั้งแต่ `setup_starts_at` เหมือนเดิม จึงไม่ต้องแก้ schema); เตือนวันเสาร์–อาทิตย์กับการจองวันเดียวด้วย; ป้าย "วันหยุดสุดสัปดาห์" ในหน้า admin (`isWeekendEpoch`); แสดงวันที่เข้าจัดเตรียมเมื่อไม่ใช่วันจัดงาน (`formatSetupTime`; แก้ "น." ซ้ำ). นโยบายที่ตกลง: จองวันหยุดได้ ค่าห้องเท่าเดิม เจ้าหน้าที่พิจารณาตอนอนุมัติ ไม่มีตารางวันหยุดราชการ ไม่ข้ามวันหยุดในการจองหลายวัน
+- **`bfc7d4b` — deploy `95092ed9-5b0a-46e9-bbaa-935c92057c11`**: ซ่อนและปฏิเสธ (ฝั่ง server) วันเข้าจัดเตรียมที่ผ่านมาแล้ว (ตรวจระดับวันตามเวลาไทย); เทสต์ 14.4b–14.4d
+- **`5eff2af` — deploy `77f2244e-7480-4bb3-9285-d51cd31b69d1`**: เพิ่มช่องทางติดต่อ `TERMS_CONTACT` (เจ้าหน้าที่ประสานงานจองห้องประชุม คุณนาถลดา ศรียะพันธ์ โทร 0850328101; ผู้ใช้ยืนยันว่าเจ้าตัวยินยอมให้เผยแพร่) ในข้อแจ้งยกเลิก, ข้อสิทธิ PDPA และกล่องเตือนวันเสาร์–อาทิตย์; `TERMS_VERSION` = `2026-11-v3`
+- **ตรวจแล้ว**: `tsc --noEmit` ผ่าน, `vitest run` 197/197; prod smoke หลังทุก deploy: `/` `/book` `/status` `/stats` `/admin` = 200, `/api/admin/bookings` ไม่มี cookie = 401, POST ไม่มี `accept_terms` = 400; ตรวจหน้า `/book` จริงด้วย playwright-cli (ข้อความ 06:00–19:00, ดรอปดาวน์วันเข้าจัดเตรียมซ่อนวันที่ผ่านมา, เตือนวันเสาร์). ผู้ใช้ตั้ง `SESSION_SECRET` ใหม่แล้วล็อกอินแอดมินสำเร็จ
+- **สำรองข้อมูลก่อน deploy** (ไม่มี migration): `~/meeting_db_backups/meeting_db-before-deploy-20261124-181844.sql`, `...-182448.sql`, `...-183314.sql`. rollback โค้ด: `npx wrangler rollback <id ก่อนหน้า>` (ก่อนงานนี้คือ `0722ee77-590d-4a13-83cd-7ad3f14fa0a9`)
+- **ยังไม่ได้ตรวจ**: ส่งจองจริงครบทุกขั้นบน production, ป้ายวันหยุด/วันเข้าจัดเตรียมในหน้า admin และข้อความ LINE/Telegram จริง, หน้ามือถือ
+- **ยังค้าง**: ฝ่ายกฎหมาย/ผู้รับผิดชอบตรวจถ้อยคำ PDPA ก่อนเรียกเป็นช่องทางทางการของมหาวิทยาลัย; ลิงก์ประกาศความเป็นส่วนตัวของมหาวิทยาลัย (ถ้ามี); ไม่ได้ทดสอบจองจริง 1 รายการก่อนประกาศใช้ (ควรทดลองแล้วลบด้วย superadmin)
 
 ---
 
