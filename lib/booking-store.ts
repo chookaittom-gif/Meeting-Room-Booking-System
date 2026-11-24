@@ -111,7 +111,7 @@ export function getDefaultFormData(): BookingFormData {
     invoice_name: "",
     invoice_address: "",
     invoice_tax_id: "",
-    invoice_branch_type: "",
+    invoice_branch_type: "none",
     invoice_branch: "",
     setup_time: "",
     setup_days_before: 0,

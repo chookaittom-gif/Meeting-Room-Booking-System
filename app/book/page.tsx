@@ -1025,7 +1025,7 @@ export default function BookingWizardPage() {
                           {([
                             ["head", "สำนักงานใหญ่"],
                             ["branch", "สาขา"],
-                            ["none", "ไม่มีสาขา/ไม่ระบุ"],
+                            ["none", "ไม่มีสาขา (เช่น หน่วยงานราชการ)"],
                           ] as [InvoiceBranchType, string][]).map(([value, label]) => (
                             <label key={value} className="flex items-center gap-2 min-h-[44px] cursor-pointer text-xs sm:text-sm text-[#1e1e24]">
                               <input
@@ -1040,6 +1040,7 @@ export default function BookingWizardPage() {
                             </label>
                           ))}
                         </div>
+                        <p className="text-[11px] text-[#6b6b76]">หากไม่ทราบหรือไม่มีสาขา ให้เลือก &quot;ไม่มีสาขา&quot;</p>
                         {formData.invoice_branch_type === "branch" && (
                           <input type="text" maxLength={50} placeholder="เลขสาขา เช่น 00001" value={formData.invoice_branch} onChange={(e) => updateFormData({ invoice_branch: e.target.value })} aria-label="เลขสาขา" aria-required="true" className={INPUT_CLS} />
                         )}
