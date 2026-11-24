@@ -55,6 +55,51 @@ function formatThaiTime(epochSec: number): string {
   return `${h}:${m} น.`;
 }
 
+const MEETING_TYPE_LABELS: Record<string, string> = {
+  seminar: "อบรมสัมมนาทั่วไป",
+  small_group: "อบรมสัมมนาทั่วไป",
+  wedding: "จัดเลี้ยงและงานแต่งงาน",
+  internal: "หน่วยงานภายในมหาวิทยาลัย (ฟรี)",
+};
+
+/** Admin/superadmin: change the event type of a pending booking (room fee + deposit are recomputed server-side). */
+function MeetingTypeEditor({
+  booking,
+  disabled,
+  onApply,
+}: {
+  booking: any;
+  disabled: boolean;
+  onApply: (newType: string) => void;
+}) {
+  const current = booking.meeting_type === "small_group" ? "seminar" : booking.meeting_type;
+  const [value, setValue] = useState<string>(current);
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+      <label htmlFor="admin-meeting-type" className="sr-only">เปลี่ยนประเภทงาน</label>
+      <select
+        id="admin-meeting-type"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        disabled={disabled}
+        className="flex-1 px-3 py-2 rounded-xl border border-[#e6e2ea] bg-white text-xs font-medium touch-target"
+      >
+        <option value="seminar">{MEETING_TYPE_LABELS.seminar}</option>
+        <option value="wedding">{MEETING_TYPE_LABELS.wedding}</option>
+        <option value="internal">{MEETING_TYPE_LABELS.internal}</option>
+      </select>
+      <button
+        type="button"
+        disabled={disabled || value === current}
+        onClick={() => onApply(value)}
+        className="px-4 py-2 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target disabled:opacity-50 transition-colors"
+      >
+        เปลี่ยนประเภทงาน
+      </button>
+    </div>
+  );
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [adminUser, setAdminUser] = useState<any>(null);
@@ -286,6 +331,52 @@ export default function AdminDashboardPage() {
       // Reload
       setRejectingBooking(null);
       setRejectReason("");
+      await loadBookings();
+    } catch {
+      await dialog.alert({
+        title: "เกิดข้อผิดพลาด",
+        message: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง",
+        tone: "danger",
+        confirmLabel: "รับทราบ",
+        cancelLabel: "",
+      });
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleChangeMeetingType = async (booking: any, newType: string) => {
+    const ok = await dialog.confirm({
+      title: "ยืนยันการเปลี่ยนประเภทงาน",
+      message: `เปลี่ยนเป็น "${MEETING_TYPE_LABELS[newType] ?? newType}" ระบบจะคำนวณค่าห้องและเงินประกันใหม่ทุกวันของการจองนี้ และบันทึกลงประวัติ`,
+      confirmLabel: "ยืนยันเปลี่ยน",
+    });
+    if (!ok) return;
+
+    setIsProcessingAction(true);
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}/meeting-type`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meeting_type: newType }),
+      });
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (!res.ok) {
+        await dialog.alert({
+          title: "ไม่สามารถเปลี่ยนประเภทงานได้",
+          message: `${data?.error || "เกิดข้อผิดพลาดจากเซิร์ฟเวอร์"} (รหัส ${res.status})`,
+          tone: "danger",
+          confirmLabel: "รับทราบ",
+          cancelLabel: "",
+        });
+        return;
+      }
+      setSelectedBookingDetails(null);
       await loadBookings();
     } catch {
       await dialog.alert({
@@ -933,6 +1024,32 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             ) : null}
+
+            {/* Event type (admin/superadmin can correct it while pending) */}
+            <div className="space-y-2 p-3.5 rounded-2xl border border-[#e6e2ea] bg-white text-xs">
+              <p>
+                <span className="font-bold text-[#582c83]">ประเภทงาน:</span>{" "}
+                <span className="font-semibold text-[#1e1e24]">{MEETING_TYPE_LABELS[selectedBookingDetails.meeting_type] ?? selectedBookingDetails.meeting_type}</span>
+              </p>
+              {selectedBookingDetails.meeting_type === "internal" && selectedBookingDetails.status === "pending" && (
+                <p className="text-amber-800">ตรวจสอบว่าเป็นหน่วยงานภายในจริง หากไม่ใช่ให้เปลี่ยนเป็นอัตราปกติ</p>
+              )}
+              {adminUser?.role !== "staff" && selectedBookingDetails.status === "pending" && (
+                <MeetingTypeEditor
+                  key={selectedBookingDetails.id}
+                  booking={selectedBookingDetails}
+                  disabled={isProcessingAction}
+                  onApply={(t) => handleChangeMeetingType(selectedBookingDetails, t)}
+                />
+              )}
+              {selectedBookingDetails.terms_accepted_at ? (
+                <p className="text-[#595963]">
+                  ยอมรับเงื่อนไข/PDPA เมื่อ {formatThaiDate(selectedBookingDetails.terms_accepted_at)} {formatThaiTime(selectedBookingDetails.terms_accepted_at)} (เวอร์ชัน {selectedBookingDetails.terms_version})
+                </p>
+              ) : (
+                <p className="text-gray-500 italic">ไม่มีบันทึกการยอมรับเงื่อนไข (การจองก่อนเริ่มใช้ระบบเงื่อนไข)</p>
+              )}
+            </div>
 
             {/* Organization / invoice / setup / special requests */}
             {(() => {

@@ -33,7 +33,7 @@ describe('Phase 13: per-day food menus on multi-day bookings', () => {
     activity_name: 'อบรมหลายวัน',
     project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงาน',
-    organization_name: 'หน่วยงานทดสอบ',
+    organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
     coordinator_phone: '0891234567',
     meeting_type: 'seminar',
     attendees_count: 60,

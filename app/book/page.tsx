@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
 import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm } from "@/lib/booking-store";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
@@ -441,6 +442,11 @@ export default function BookingWizardPage() {
     if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(4)) {
       return;
     }
+    if (!formData.accept_terms || !formData.accept_pdpa) {
+      setErrorMsg("กรุณายอมรับเงื่อนไขการจองและนโยบายข้อมูลส่วนบุคคลให้ครบทั้ง 2 ข้อ");
+      setErrorTick((t) => t + 1);
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMsg(null);
@@ -488,6 +494,7 @@ export default function BookingWizardPage() {
         : null,
       setup_starts_at: formData.setup_time ? toEpochSeconds(formData.booking_date, formData.setup_time) : null,
       extra_details: buildExtraDetails(),
+      accept_terms: formData.accept_terms && formData.accept_pdpa,
     };
 
     try {
@@ -757,8 +764,13 @@ export default function BookingWizardPage() {
                 >
                   <option value="seminar">อบรมสัมมนาทั่วไป</option>
                   <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
-                  <option value="internal">ประชุมภายในองค์กร (พนักงานเท่านั้น — ฟรี)</option>
+                  <option value="internal">หน่วยงานภายในมหาวิทยาลัย (ฟรี — ต้องผ่านการตรวจสอบ)</option>
                 </select>
+                {formData.meeting_type === "internal" && (
+                  <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -1577,7 +1589,7 @@ export default function BookingWizardPage() {
                 <span className="text-xs font-bold text-[#582c83]">ข้อมูลกิจกรรม</span>
                 <p className="text-sm font-bold text-[#1e1e24]">{formData.activity_name}</p>
                 <p className="text-xs text-[#595963]">โครงการ: {formData.project_name}</p>
-                <p className="text-xs text-[#595963]">ลักษณะงาน: {formData.meeting_type === "wedding" ? "จัดเลี้ยงและงานแต่งงาน" : formData.meeting_type === "internal" ? "ประชุมภายในองค์กร" : "อบรมสัมมนาทั่วไป"}</p>
+                <p className="text-xs text-[#595963]">ลักษณะงาน: {formData.meeting_type === "wedding" ? "จัดเลี้ยงและงานแต่งงาน" : formData.meeting_type === "internal" ? "หน่วยงานภายในมหาวิทยาลัย (ฟรี — อยู่ระหว่างการตรวจสอบ)" : "อบรมสัมมนาทั่วไป"}</p>
                 <p className="text-xs text-[#595963]">หน่วยงาน: <span className="font-semibold text-[#1e1e24]">{formData.organization_name}</span></p>
                 <p className="text-xs text-[#595963]">ผู้ประสานงาน: {formData.coordinator_name} (โทร {formData.coordinator_phone})</p>
                 {formData.coordinator_line_id && (
@@ -1779,6 +1791,41 @@ export default function BookingWizardPage() {
                 ไม่ประสงค์อาหารและเครื่องดื่ม
               </div>
             )}
+
+            {/* Terms & PDPA consent (both required to submit) */}
+            <div className="space-y-3 p-5 rounded-2xl border border-[#582c83]/20 bg-white">
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-black text-[#1e1e24]">{TERMS_BOOKING_TITLE}</h3>
+                <ul className="list-disc pl-5 space-y-1 text-xs text-[#595963]">
+                  {TERMS_BOOKING_ITEMS.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+              <label className="flex items-start gap-3 min-h-[44px] py-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.accept_terms}
+                  onChange={(e) => updateFormData({ accept_terms: e.target.checked })}
+                  className="mt-0.5 w-5 h-5 shrink-0 accent-[#582c83]"
+                />
+                <span className="text-sm font-semibold text-[#1e1e24]">{TERMS_BOOKING_CHECKBOX}</span>
+              </label>
+
+              <div className="space-y-1.5 pt-3 border-t border-[#e6e2ea]">
+                <h3 className="text-sm font-black text-[#1e1e24]">{TERMS_PDPA_TITLE}</h3>
+                <p className="text-xs text-[#595963]">{TERMS_PDPA_TEXT}</p>
+              </div>
+              <label className="flex items-start gap-3 min-h-[44px] py-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.accept_pdpa}
+                  onChange={(e) => updateFormData({ accept_pdpa: e.target.checked })}
+                  className="mt-0.5 w-5 h-5 shrink-0 accent-[#582c83]"
+                />
+                <span className="text-sm font-semibold text-[#1e1e24]">{TERMS_PDPA_CHECKBOX}</span>
+              </label>
+            </div>
           </div>
         )}
         </div>
@@ -1822,7 +1869,7 @@ export default function BookingWizardPage() {
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !formData.accept_terms || !formData.accept_pdpa}
               className="inline-flex items-center gap-2 px-8 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] hover:from-violet-700 hover:to-[#381a54] text-white font-black text-base touch-target shadow-md border border-white/20 transition-[transform,background-color] duration-150 ml-auto active:scale-95 disabled:opacity-50"
             >
               {isSubmitting ? (

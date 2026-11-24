@@ -56,6 +56,10 @@ export interface BookingFormData {
   // (the four fields above stay as the shared menu used when it is off).
   per_day_menu: boolean;
   day_menus: DayMenuForm[];
+
+  // Step 5: consent. Never restored from the saved draft (must be re-confirmed each visit).
+  accept_terms: boolean;
+  accept_pdpa: boolean;
 }
 
 /** Food choices (lunch + snacks) of one booked day. */
@@ -120,6 +124,8 @@ export function getDefaultFormData(): BookingFormData {
     snack_time_afternoon: "",
     per_day_menu: false,
     day_menus: [],
+    accept_terms: false,
+    accept_pdpa: false,
   };
 }
 
@@ -135,6 +141,8 @@ export function useBookingStore() {
         setFormData({
           ...getDefaultFormData(),
           ...parsed,
+          accept_terms: false,
+          accept_pdpa: false,
           equipment_quantities: {
             ...getDefaultFormData().equipment_quantities,
             ...(parsed.equipment_quantities || {}),

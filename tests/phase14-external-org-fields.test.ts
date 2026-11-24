@@ -40,7 +40,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงาน',
     coordinator_phone: '0891234567',
-    organization_name: 'สำนักงานสาธารณสุขจังหวัดลำปาง',
+    organization_name: 'สำนักงานสาธารณสุขจังหวัดลำปาง', accept_terms: true,
     meeting_type: 'seminar',
     attendees_count: 50,
     staff_count: 5,

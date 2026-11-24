@@ -181,8 +181,8 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
 
 /** Column names + values for the organization / invoice / setup / extra fields (same order). */
 const EXTRA_COLUMNS = `organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
-      invoice_tax_id, invoice_branch, setup_starts_at, extra_details`;
-const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?';
+      invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version`;
+const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
 
 function extraColumnValues(payload: CreateBookingPayload, dayOffsetSec = 0): (string | number | null)[] {
   const inv = payload.invoice;
@@ -198,6 +198,8 @@ function extraColumnValues(payload: CreateBookingPayload, dayOffsetSec = 0): (st
     inv ? inv.branch.trim() : null,
     payload.setup_starts_at ? payload.setup_starts_at + dayOffsetSec : null,
     hasExtra ? JSON.stringify(extra) : null,
+    payload.terms_accepted_at ?? null,
+    payload.terms_version ?? null,
   ];
 }
 
@@ -621,6 +623,81 @@ export async function updateBookingStatus(
   }
 
   await db.batch(batchStmts);
+}
+
+const SWITCHABLE_MEETING_TYPES: MeetingType[] = ['seminar', 'wedding', 'internal'];
+
+/**
+ * Admin correction of the event type while the request is still pending (e.g. an outsider who
+ * picked "internal / free"). Recomputes the room fee + deposit for every day of the group
+ * (deposit stays on day 1 only) and records the change in booking_status_history.
+ * Food totals are unaffected (priced per item).
+ */
+export async function updateBookingMeetingType(
+  db: D1Database,
+  bookingId: string,
+  newType: MeetingType,
+  changedByAdminId: string
+): Promise<{ from: MeetingType; to: MeetingType; room_fee_thb: number; deposit_thb: number }> {
+  if (!SWITCHABLE_MEETING_TYPES.includes(newType)) {
+    throw new ValidationError('ประเภทงานไม่ถูกต้อง');
+  }
+
+  const row = await db
+    .prepare('SELECT id, room_id, meeting_type, status, booking_group_id FROM bookings WHERE id = ?')
+    .bind(bookingId)
+    .first<{ id: string; room_id: string; meeting_type: MeetingType; status: BookingStatus; booking_group_id: string | null }>();
+  if (!row) throw new BookingNotFoundError('ไม่พบรายการจอง');
+
+  // Multi-day groups change together; the day-1 row (group id) is the lead.
+  const leadId = row.booking_group_id ?? row.id;
+  const lead = row.id === leadId
+    ? row
+    : await db
+        .prepare('SELECT id, room_id, meeting_type, status, booking_group_id FROM bookings WHERE id = ?')
+        .bind(leadId)
+        .first<typeof row>();
+  if (!lead) throw new BookingNotFoundError('ไม่พบรายการจอง');
+
+  if (lead.status !== 'pending') {
+    throw new StatusTransitionError('เปลี่ยนประเภทงานได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น');
+  }
+  if (lead.meeting_type === newType) {
+    throw new ValidationError('ประเภทงานนี้ตรงกับที่เลือกไว้แล้ว');
+  }
+
+  const before = calculateRoomFee(lead.room_id, lead.meeting_type);
+  const after = calculateRoomFee(lead.room_id, newType);
+  const now = Math.floor(Date.now() / 1000);
+
+  // Conditional on status = 'pending' so a concurrent approve/cancel wins safely.
+  const updateRes = await db
+    .prepare(`
+      UPDATE bookings
+      SET meeting_type = ?, room_fee_thb = ?,
+          deposit_thb = CASE WHEN id = ? THEN ? ELSE 0 END,
+          updated_at = ?
+      WHERE (id = ? OR booking_group_id = ?) AND status = 'pending'
+    `)
+    .bind(newType, after.roomFee, leadId, after.deposit, now, leadId, leadId)
+    .run();
+  if (!updateRes.meta.changes) {
+    throw new StatusTransitionError('ไม่สามารถเปลี่ยนประเภทงานได้ เนื่องจากสถานะของรายการเปลี่ยนไปแล้ว');
+  }
+
+  const reason =
+    `เปลี่ยนประเภทงาน: ${before.categoryLabel} → ${after.categoryLabel} ` +
+    `(ค่าห้อง ${before.roomFee.toLocaleString('en-US')} → ${after.roomFee.toLocaleString('en-US')} บาท/วัน, ` +
+    `เงินประกัน ${before.deposit.toLocaleString('en-US')} → ${after.deposit.toLocaleString('en-US')} บาท)`;
+  await db
+    .prepare(`
+      INSERT INTO booking_status_history (id, booking_id, from_status, to_status, changed_by, reason, changed_at)
+      VALUES (?, ?, 'pending', 'pending', ?, ?, ?)
+    `)
+    .bind(crypto.randomUUID(), leadId, changedByAdminId, reason, now)
+    .run();
+
+  return { from: lead.meeting_type, to: newType, room_fee_thb: after.roomFee, deposit_thb: after.deposit };
 }
 
 export class BookingNotFoundError extends Error {

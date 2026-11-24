@@ -31,7 +31,7 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
       activity_name: 'อบรมเชิงปฏิบัติการพัฒนาทักษะดิจิทัล',
       project_name: 'โครงการยกระดับการศึกษา ศูนย์การศึกษาลำปาง',
       coordinator_name: 'อาจารย์สุดา รักเรียน',
-      organization_name: 'หน่วยงานทดสอบ',
+      organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
       coordinator_phone: '0891234567',
       coordinator_line_id: 'suda_line',
       meeting_type: 'seminar',

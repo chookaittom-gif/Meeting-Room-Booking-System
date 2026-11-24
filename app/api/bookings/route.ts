@@ -8,6 +8,7 @@ import {
 import { sendLinePendingNotification, attachGroupMenus } from "@/lib/line-service";
 import { sendTelegramPendingNotification } from "@/lib/telegram-service";
 import { CreateBookingPayload } from "@/lib/types";
+import { TERMS_VERSION } from "@/lib/terms";
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,6 +26,13 @@ export async function POST(req: NextRequest) {
     if (typeof body?.organization_name !== "string" || !body.organization_name.trim()) {
       throw new ValidationError("จำเป็นต้องระบุชื่อหน่วยงาน/องค์กร");
     }
+
+    // Public form: terms + PDPA must be accepted. Acceptance time/version are set here, never taken from the client.
+    if (body?.accept_terms !== true) {
+      throw new ValidationError("กรุณายอมรับเงื่อนไขการจองและนโยบายข้อมูลส่วนบุคคลก่อนส่งคำขอ");
+    }
+    body.terms_accepted_at = Math.floor(Date.now() / 1000);
+    body.terms_version = TERMS_VERSION;
 
     const { booking, isExisting } = await createBookingAtomic(db, body);
     // Multi-day: food differs per day, so the group total is the sum of every day's own total.

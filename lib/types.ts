@@ -172,6 +172,11 @@ export interface CreateBookingPayload {
   /** Setup / rehearsal start (UTC epoch seconds, same day, before starts_at). Holds the room from this time. */
   setup_starts_at?: number | null;
   extra_details?: BookingExtraDetails | null;
+  /** Sent by the public form: must be `true` (terms + PDPA accepted). Checked by POST /api/bookings. */
+  accept_terms?: boolean;
+  /** Set by the server (never trusted from the client): when / which terms version was accepted. */
+  terms_accepted_at?: number | null;
+  terms_version?: string | null;
 }
 
 export interface BookingInvoiceInput {
@@ -237,6 +242,8 @@ export interface BookingRecord {
   invoice_branch?: string | null;
   setup_starts_at?: number | null;
   extra_details?: string | null; // JSON BookingExtraDetails
+  terms_accepted_at?: number | null;
+  terms_version?: string | null;
   created_at: number;
   updated_at: number;
 }

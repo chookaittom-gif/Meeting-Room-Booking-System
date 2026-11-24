@@ -16,6 +16,7 @@ export function applyAllMigrations(db: D1Database) {
     '0009_add_line_payload_capture.sql',
     '0010_add_multi_day_booking.sql',
     '0011_add_external_org_fields.sql',
+    '0012_add_terms_acceptance.sql',
   ];
   for (const f of files) {
     const fullPath = path.join(migrationsDir, f);
