@@ -1,0 +1,212 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Search, Loader2 } from "lucide-react";
+import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
+
+const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> = {
+  pending: {
+    label: "รอการอนุมัติ",
+    hint: "เจ้าหน้าที่กำลังตรวจสอบคำขอ และจะติดต่อกลับภายใน 1 วันทำการ",
+    cls: "bg-amber-50 text-amber-900 border-amber-300",
+  },
+  approved: {
+    label: "อนุมัติแล้ว",
+    hint: "คำขอได้รับการอนุมัติ กรุณาปฏิบัติตามขั้นตอนการชำระเงินประกันที่เจ้าหน้าที่แจ้ง",
+    cls: "bg-emerald-50 text-emerald-900 border-emerald-300",
+  },
+  rejected: {
+    label: "ไม่อนุมัติ",
+    hint: "คำขอนี้ไม่ได้รับการอนุมัติ",
+    cls: "bg-rose-50 text-rose-900 border-rose-300",
+  },
+  cancelled: {
+    label: "ยกเลิกแล้ว",
+    hint: "คำขอนี้ถูกยกเลิก ช่วงเวลาถูกคืนสู่ระบบแล้ว",
+    cls: "bg-gray-100 text-gray-700 border-gray-300",
+  },
+};
+
+interface PublicStatus {
+  booking_code: string;
+  status: string;
+  activity_name: string;
+  room_id: string;
+  starts_at: number;
+  ends_at: number;
+  days_total: number;
+  room_fee_total_thb: number;
+  food_total_thb: number;
+  deposit_thb: number;
+  grand_total_thb: number;
+  reject_reason: string | null;
+}
+
+export default function BookingStatusPage() {
+  const [code, setCode] = useState("");
+  const [last4, setLast4] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<PublicStatus | null>(null);
+  const requestSeq = useRef(0);
+
+  // Prefill the reference code from ?code=
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("code");
+    if (c) setCode(c.slice(0, 32));
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLoading) return;
+    const seq = ++requestSeq.current;
+    setIsLoading(true);
+    setError(null);
+    setResult(null);
+
+    try {
+      const res = await fetch("/api/bookings/status-lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code.trim(), phone_last4: last4.trim() }),
+      });
+      const data = (await res.json().catch(() => null)) as any;
+      if (seq !== requestSeq.current) return; // a newer request superseded this one
+      if (!res.ok) {
+        setError(data?.error || "ไม่สามารถค้นหาได้ กรุณาลองใหม่อีกครั้ง");
+        return;
+      }
+      setResult(data.booking as PublicStatus);
+    } catch {
+      if (seq === requestSeq.current) setError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
+    } finally {
+      if (seq === requestSeq.current) setIsLoading(false);
+    }
+  };
+
+  const view = result ? STATUS_VIEW[result.status] ?? { label: result.status, hint: "", cls: "bg-gray-100 text-gray-700 border-gray-300" } : null;
+  const days = result?.days_total ?? 1;
+
+  return (
+    <div className="w-full max-w-xl mx-auto py-6 space-y-6">
+      <div className="space-y-1.5">
+        <h1 className="text-2xl sm:text-3xl font-black text-[#1e1e24] tracking-tight">เช็กสถานะการจอง</h1>
+        <p className="text-sm text-[#595963] leading-relaxed">
+          กรอกรหัสอ้างอิงการจองและเลข 4 ตัวท้ายของเบอร์โทรผู้ประสานงานที่ให้ไว้ตอนจอง
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="bg-white/90 rounded-3xl border border-white/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_48px_rgba(88,44,131,0.06)]">
+        <div className="space-y-1.5">
+          <label htmlFor="status-code" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+            รหัสอ้างอิงการจอง <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="status-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="เช่น BK-202611-AB12"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            required
+            className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] font-mono focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="status-last4" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+            เลข 4 ตัวท้ายของเบอร์โทร <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="status-last4"
+            value={last4}
+            onChange={(e) => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            inputMode="numeric"
+            pattern="\d{4}"
+            maxLength={4}
+            placeholder="เช่น 4567"
+            autoComplete="off"
+            required
+            className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+          />
+        </div>
+
+        {error && (
+          <div role="alert" className="text-xs sm:text-sm font-medium text-red-800 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={isLoading || !code.trim() || last4.length !== 4}
+          className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] hover:from-violet-700 hover:to-[#381a54] text-white font-bold text-sm touch-target shadow-[0_4px_16px_rgba(88,44,131,0.22)] border border-white/20 transition-[transform,background-color] duration-150 active:scale-95 disabled:opacity-50"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              กำลังค้นหา...
+            </>
+          ) : (
+            <>
+              <Search className="w-4 h-4" aria-hidden="true" />
+              ตรวจสอบสถานะ
+            </>
+          )}
+        </button>
+      </form>
+
+      {result && view && (
+        <section aria-live="polite" className="bg-white/90 rounded-3xl border border-white/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_48px_rgba(88,44,131,0.06)]">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#e6e2ea]">
+            <span className="font-mono font-bold text-base text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-3 py-1 rounded-xl break-all">
+              {result.booking_code}
+            </span>
+            <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold border ${view.cls}`}>{view.label}</span>
+          </div>
+
+          {view.hint && <p className="text-xs sm:text-sm text-[#595963]">{view.hint}</p>}
+          {result.status === "rejected" && result.reject_reason && (
+            <p className="text-xs sm:text-sm text-rose-900 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
+              <strong>เหตุผล:</strong> {result.reject_reason}
+            </p>
+          )}
+
+          <div className="text-xs sm:text-sm text-[#595963] space-y-1.5 font-medium">
+            <p><strong className="text-[#1e1e24]">กิจกรรม:</strong> {result.activity_name}</p>
+            <p><strong className="text-[#1e1e24]">ห้อง:</strong> {result.room_id === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2"}</p>
+            <p>
+              <strong className="text-[#1e1e24]">วัน-เวลา:</strong>{" "}
+              <span className="text-[#582c83] font-semibold">
+                {formatThaiEpochDate(result.starts_at)}
+                {days > 1 ? ` – ${formatThaiEpochDate(result.starts_at + (days - 1) * 86400)} (${days} วัน)` : ""}{" "}
+                ({formatThaiEpochTime(result.starts_at)} – {formatThaiEpochTime(result.ends_at)}{days > 1 ? " ทุกวัน" : ""})
+              </span>
+            </p>
+            <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
+              {result.room_fee_total_thb > 0 && (
+                <p><strong className="text-[#1e1e24]">ค่าห้อง:</strong> {result.room_fee_total_thb.toLocaleString()} บาท</p>
+              )}
+              {result.food_total_thb > 0 && (
+                <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {result.food_total_thb.toLocaleString()} บาท</p>
+              )}
+              {result.deposit_thb > 0 && (
+                <p><strong className="text-amber-900">เงินประกัน{days > 1 ? " (ครั้งเดียว)" : ""}:</strong> {result.deposit_thb.toLocaleString()} บาท</p>
+              )}
+              <p className="pt-1 border-t border-dashed border-[#e6e2ea]">
+                <strong className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</strong>{" "}
+                <span className="text-[#582c83] font-black">{result.grand_total_thb.toLocaleString()} บาท</span>
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <p className="text-xs text-[#595963] text-center">
+        หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิง ·{" "}
+        <Link href="/" className="underline text-[#582c83] font-semibold">กลับหน้าหลัก</Link>
+      </p>
+    </div>
+  );
+}

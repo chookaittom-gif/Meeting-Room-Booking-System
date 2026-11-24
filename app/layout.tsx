@@ -5,7 +5,7 @@ import { Footer } from "./components/Footer";
 import { verifySessionToken } from "../lib/auth";
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, LogIn, BarChart3, ShieldCheck } from "lucide-react";
+import { CalendarDays, LogIn, BarChart3, ShieldCheck, Search } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "ระบบจองห้องประชุม | มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
@@ -74,6 +74,14 @@ export default async function RootLayout({
                 <span className="hidden min-[420px]:inline">จองห้องประชุม</span>
                 <span className="hidden min-[375px]:inline min-[420px]:hidden">จองห้อง</span>
                 <span className="min-[375px]:hidden">จอง</span>
+              </Link>
+              <Link
+                href="/status"
+                aria-label="เช็กสถานะการจอง"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+              >
+                <Search className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">เช็กสถานะ</span>
               </Link>
               <Link
                 href="/stats"
