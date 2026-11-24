@@ -15,6 +15,24 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
   const startsAt = Math.floor(Date.UTC(2026, 10, 5, 2, 0, 0) / 1000);
   const endsAt = Math.floor(Date.UTC(2026, 10, 5, 5, 0, 0) / 1000);
 
+  it('lists the setup time of approved bookings (null when none)', async () => {
+    const insert = (id: string, setup: number | null) =>
+      db.prepare(`
+        INSERT INTO bookings (
+          id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone,
+          meeting_type, attendees_count, staff_count, table_layout,
+          starts_at, ends_at, setup_starts_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
+        ) VALUES (?, ?, ?, 'floor7', 'a', 'p', 'c', '0812345678', 'seminar', 10, 0, 'classroom', ?, ?, ?, 'approved', 0, 0, 0, 1730000000, 1730000000)
+      `).bind(id, `rk_${id}`, `BK-${id}`, startsAt + (id === 's2' ? 86400 : 0), endsAt + (id === 's2' ? 86400 : 0), setup).run();
+    await insert('s1', startsAt - 2 * 3600);
+    await insert('s2', null);
+
+    const report = await getMonthlyReport(db, monthKey);
+    const rows = report.approved_bookings;
+    expect(rows.find((r) => r.id === 's1')?.setup_starts_at).toBe(startsAt - 2 * 3600);
+    expect(rows.find((r) => r.id === 's2')?.setup_starts_at).toBeNull();
+  });
+
   it('aggregates financial and catering items accurately for approved bookings only', async () => {
     // 1. Approved booking with room fee and catering
     await db.prepare(`

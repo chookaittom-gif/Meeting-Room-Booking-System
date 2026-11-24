@@ -18,6 +18,7 @@ export interface PublicBookingStatus {
   room_id: string;
   starts_at: number;
   ends_at: number;
+  setup_starts_at: number | null;
   days_total: number;
   room_fee_total_thb: number;
   food_total_thb: number;
@@ -126,6 +127,7 @@ export async function lookupBookingStatus(
       room_id: row.room_id,
       starts_at: row.starts_at,
       ends_at: row.ends_at,
+      setup_starts_at: row.setup_starts_at ?? null,
       days_total: days,
       room_fee_total_thb: roomFeeTotal,
       food_total_thb: foodTotal,

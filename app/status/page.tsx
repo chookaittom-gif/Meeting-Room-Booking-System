@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
+import { formatSetupTime } from "@/lib/booking-extras";
 
 const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> = {
   pending: {
@@ -35,6 +36,7 @@ interface PublicStatus {
   room_id: string;
   starts_at: number;
   ends_at: number;
+  setup_starts_at: number | null;
   days_total: number;
   room_fee_total_thb: number;
   food_total_thb: number;
@@ -184,6 +186,9 @@ export default function BookingStatusPage() {
                 ({formatThaiEpochTime(result.starts_at)} – {formatThaiEpochTime(result.ends_at)}{days > 1 ? " ทุกวัน" : ""})
               </span>
             </p>
+            {formatSetupTime(result) && (
+              <p><strong className="text-[#1e1e24]">เข้าจัดเตรียม/ซ้อม:</strong> {formatSetupTime(result)}</p>
+            )}
             <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
               {result.room_fee_total_thb > 0 && (
                 <p><strong className="text-[#1e1e24]">ค่าห้อง:</strong> {result.room_fee_total_thb.toLocaleString()} บาท</p>

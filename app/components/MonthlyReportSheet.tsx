@@ -2,6 +2,7 @@ import { thaiMonthYearFull } from "@/lib/monthly-report";
 import type { MonthlyReport } from "@/lib/monthly-report";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { baseBookingCode } from "@/lib/types";
+import { formatSetupTime } from "@/lib/booking-extras";
 
 interface Props {
   report: MonthlyReport;
@@ -343,6 +344,9 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                     <div style={{ color: "#444", whiteSpace: "nowrap" }}>
                       {formatThaiEpochTime(b.starts_at)} – {formatThaiEpochTime(b.ends_at)}
                     </div>
+                    {formatSetupTime(b) && (
+                      <div style={{ color: "#666", fontSize: "0.85em", whiteSpace: "nowrap" }}>เข้าจัดเตรียม {formatSetupTime(b)}</div>
+                    )}
                   </td>
                   <td style={tdStyle}>{b.room_name}</td>
                   <td style={tdStyle}>

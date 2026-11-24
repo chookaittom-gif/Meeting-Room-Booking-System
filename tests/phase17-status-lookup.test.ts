@@ -65,6 +65,15 @@ describe('Phase 17: public booking status lookup', () => {
 
   const make = async (o: Partial<CreateBookingPayload> = {}) => (await createBookingAtomic(db, payload(o))).booking;
 
+  it('17.0 returns the setup time (null when none) so the booker sees when the room opens', async () => {
+    const withSetup = await make({ setup_starts_at: nine - 2 * H });
+    const plain = await make({ request_key: crypto.randomUUID(), starts_at: nine + 24 * H, ends_at: nine + 27 * H });
+    const a = (await (await lookup({ code: withSetup.booking_code, phone_last4: LAST4 })).json()) as any;
+    const b = (await (await lookup({ code: plain.booking_code, phone_last4: LAST4 })).json()) as any;
+    expect(a.booking.setup_starts_at).toBe(nine - 2 * H);
+    expect(b.booking.setup_starts_at).toBeNull();
+  });
+
   it('17.1 correct code + last 4 digits returns status, time and amounts but no personal data', async () => {
     const b = await make();
     const res = await lookup({ code: b.booking_code, phone_last4: LAST4 });
