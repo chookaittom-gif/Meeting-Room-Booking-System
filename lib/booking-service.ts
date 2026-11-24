@@ -159,8 +159,8 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
     const setupMins = hour * 60 + minute;
     const bkkDay = (t: number) => Math.floor((t + 7 * 3600) / 86400); // Bangkok calendar day index
     const daysBefore = bkkDay(payload.starts_at) - bkkDay(setup);
-    if (!Number.isInteger(setup) || lead <= 0 || daysBefore > MAX_SETUP_DAYS_BEFORE || setupMins < 6 * 60 || setupMins > 19 * 60) {
-      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 – 19:00 น.');
+    if (!Number.isInteger(setup) || lead <= 0 || daysBefore > MAX_SETUP_DAYS_BEFORE || setupMins < 6 * 60 || setupMins >= 19 * 60) {
+      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 ถึงก่อน 19:00 น.');
     }
     if (bkkDay(setup) < bkkDay(Math.floor(Date.now() / 1000))) {
       throw new ValidationError('วันเข้าจัดเตรียมต้องไม่เป็นวันที่ผ่านมาแล้ว');

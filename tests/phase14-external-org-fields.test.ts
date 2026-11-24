@@ -131,6 +131,8 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     expect(ok2.booking.setup_starts_at).toBe(ev - 2 * DAY);
     // 3 days before: too early
     await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 3 * DAY, request_key: 'setup-3d' }))).rejects.toThrow(/จัดเตรียม/);
+    // previous day 19:00 exactly: must be strictly before 19:00 (event starts 09:00)
+    await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 10 * H, request_key: 'setup-1900' }))).rejects.toThrow(/จัดเตรียม/);
     // previous day 20:00: after 19:00
     await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, request_key: 'setup-late' }))).rejects.toThrow(/จัดเตรียม/);
   });

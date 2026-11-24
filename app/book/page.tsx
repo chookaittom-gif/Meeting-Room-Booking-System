@@ -187,7 +187,7 @@ export default function BookingWizardPage() {
     : null;
   const setupErr = !formData.setup_time
     ? null
-    : setMin < 6 * 60 || setMin > 19 * 60 ? "เลือกได้ระหว่าง 06:00 – 19:00 น."
+    : setMin < 6 * 60 || setMin >= 19 * 60 ? "เลือกได้ตั้งแต่ 06:00 ถึงก่อน 19:00 น."
     : formData.setup_days_before === 0 && setMin >= sMin ? "วันจัดงานต้องเข้าก่อนเวลาเริ่มต้น หรือเลือกวันก่อนวันจัดงาน"
     : null;
   const liveClash =
@@ -392,9 +392,9 @@ export default function BookingWizardPage() {
         }
         if (
           !Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_SETUP_DAYS_BEFORE ||
-          setupMins < 6 * 60 || setupMins > 19 * 60 || (daysBefore === 0 && setupMins >= startMins)
+          setupMins < 6 * 60 || setupMins >= 19 * 60 || (daysBefore === 0 && setupMins >= startMins)
         ) {
-          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 – 19:00 น.");
+          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 ถึงก่อน 19:00 น.");
           return false;
         }
       }
@@ -1297,7 +1297,7 @@ export default function BookingWizardPage() {
                   <p className="text-xs text-[#595963] text-pretty">
                     {formData.setup_days_before === 0
                       ? `วันจัดงานเข้าได้ก่อน ${formData.start_time} น. เท่านั้น (เวลาหลังจากนั้นให้เลือกวันก่อนวันจัดงาน)`
-                      : "เข้าได้ 06:00 – 19:00 น. ของวันที่เลือก"}{" "}
+                      : "เข้าได้ 06:00 ถึงก่อน 19:00 น. ของวันที่เลือก"}{" "}
                     ห้องถูกกันไว้ตั้งแต่เวลานี้ ไม่คิดค่าบริการเพิ่ม
                   </p>
                 </div>
