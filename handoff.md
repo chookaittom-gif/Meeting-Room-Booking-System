@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `78479490-b7de-4103-a647-933a52fc2d61` (commit `9d553e4`, deploy ด้วย `npm run deploy`)
+- **Latest Deployed Version**: `a4d68622-a323-4edf-9484-7bafd5617103` (commit `5816d94`, deploy ด้วย `npm run deploy`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -33,6 +33,9 @@
 - **จำนวนคนสำหรับอาหาร (`9d553e4`; deploy `78479490-b7de-4103-a647-933a52fc2d61`)**: แสดง "ผู้เข้าร่วม X + เจ้าหน้าที่ Y = รวม Z คน" ในหน้าสรุปจอง, หน้า admin, LINE Flex (2 จุด `lib/line-service.ts`) และ Telegram (`lib/telegram-service.ts`); ขั้นอาหารกลางวัน/ของว่างมีข้อความแนะนำ "รวมผู้เข้าร่วมและเจ้าหน้าที่ N คน"; แก้ข้อความใต้ช่องเจ้าหน้าที่ เป็น "(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)"; ความจุห้องยังนับเฉพาะผู้เข้าร่วม, ไม่มี validation ใหม่, ไม่แก้ schema/API
 - ตรวจ: `tsc` ผ่าน, `npm test` 158/158; prod smoke: `/` `/book` `/admin` = 200, `/api/admin/telegram` ไม่มี cookie = 401; ไม่มี migration; rollback: `npx wrangler rollback 24cfbd2a-9900-4e57-bfad-6ebeee1d0a6a`
 - **ยังไม่ได้ตรวจ**: การแสดงผลบนหน้าจอจริง (ไม่ได้เปิด dev/browser), ข้อความ LINE/Telegram จริง
+- **แก้บั๊กหน้าจอง 3 จุด (`5816d94`; deploy `a4d68622-a323-4edf-9484-7bafd5617103`)**: คำเตือนอาหารกลางวันไม่พอเทียบกับ ผู้เข้าร่วม+เจ้าหน้าที่ (เดิมเทียบแค่ผู้เข้าร่วม); validation ไม่ผ่านแล้วเลื่อนขึ้นไปที่แถบ error; หน้าสรุปแสดงชื่อผังโต๊ะภาษาไทย (`TABLE_LAYOUT_OPTIONS` ใน `app/book/page.tsx`); ไม่แก้ schema/API
+- ตรวจ: `tsc` ผ่าน, `npm test` 158/158; dev: คำเตือนแสดง "52 คน แต่มีผู้เข้าร่วมและเจ้าหน้าที่ 55 คน", หน้าสรุป "ผังโต๊ะ: Theater (โรงละคร)", กดถัดไปตอนฟอร์มว่างเรียก `scrollTo({top:0,smooth})`; prod smoke: `/` `/book` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401; ไม่มี migration; rollback: `npx wrangler rollback 78479490-b7de-4103-a647-933a52fc2d61`
+- **ยังไม่ได้ตรวจ**: การเลื่อนแบบ smooth ที่เห็นจริง (browser pane ไม่ animate smooth scroll); `next dev` ในเครื่อง `/api/availability` = 500 เพราะไม่มี Cloudflare context (มีอยู่เดิม)
 - **เรื่อง CI**: ทุกการ push ขึ้น `main` ทำให้ CI deploy ใหม่ (Version ID เปลี่ยน) แม้เป็น commit เอกสาร — commit เอกสารล้วนให้ใส่ `[skip ci]` ในข้อความเพื่อไม่ให้ deploy ซ้ำ
 - **push แล้ว** (`aeee024..85640e5`): CI `.github/workflows/deploy.yml` ผ่านทั้ง Test & Quality Gate และ Deploy แล้ว deploy ซ้ำด้วยโค้ดเดียวกัน → Version บน production เป็น `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (แทน `32d45fb8` ที่ deploy จากเครื่อง); rollback ที่ใช้ได้: `npx wrangler rollback 32d45fb8-f351-466b-9fa6-0c6bf7134190` (โค้ดเดียวกัน) หรือ `ee50eacc-007c-4621-bab6-66892c677d5d` (ก่อนเพิ่มเอฟเฟกต์)
 
