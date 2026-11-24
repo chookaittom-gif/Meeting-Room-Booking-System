@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `bc9410ef-8aca-4fe2-9603-9b5cb9c7382e` (commit `04cf8e3`, deploy ด้วย `npm run deploy`)
+- **Latest Deployed Version**: `7b39acc3-c8d1-45f1-aa52-02b404843903` (commit `d49b553`, deploy ด้วย `npm run deploy`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -38,6 +38,15 @@
 - **ยังไม่ได้ตรวจ**: การเลื่อนแบบ smooth ที่เห็นจริง (browser pane ไม่ animate smooth scroll); `next dev` ในเครื่อง `/api/availability` = 500 เพราะไม่มี Cloudflare context (มีอยู่เดิม)
 - **ราคา/ข้อความค่าห้อง (`04cf8e3`; deploy `bc9410ef-8aca-4fe2-9603-9b5cb9c7382e`)**: น้ำเปล่า 600 mL 5 → 7 บาท (`FOOD_CATALOG.water600` ใน `lib/types.ts`; การจองเดิมเก็บ `unit_price` ไว้แล้ว ไม่เปลี่ยน); หน้าจอง (ขั้น 1 + สรุป) เขียนชัดว่าคิดค่าห้องเต็มวันแม้ใช้ครึ่งวัน และนอกเวลาราชการราคาเดียวกัน; ปรับตัวเลขคาดหวังใน tests phase1/phase2 ตามราคาใหม่
 - ตรวจ: `tsc` ผ่าน, `npm test` 158/158; dev: ข้อความใหม่ทั้ง 2 จุดแสดง; prod smoke: `/` `/book` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401, bundle `/book` มีข้อความใหม่; ไม่มี migration; rollback: `npx wrangler rollback a4d68622-a323-4edf-9484-7bafd5617103`
+- **ข้อมูลหน่วยงานภายนอก เฟส 1/3 (`d49b553`; migration `0011`; deploy `7b39acc3-c8d1-45f1-aa52-02b404843903`)**: แผนเต็มอยู่ใน `~/.claude/plans/yes-buzzing-tide-of-5f32ee81-a467-4636-90e6-2250013e7dee.md`
+  - ฟอร์ม: ชื่อหน่วยงาน (บังคับที่ `POST /api/bookings`), อีเมล, ใบเสร็จ (ชื่อ/ที่อยู่/เลขผู้เสียภาษี 13 หลักตรวจ checksum/สาขา), เวลาเข้าจัดเตรียม (≤3 ชม. ก่อนเริ่ม, ≥06:00), อุปกรณ์งานพิธี 5 รายการ, อาหารพิเศษ (ฮาลาล/มังสวิรัติ/เจ + แพ้อาหาร), เวลาเสิร์ฟของว่างเช้า/บ่าย
+  - กันห้องตั้งแต่ `COALESCE(setup_starts_at, starts_at)` ทั้ง conflict check และ `/api/availability`; รายงาน/สถิติยังใช้ `starts_at`
+  - LINE/Telegram แสดงหน่วยงาน + เวลาจัดเตรียม/เสิร์ฟ + อาหารพิเศษ ไม่ส่งอีเมล/ที่อยู่/เลขภาษี; admin แสดงครบ (`lib/booking-extras.ts`)
+  - backup ก่อน migrate: `~/meeting_db_backups/meeting_db-before-0011-20261124-143249.sql` (production มีการจอง 0 รายการ); ตรวจแล้วคอลัมน์ใหม่ครบ 9 คอลัมน์
+  - ตรวจ: `tsc` ผ่าน, `npm test` 168/168 (phase14 ใหม่ 10 เคส); dev: กรอกครบ 5 ขั้น + validation + มือถือ 375px ไม่ล้น; prod smoke: `/` `/book` `/stats` `/admin` = 200, `/api/admin/bookings` ไม่มี cookie = 401, `/api/availability` = 200, POST ไม่มีชื่อหน่วยงาน = 400, bundle `/book` มีฟอร์มใหม่
+  - rollback โค้ด: `npx wrangler rollback bc9410ef-8aca-4fe2-9603-9b5cb9c7382e` (คอลัมน์ 0011 ไม่ต้องลบ โค้ดเก่าไม่ใช้); rollback schema: `migrations/rollback/0011_rollback_external_org_fields.sql` (ลบข้อมูลถาวร)
+  - **ยังไม่ได้ตรวจ**: การจองจริงบน production (ไม่ได้สร้างข้อมูลทดสอบ), ข้อความ LINE/Telegram จริง
+  - **เหลือ**: เฟส 2 (เงื่อนไข/PDPA + migration 0012, ประชุมภายใน, admin เปลี่ยนประเภทงาน) และเฟส 3 (`/status` + migration 0013)
 - **เรื่อง CI**: ทุกการ push ขึ้น `main` ทำให้ CI deploy ใหม่ (Version ID เปลี่ยน) แม้เป็น commit เอกสาร — commit เอกสารล้วนให้ใส่ `[skip ci]` ในข้อความเพื่อไม่ให้ deploy ซ้ำ
 - **push แล้ว** (`aeee024..85640e5`): CI `.github/workflows/deploy.yml` ผ่านทั้ง Test & Quality Gate และ Deploy แล้ว deploy ซ้ำด้วยโค้ดเดียวกัน → Version บน production เป็น `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (แทน `32d45fb8` ที่ deploy จากเครื่อง); rollback ที่ใช้ได้: `npx wrangler rollback 32d45fb8-f351-466b-9fa6-0c6bf7134190` (โค้ดเดียวกัน) หรือ `ee50eacc-007c-4621-bab6-66892c677d5d` (ก่อนเพิ่มเอฟเฟกต์)
 
