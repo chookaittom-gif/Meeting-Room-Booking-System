@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `bff19dca-6a4b-402e-854d-fc77b1840cce` (commit `6b95202`, deploy โดย CI; rollback: `npx wrangler rollback 702a435c-207a-4518-8cb8-47fd5ffb5182`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `77ddd2fe-9cbe-487f-8929-86e50185e2eb` (commit `c6eefe6`, deploy โดย CI; rollback: `npx wrangler rollback bff19dca-6a4b-402e-854d-fc77b1840cce`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,11 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 24 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### ข้อความ Telegram จัดรูปแบบ HTML (`c6eefe6`; deploy CI `77ddd2fe-9cbe-487f-8929-86e50185e2eb`; ไม่มี migration)
+
+- Telegram ไม่มี Flex (เป็นของ LINE) → ใช้ `parse_mode: "HTML"` (ใส่ใน `callTelegram` เฉพาะ `sendMessage`) หัวข้อ 🟠 PENDING / 🟣 APPROVED ตัวหนา, ชื่อกิจกรรมตัวหนา, ส่วนบนเห็นทันที (รหัส กิจกรรม หน่วยงาน ห้อง วัน เวลา; อนุมัติแล้วเพิ่มค่าบริการรวม) ส่วนรายละเอียดพับได้ใน `<blockquote expandable>`; ลิงก์ท้ายข้อความถูกแทนด้วยปุ่ม inline (`pendingKeyboard` → `/admin`, `approvedKeyboard` → หน้าแรก) เป็นลิงก์ล้วน ไม่มีอนุมัติผ่าน Telegram; ค่าที่มาจากผู้ใช้ทุกค่าผ่าน `esc()` (`&` `<` `>`); เหตุการณ์/สิทธิ์/schema ไม่เปลี่ยน (`lib/telegram-service.ts`, `tests/phase10-telegram.test.ts`)
+- ตรวจ: `tsc` ผ่าน, vitest 199/199 (เทสต์ 10.9 เพิ่ม escape + ปุ่ม), CI ผ่าน; prod smoke `/` `/book` `/status` `/stats` `/admin` = 200, admin API ไม่มี cookie = 401; **ยังไม่ได้ส่งข้อความจริงเข้ากลุ่ม Telegram** (ให้แอดมินกด "ทดสอบ" หรือสร้างการจองทดสอบแล้วดูหน้าตา); ถ้า Telegram ปฏิเสธ HTML ข้อความจะส่งไม่ออกและขึ้นข้อผิดพลาดเดิม; rollback: `npx wrangler rollback bff19dca-6a4b-402e-854d-fc77b1840cce`
 
 ### ช่องสาขาใบเสร็จตั้งค่าเริ่มต้นเป็น "ไม่มีสาขา" (`5b3fec9`; deploy CI `0d993317-7019-4ebc-a83d-b6500df7c9b9`; ไม่มี migration)
 
