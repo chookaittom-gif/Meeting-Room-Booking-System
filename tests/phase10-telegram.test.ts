@@ -5,7 +5,7 @@ import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from '../lib/auth';
 import { GET, PUT, PATCH, POST, DELETE } from '../app/api/admin/telegram/route';
 import { POST as createBookingPOST } from '../app/api/bookings/route';
-import { encryptToken, decryptToken, pendingText, approvedText } from '../lib/telegram-service';
+import { encryptToken, decryptToken, pendingText, approvedText, pendingKeyboard, approvedKeyboard } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 
 const TOKEN = '123456789:' + 'A'.repeat(35);
@@ -147,15 +147,20 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const b: any = { ...booking(), id: 'x', booking_code: 'BK-202611-A1B2', status: 'pending', total_price_thb: 0,
       items: [{ item_code: 'lunch_set', item_name: 'อาหารกลางวัน', quantity: 60, subtotal: 9000 }] };
     const p = pendingText(b);
-    expect(p).toContain('🔔 คำขอจองห้องประชุมใหม่ (รออนุมัติ)');
+    expect(p).toContain('🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>');
     expect(p).toContain('รหัสการจอง: BK-202611-A1B2');
     expect(p).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
     expect(p).toContain('หมายเหตุ: ทดสอบเสียงก่อน');
     expect(p).toContain('089-123-4567');
-    expect(p.trim().endsWith('/admin')).toBe(true);
+    expect(p).not.toContain('/admin'); // link now lives in the inline button
+    expect(pendingKeyboard().inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
+    expect(approvedKeyboard().inline_keyboard[0][0].url).toMatch(/^https:\/\/[^/]+$/);
+    expect(p).toContain('<blockquote expandable>');
+    const evil = pendingText({ ...b, activity_name: 'A <b>&</b> B' });
+    expect(evil).toContain('A &lt;b&gt;&amp;&lt;/b&gt; B');
 
     const a = approvedText(b);
-    expect(a).toContain('✅ อนุมัติการจองห้องประชุมแล้ว');
+    expect(a).toContain('🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>');
     expect(a).toContain('อาหาร/เครื่องดื่ม: อาหารกลางวัน (60 ชุด)');
     expect(a).not.toContain('อุปกรณ์');
     expect(a).not.toContain('โครงการ:');
@@ -169,7 +174,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     };
     const a1 = approvedText(internalFree);
     expect(a1).toContain('🏷️ ประเภท: ประชุมภายในองค์กร');
-    expect(a1).toContain('💰 ค่าบริการรวม: ฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/ประกัน)');
+    expect(a1).toContain('💰 ค่าบริการรวม: <b>฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/ประกัน)</b>');
 
     const internalWithFood: any = {
       ...booking(),
@@ -179,6 +184,6 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     };
     const a2 = approvedText(internalWithFood);
     expect(a2).toContain('🏷️ ประเภท: ประชุมภายในองค์กร');
-    expect(a2).toContain('💰 ค่าบริการรวม: ฿3,600 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)');
+    expect(a2).toContain('💰 ค่าบริการรวม: <b>฿3,600 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)</b>');
   });
 });
