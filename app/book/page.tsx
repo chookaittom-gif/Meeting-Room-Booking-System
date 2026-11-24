@@ -41,6 +41,92 @@ function withCurrentTime(slots: string[], current: string): string[] {
   return [...slots, current].sort();
 }
 
+const TIME_GROUPS: { label: string; match: (t: string) => boolean }[] = [
+  { label: "เช้า", match: (t) => t < "12:00" },
+  { label: "บ่าย", match: (t) => t >= "12:00" && t < "17:00" },
+  { label: "เย็น", match: (t) => t >= "17:00" },
+];
+
+// Tap-to-open grid of 30-minute slots grouped morning / afternoon / evening. Disabled slots are not selectable.
+function TimeSlotPicker({
+  value,
+  onChange,
+  enabled,
+  clearLabel,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (t: string) => void;
+  enabled: (t: string) => boolean;
+  clearLabel?: string; // when set, shows a "no time" choice that sets value to ""
+  ariaLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const pick = (t: string) => {
+    onChange(t);
+    setOpen(false);
+  };
+  const slots = withCurrentTime(TIME_SLOTS, value);
+  return (
+    <div onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((o) => !o)}
+        className={`${INPUT_CLS} flex items-center justify-between text-left`}
+      >
+        <span>{value ? `${value} น.` : clearLabel ?? "เลือกเวลา"}</span>
+        <ChevronRight className={`w-4 h-4 text-[#595963] transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 z-20 mt-2 p-3 rounded-xl border border-[#e6e2ea] bg-white shadow-lg space-y-3">
+          {clearLabel && (
+            <button
+              type="button"
+              onClick={() => pick("")}
+              aria-pressed={!value}
+              className={`w-full min-h-[44px] px-3 rounded-lg border text-sm font-semibold ${!value ? "bg-[#582c83] text-white border-[#582c83]" : "bg-white text-[#1e1e24] border-[#e6e2ea] hover:border-[#582c83]"}`}
+            >
+              {clearLabel}
+            </button>
+          )}
+          {TIME_GROUPS.map((g) => (
+            <div key={g.label}>
+              <p className="text-xs font-bold text-[#595963] mb-1.5">{g.label}</p>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {slots.filter(g.match).map((t) => {
+                  const selected = t === value;
+                  const ok = enabled(t);
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      disabled={!ok && !selected}
+                      aria-pressed={selected}
+                      onClick={() => pick(t)}
+                      className={`min-h-[44px] rounded-lg border text-sm font-semibold ${
+                        selected
+                          ? "bg-[#582c83] text-white border-[#582c83]"
+                          : ok
+                            ? "bg-white text-[#1e1e24] border-[#e6e2ea] hover:border-[#582c83]"
+                            : "bg-[#f4f4f5] text-[#a1a1aa] border-[#e6e2ea] cursor-not-allowed"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <p className="text-xs text-[#595963]">ช่องสีเทาเลือกไม่ได้ (ไม่อยู่ในเงื่อนไข หรือมีผู้จองแล้ว)</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function BookingWizardPage() {
   const router = useRouter();
   const { formData, updateFormData, resetFormData, isLoaded } = useBookingStore();
@@ -52,6 +138,23 @@ export default function BookingWizardPage() {
   const [errorTick, setErrorTick] = useState(0); // bumps each validation attempt so the error banner re-shakes
   const [activeDay, setActiveDay] = useState(0); // day tab shown in steps 3-4 when menus are set per day
   const [clash, setClash] = useState<{ conflicts: BusyRange[]; slots: FreeSlot[]; otherRoomId: string | null } | null>(null);
+
+  // Busy ranges of the event day, used only to grey out taken time slots (null = unknown: stay open, server decides)
+  const [dayBusy, setDayBusy] = useState<BusyRange[] | null>(null);
+  useEffect(() => {
+    setDayBusy(null);
+    if (!formData.booking_date) return;
+    let stale = false;
+    fetch(`/api/availability?room=${formData.room_id}&date=${formData.booking_date}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!stale) setDayBusy((j as any)?.busy ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [formData.room_id, formData.booking_date]);
 
   // Prefill room from ?room= query (e.g. /book?room=floor7 from homepage CTA)
   useEffect(() => {
@@ -91,6 +194,14 @@ export default function BookingWizardPage() {
   );
   // Setup choices: 30-minute steps 06:00 – 19:00; on the event day it must be before the start time
   const setupSlots = formData.setup_days_before > 0 ? TIME_SLOTS : TIME_SLOTS.filter((t) => t < formData.start_time);
+  // Slot is taken on the event day (only known once availability loaded; otherwise the server decides on submit)
+  const busyBetween = (fromEpoch: number, toEpoch: number) =>
+    !!dayBusy && !!formData.booking_date && findConflicts(dayBusy, fromEpoch, toEpoch).length > 0;
+  const slotEpoch = (t: string) => toEpochSeconds(formData.booking_date, t);
+  const startEnabled = (t: string) => t !== TIME_SLOTS[TIME_SLOTS.length - 1] && !busyBetween(slotEpoch(t), slotEpoch(t) + 1800);
+  const endEnabled = (t: string) => t > formData.start_time && !busyBetween(holdStartEpoch(formData.booking_date), slotEpoch(t));
+  const setupEnabled = (t: string) =>
+    setupSlots.includes(t) && (formData.setup_days_before > 0 || !busyBetween(slotEpoch(t), slotEpoch(formData.start_time)));
 
   // ---- Menus: one shared menu, or one menu per booked day (multi-day only) ----
   const perDay = formData.per_day_menu && bookingDays > 1;
@@ -1021,40 +1132,32 @@ export default function BookingWizardPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
+              <div className="relative grid grid-cols-2 gap-3 sm:col-span-2">
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     เวลาเริ่มต้น <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <TimeSlotPicker
                     value={formData.start_time}
-                    onChange={(e) => updateFormData({ start_time: e.target.value })}
-                    aria-required="true"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                  >
-                    {withCurrentTime(TIME_SLOTS.slice(0, -1), formData.start_time).map((t) => (
-                      <option key={t} value={t}>{t} น.</option>
-                    ))}
-                  </select>
+                    onChange={(t) => updateFormData({ start_time: t })}
+                    enabled={startEnabled}
+                    ariaLabel="เวลาเริ่มต้น"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     เวลาสิ้นสุด <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <TimeSlotPicker
                     value={formData.end_time}
-                    onChange={(e) => updateFormData({ end_time: e.target.value })}
-                    aria-required="true"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                  >
-                    {withCurrentTime(TIME_SLOTS.filter((t) => t > formData.start_time), formData.end_time).map((t) => (
-                      <option key={t} value={t}>{t} น.</option>
-                    ))}
-                  </select>
+                    onChange={(t) => updateFormData({ end_time: t })}
+                    enabled={endEnabled}
+                    ariaLabel="เวลาสิ้นสุด"
+                  />
                 </div>
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 19:00 น. • จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 19:00 น. ทุก 30 นาที • จองล่วงหน้าได้ไม่เกิน 30 วัน) ต้องการเวลาอื่น ติดต่อ {TERMS_CONTACT}
                 </p>
                 {isOvertime && (
                   <p className="col-span-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
@@ -1063,16 +1166,13 @@ export default function BookingWizardPage() {
                 )}
                 <div className="col-span-2 space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">เวลาเข้าจัดเตรียม/ซ้อม (ถ้ามี)</label>
-                  <select
+                  <TimeSlotPicker
                     value={formData.setup_time}
-                    onChange={(e) => updateFormData({ setup_time: e.target.value })}
-                    className={INPUT_CLS}
-                  >
-                    <option value="">ไม่ต้องการ (เข้าห้องตามเวลาเริ่มต้น)</option>
-                    {withCurrentTime(setupSlots, formData.setup_time).map((t) => (
-                      <option key={t} value={t}>{t} น.</option>
-                    ))}
-                  </select>
+                    onChange={(t) => updateFormData({ setup_time: t })}
+                    enabled={setupEnabled}
+                    clearLabel="ไม่ต้องการ (เข้าห้องตามเวลาเริ่มต้น)"
+                    ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม"
+                  />
                   {formData.setup_time && (
                     <select
                       value={formData.setup_days_before}
