@@ -41,7 +41,14 @@ function withCurrentTime(slots: string[], current: string): string[] {
   return [...slots, current].sort();
 }
 
-const TIME_GROUPS: { label: string; match: (t: string) => boolean }[] = [
+// One-tap start/end pairs (all on the 30-minute grid)
+const TIME_PRESETS = [
+  { label: "ช่วงเช้า", start: "08:30", end: "12:00" },
+  { label: "ช่วงบ่าย", start: "13:00", end: "16:30" },
+  { label: "เต็มวัน", start: "08:30", end: "16:30" },
+];
+
+const TIME_GROUPS:{ label: string; match: (t: string) => boolean }[] = [
   { label: "เช้า", match: (t) => t < "12:00" },
   { label: "บ่าย", match: (t) => t >= "12:00" && t < "17:00" },
   { label: "เย็น", match: (t) => t >= "17:00" },
@@ -54,7 +61,9 @@ function TimeSlotPicker({
   enabled,
   clearLabel,
   ariaLabel,
+  inline,
 }: {
+  inline?: boolean; // panel pushes content down instead of floating over it
   value: string;
   onChange: (t: string) => void;
   enabled: (t: string) => boolean;
@@ -80,7 +89,9 @@ function TimeSlotPicker({
         <ChevronRight className={`w-4 h-4 text-[#595963] transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && (
-        <div className="absolute left-0 right-0 z-20 mt-2 p-3 rounded-xl border border-[#e6e2ea] bg-white shadow-lg space-y-3">
+        <div
+          className={`${inline ? "" : "absolute left-0 right-0 z-20 shadow-lg"} mt-2 p-3 rounded-xl border border-[#e6e2ea] bg-white space-y-3`}
+        >
           {clearLabel && (
             <button
               type="button"
@@ -94,7 +105,7 @@ function TimeSlotPicker({
           {TIME_GROUPS.map((g) => (
             <div key={g.label}>
               <p className="text-xs font-bold text-[#595963] mb-1.5">{g.label}</p>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
                 {slots.filter(g.match).map((t) => {
                   const selected = t === value;
                   const ok = enabled(t);
@@ -1133,6 +1144,33 @@ export default function BookingWizardPage() {
               </div>
 
               <div className="relative grid grid-cols-2 gap-3 sm:col-span-2">
+                <div className="col-span-2 flex flex-wrap items-center gap-2">
+                  <span className="text-xs sm:text-sm font-bold text-[#1e1e24]">เลือกช่วงเวลาด่วน:</span>
+                  {TIME_PRESETS.map((p) => {
+                    const selected = formData.start_time === p.start && formData.end_time === p.end;
+                    const sameDaySetupClash = !!formData.setup_time && formData.setup_days_before === 0 && formData.setup_time >= p.start;
+                    const from = formData.setup_time ? holdStartEpoch(formData.booking_date) : slotEpoch(p.start);
+                    const ok = !sameDaySetupClash && !busyBetween(from, slotEpoch(p.end));
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        disabled={!ok && !selected}
+                        aria-pressed={selected}
+                        onClick={() => updateFormData({ start_time: p.start, end_time: p.end })}
+                        className={`min-h-[44px] px-3 rounded-lg border text-sm font-semibold ${
+                          selected
+                            ? "bg-[#582c83] text-white border-[#582c83]"
+                            : ok
+                              ? "bg-white text-[#1e1e24] border-[#e6e2ea] hover:border-[#582c83]"
+                              : "bg-[#f4f4f5] text-[#a1a1aa] border-[#e6e2ea] cursor-not-allowed"
+                        }`}
+                      >
+                        {p.label} ({p.start} - {p.end})
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     เวลาเริ่มต้น <span className="text-red-500">*</span>
@@ -1166,29 +1204,31 @@ export default function BookingWizardPage() {
                 )}
                 <div className="col-span-2 space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">เวลาเข้าจัดเตรียม/ซ้อม (ถ้ามี)</label>
+                  <select
+                    value={formData.setup_days_before}
+                    onChange={(e) => updateFormData({ setup_days_before: Number(e.target.value) })}
+                    className={INPUT_CLS}
+                    aria-label="วันที่เข้าจัดเตรียม/ซ้อม"
+                  >
+                    {setupDayOptions.map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? "วันจัดงาน" : `${n} วันก่อนวันจัดงาน`}
+                        {formData.booking_date ? ` (${formatThaiDateString(addDaysToDateStr(formData.booking_date, -n))})` : ""}
+                      </option>
+                    ))}
+                  </select>
                   <TimeSlotPicker
+                    inline
                     value={formData.setup_time}
                     onChange={(t) => updateFormData({ setup_time: t })}
                     enabled={setupEnabled}
                     clearLabel="ไม่ต้องการ (เข้าห้องตามเวลาเริ่มต้น)"
                     ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม"
                   />
-                  {formData.setup_time && (
-                    <select
-                      value={formData.setup_days_before}
-                      onChange={(e) => updateFormData({ setup_days_before: Number(e.target.value) })}
-                      className={INPUT_CLS}
-                      aria-label="วันที่เข้าจัดเตรียม/ซ้อม"
-                    >
-                      {setupDayOptions.map((n) => (
-                        <option key={n} value={n}>
-                          {n === 0 ? "วันจัดงาน" : `${n} วันก่อนวันจัดงาน`}
-                          {formData.booking_date ? ` (${formatThaiDateString(addDaysToDateStr(formData.booking_date, -n))})` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  )}
                   <p className="text-xs text-[#595963]">
+                    {formData.setup_days_before === 0
+                      ? `เข้าในวันจัดงานได้ก่อนเวลาเริ่มต้น (${formData.start_time} น.) เท่านั้น ถ้าต้องการเวลาหลังจากนั้น ให้เลือกวันก่อนวันจัดงานด้านบน`
+                      : "เลือกเวลาเข้าได้ตลอด 06:00 – 19:00 น. ของวันที่เลือก"}{" "}
                     เข้าได้ก่อนวันจัดงานไม่เกิน 2 วัน ห้องจะถูกกันไว้ตั้งแต่เวลานี้ (ไม่คิดค่าบริการเพิ่ม)
                   </p>
                 </div>
