@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `702a435c-207a-4518-8cb8-47fd5ffb5182` (commit `07a0a74`, deploy โดย CI; rollback: `npx wrangler rollback 0d993317-7019-4ebc-a83d-b6500df7c9b9`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `bff19dca-6a4b-402e-854d-fc77b1840cce` (commit `6b95202`, deploy โดย CI; rollback: `npx wrangler rollback 702a435c-207a-4518-8cb8-47fd5ffb5182`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -23,6 +23,12 @@
 
 - หน่วยงานราชการส่วนใหญ่ไม่มีสาขา → `invoice_branch_type` เริ่มต้นเป็น `"none"` (`lib/booking-store.ts`); ตัวเลือกเป็น "ไม่มีสาขา (เช่น หน่วยงานราชการ)" และมีข้อความช่วยใต้ช่อง (`app/book/page.tsx`); ค่าที่เก็บไม่เปลี่ยน (`NULL` เมื่อไม่มีสาขา); นิติบุคคลที่ต้องระบุ "สำนักงานใหญ่" ต้องเปลี่ยนตัวเลือกเอง
 - ตรวจ: `tsc` ผ่าน, vitest 199/199, CI ผ่านทั้ง 2 job; prod smoke `/` `/book` `/status` `/stats` `/admin` = 200; ยังไม่ได้ตรวจหน้า `/book` จริงด้วยเบราว์เซอร์
+
+### เวลาเสิร์ฟอาหารว่างแสดงรายวัน + ดูย้อนหลังได้ (`6b95202`; deploy CI `bff19dca-6a4b-402e-854d-fc77b1840cce`; ไม่มี migration)
+
+- หน้า 5 (`app/book/page.tsx`): เอาบรรทัด "เสิร์ฟอาหารว่าง" ออกจากการ์ด "ห้องและช่วงเวลา" แล้วแสดงใต้รายการของแต่ละวันที่ `wants_snacks` เท่านั้น (ใช้ `snackTimeText`; เวลายังเป็นค่าเดียวใช้ทุกวัน ไม่เปลี่ยน schema/ฟอร์มหน้า 4)
+- ดูย้อนหลัง: `lib/status-lookup.ts` (`PublicBookingStatus.snack_times`) → `app/status/page.tsx`; `app/api/bookings/route.ts` → `app/book/success/page.tsx`; หน้า admin มี `formatSnackTimes` อยู่แล้ว. ส่งเฉพาะข้อความเวลาที่จัดรูปแบบแล้ว **ไม่ส่ง `extra_details`** ไปหน้าสาธารณะ (กันข้อมูลอาหารพิเศษ/แพ้อาหารรั่ว); การจองเก่าที่ไม่มีค่า → ซ่อนบรรทัด
+- ตรวจ: `tsc` ผ่าน, vitest 199/199, CI ผ่านทั้ง 2 job; ทดสอบด้วย playwright-cli บน dev: หน้า success (sessionStorage ใส่ `snack_times`) แสดงบรรทัดถูกต้อง, หน้า 5 แบบหลายวัน (วัน 1 โต๊ะจีน/วัน 2 อาหารว่าง) แสดงเวลาเฉพาะวัน 2 และบรรทัดเดิมในการ์ดบนหายไป (พบข้อความ "เสิร์ฟอาหารว่าง" 1 ครั้ง); prod smoke `/` `/book` `/status` `/stats` `/admin` = 200, `/api/admin/bookings` ไม่มี cookie = 401; ยังไม่ได้ตรวจหน้า `/status` ด้วยการจองจริงบน prod (ต้องใช้รหัสจอง + เบอร์โทร)
 
 ### หน้าสรุปแสดง "สาขา: ไม่มีสาขา" (`07a0a74`; deploy CI `702a435c-207a-4518-8cb8-47fd5ffb5182`; ไม่มี migration)
 
