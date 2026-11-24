@@ -625,7 +625,7 @@ export default function AdminDashboardPage() {
                         ({formatThaiTime(b.starts_at)} – {formatThaiTime(b.ends_at)}{b.days_total > 1 ? " ทุกวัน" : ""})
                       </span>
                       <span className="text-gray-300">•</span>
-                      <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> คน (เจ้าหน้าที่ {b.staff_count} คน)</span>
+                      <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count} = รวม {b.attendees_count + b.staff_count} คน</span>
                       <span className="text-gray-300">•</span>
                       <span>ผังโต๊ะ: <strong className="text-[#1e1e24]">{b.table_layout}</strong></span>
                     </div>

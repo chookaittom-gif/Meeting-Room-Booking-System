@@ -356,7 +356,7 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                 layout: "horizontal",
                 contents: [
                   { type: "text", text: "จำนวนผู้เข้าร่วม:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: `${booking.attendees_count} คน (เจ้าหน้าที่ ${booking.staff_count} คน)`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
+                  { type: "text", text: `${booking.attendees_count} + เจ้าหน้าที่ ${booking.staff_count} = รวม ${booking.attendees_count + booking.staff_count} คน`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
                 ],
               },
               {
@@ -585,7 +585,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                   { type: "text", text: "จำนวนผู้เข้าร่วม:", size: "xs", color: "#8e8e99", flex: 3 },
                   {
                     type: "text",
-                    text: `${booking.attendees_count} คน (เจ้าหน้าที่ ${booking.staff_count} คน)`,
+                    text: `${booking.attendees_count} + เจ้าหน้าที่ ${booking.staff_count} = รวม ${booking.attendees_count + booking.staff_count} คน`,
                     size: "xs",
                     color: "#1e1e24",
                     flex: 5,

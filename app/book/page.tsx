@@ -733,7 +733,7 @@ export default function BookingWizardPage() {
                   aria-describedby="staff-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นำมาคำนวณเปรียบเทียบกับความจุห้อง)</p>
+                <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)</p>
               </div>
 
               <div className="space-y-1.5">
@@ -1140,6 +1140,9 @@ export default function BookingWizardPage() {
                 <p className="text-xs font-bold text-[#582c83]">
                   เลือกรายการอาหารกลางวันที่ต้องการและระบุจำนวน:
                 </p>
+                <p className="text-xs text-[#595963]">
+                  รวมผู้เข้าร่วมและเจ้าหน้าที่ {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน
+                </p>
 
                 <div className="grid grid-cols-1 gap-3">
                   {[
@@ -1268,6 +1271,9 @@ export default function BookingWizardPage() {
                 <p className="text-xs font-bold text-[#582c83]">
                   เลือกรายการของว่างและเครื่องดื่มที่ต้องการ:
                 </p>
+                <p className="text-xs text-[#595963]">
+                  รวมผู้เข้าร่วมและเจ้าหน้าที่ {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน
+                </p>
 
                 <div className="grid grid-cols-1 gap-3">
                   {[
@@ -1357,7 +1363,7 @@ export default function BookingWizardPage() {
                   {bookingDays > 1 ? ` – ${formatThaiDateString(formData.end_date)} (${bookingDays} วัน)` : ""}
                 </span></p>
                 <p className="text-xs text-[#595963]">เวลา: {formData.start_time} – {formData.end_time} น.</p>
-                <p className="text-xs text-[#595963]">ผู้เข้าร่วม: {formData.attendees_count} คน (เจ้าหน้าที่ {formData.staff_count} คน)</p>
+                <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count} = รวม {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน</p>
                 <p className="text-xs text-[#595963]">ผังโต๊ะ: {formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
                 {((formData.equipment_items && formData.equipment_items.length > 0) || formData.equipment_other || formData.equipment_notes) && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-1">

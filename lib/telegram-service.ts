@@ -212,7 +212,7 @@ export function pendingText(b: BookingWithDetails): string {
     `   ⏰ เวลา: ${timeStr}`,
     `   🏷️ ประเภท: ${MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type}`,
     `   🪑 ผังห้อง: ${TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout}`,
-    `   👥 ผู้เข้าร่วม: ${b.attendees_count} คน (เจ้าหน้าที่ ${b.staff_count} คน)`,
+    `   👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
     ...(feeLine ? ["", "🧾 ค่าใช้จ่าย", `   💵 ${feeLine}`] : []),
     "",
     "🛠️ การเตรียมงาน",
