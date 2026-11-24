@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `a4d68622-a323-4edf-9484-7bafd5617103` (commit `5816d94`, deploy ด้วย `npm run deploy`)
+- **Latest Deployed Version**: `bc9410ef-8aca-4fe2-9603-9b5cb9c7382e` (commit `04cf8e3`, deploy ด้วย `npm run deploy`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -36,6 +36,8 @@
 - **แก้บั๊กหน้าจอง 3 จุด (`5816d94`; deploy `a4d68622-a323-4edf-9484-7bafd5617103`)**: คำเตือนอาหารกลางวันไม่พอเทียบกับ ผู้เข้าร่วม+เจ้าหน้าที่ (เดิมเทียบแค่ผู้เข้าร่วม); validation ไม่ผ่านแล้วเลื่อนขึ้นไปที่แถบ error; หน้าสรุปแสดงชื่อผังโต๊ะภาษาไทย (`TABLE_LAYOUT_OPTIONS` ใน `app/book/page.tsx`); ไม่แก้ schema/API
 - ตรวจ: `tsc` ผ่าน, `npm test` 158/158; dev: คำเตือนแสดง "52 คน แต่มีผู้เข้าร่วมและเจ้าหน้าที่ 55 คน", หน้าสรุป "ผังโต๊ะ: Theater (โรงละคร)", กดถัดไปตอนฟอร์มว่างเรียก `scrollTo({top:0,smooth})`; prod smoke: `/` `/book` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401; ไม่มี migration; rollback: `npx wrangler rollback 78479490-b7de-4103-a647-933a52fc2d61`
 - **ยังไม่ได้ตรวจ**: การเลื่อนแบบ smooth ที่เห็นจริง (browser pane ไม่ animate smooth scroll); `next dev` ในเครื่อง `/api/availability` = 500 เพราะไม่มี Cloudflare context (มีอยู่เดิม)
+- **ราคา/ข้อความค่าห้อง (`04cf8e3`; deploy `bc9410ef-8aca-4fe2-9603-9b5cb9c7382e`)**: น้ำเปล่า 600 mL 5 → 7 บาท (`FOOD_CATALOG.water600` ใน `lib/types.ts`; การจองเดิมเก็บ `unit_price` ไว้แล้ว ไม่เปลี่ยน); หน้าจอง (ขั้น 1 + สรุป) เขียนชัดว่าคิดค่าห้องเต็มวันแม้ใช้ครึ่งวัน และนอกเวลาราชการราคาเดียวกัน; ปรับตัวเลขคาดหวังใน tests phase1/phase2 ตามราคาใหม่
+- ตรวจ: `tsc` ผ่าน, `npm test` 158/158; dev: ข้อความใหม่ทั้ง 2 จุดแสดง; prod smoke: `/` `/book` `/stats` = 200, `/api/admin/bookings` ไม่มี cookie = 401, bundle `/book` มีข้อความใหม่; ไม่มี migration; rollback: `npx wrangler rollback a4d68622-a323-4edf-9484-7bafd5617103`
 - **เรื่อง CI**: ทุกการ push ขึ้น `main` ทำให้ CI deploy ใหม่ (Version ID เปลี่ยน) แม้เป็น commit เอกสาร — commit เอกสารล้วนให้ใส่ `[skip ci]` ในข้อความเพื่อไม่ให้ deploy ซ้ำ
 - **push แล้ว** (`aeee024..85640e5`): CI `.github/workflows/deploy.yml` ผ่านทั้ง Test & Quality Gate และ Deploy แล้ว deploy ซ้ำด้วยโค้ดเดียวกัน → Version บน production เป็น `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (แทน `32d45fb8` ที่ deploy จากเครื่อง); rollback ที่ใช้ได้: `npx wrangler rollback 32d45fb8-f351-466b-9fa6-0c6bf7134190` (โค้ดเดียวกัน) หรือ `ee50eacc-007c-4621-bab6-66892c677d5d` (ก่อนเพิ่มเอฟเฟกต์)
 
