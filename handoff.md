@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `0d993317-7019-4ebc-a83d-b6500df7c9b9` (commit `5b3fec9`, deploy โดย CI; rollback: `npx wrangler rollback 88239056-968b-42d2-a3ec-14c7ce5f0b3d`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `702a435c-207a-4518-8cb8-47fd5ffb5182` (commit `07a0a74`, deploy โดย CI; rollback: `npx wrangler rollback 0d993317-7019-4ebc-a83d-b6500df7c9b9`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -23,6 +23,10 @@
 
 - หน่วยงานราชการส่วนใหญ่ไม่มีสาขา → `invoice_branch_type` เริ่มต้นเป็น `"none"` (`lib/booking-store.ts`); ตัวเลือกเป็น "ไม่มีสาขา (เช่น หน่วยงานราชการ)" และมีข้อความช่วยใต้ช่อง (`app/book/page.tsx`); ค่าที่เก็บไม่เปลี่ยน (`NULL` เมื่อไม่มีสาขา); นิติบุคคลที่ต้องระบุ "สำนักงานใหญ่" ต้องเปลี่ยนตัวเลือกเอง
 - ตรวจ: `tsc` ผ่าน, vitest 199/199, CI ผ่านทั้ง 2 job; prod smoke `/` `/book` `/status` `/stats` `/admin` = 200; ยังไม่ได้ตรวจหน้า `/book` จริงด้วยเบราว์เซอร์
+
+### หน้าสรุปแสดง "สาขา: ไม่มีสาขา" (`07a0a74`; deploy CI `702a435c-207a-4518-8cb8-47fd5ffb5182`; ไม่มี migration)
+
+- หน้า 5 (`app/book/page.tsx`) เพิ่มบรรทัด "สาขา: ไม่มีสาขา" เมื่อ `resolveInvoiceBranch` เป็น `null`; ตรวจ: `tsc` ผ่าน, vitest 199/199, CI ผ่าน, prod smoke 5 หน้า = 200; ยังไม่ได้ตรวจหน้าสรุปจริงด้วยเบราว์เซอร์; ยังค้าง: ตัวเลข D1 ว่ามีคนใช้ "สำนักงานใหญ่"/"สาขา" จริงไหม (ผู้ใช้รัน `COUNT` เอง)
 
 ### ช่องพิมพ์เวลาบล็อกเกิน 19:00 + แก้ข้อความ (`d6f96a5`; deploy CI `88239056-968b-42d2-a3ec-14c7ce5f0b3d`; ไม่มี migration)
 
