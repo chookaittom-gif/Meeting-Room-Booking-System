@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
+import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX, TERMS_CONTACT } from "@/lib/terms";
 import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
@@ -1016,7 +1016,7 @@ export default function BookingWizardPage() {
 
                 {hasWeekend && (
                   <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                    ⚠️ {bookingDays > 1 ? "ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์" : "วันที่เลือกเป็นวันเสาร์/อาทิตย์"} กรุณาติดต่อเจ้าหน้าที่ล่วงหน้าเพื่อยืนยันการเปิดให้บริการ
+                    ⚠️ {bookingDays > 1 ? "ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์" : "วันที่เลือกเป็นวันเสาร์/อาทิตย์"} กรุณาติดต่อล่วงหน้าเพื่อยืนยันการเปิดให้บริการ ({TERMS_CONTACT})
                   </p>
                 )}
               </div>
