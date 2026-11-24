@@ -291,6 +291,10 @@ export default function BookingWizardPage() {
 
   const anyLunch = Array.from({ length: dayCount }, (_, i) => menuForDay(i)).some((m) => m.wants_lunch);
   const anySnacks = Array.from({ length: dayCount }, (_, i) => menuForDay(i)).some((m) => m.wants_snacks);
+  const snackTimeText = [
+    formData.snack_time_morning ? `เช้า ${formData.snack_time_morning}` : "",
+    formData.snack_time_afternoon ? `บ่าย ${formData.snack_time_afternoon}` : "",
+  ].filter(Boolean).join(", ");
 
   // Special diets + snack serving times (null when nothing was filled in)
   const buildExtraDetails = (): BookingExtraDetails | null => {
@@ -1898,18 +1902,12 @@ export default function BookingWizardPage() {
                 {(() => {
                   const extra = buildExtraDetails();
                   const d = extra?.diet;
-                  const t = extra?.snack_times;
                   return (
                     <>
                       {d && (
                         <p className="text-xs text-[#595963]">
                           อาหารพิเศษ: {[d.halal ? `ฮาลาล ${d.halal}` : "", d.vegetarian ? `มังสวิรัติ ${d.vegetarian}` : "", d.jay ? `เจ ${d.jay}` : ""].filter(Boolean).join(", ") || "-"}
                           {d.allergy_note ? ` • ${d.allergy_note}` : ""}
-                        </p>
-                      )}
-                      {t && (
-                        <p className="text-xs text-[#595963]">
-                          เสิร์ฟอาหารว่าง: {[t.morning ? `เช้า ${t.morning}` : "", t.afternoon ? `บ่าย ${t.afternoon}` : ""].filter(Boolean).join(", ")} น.
                         </p>
                       )}
                     </>
@@ -2022,6 +2020,11 @@ export default function BookingWizardPage() {
                           ))}
                         </tbody>
                       </table>
+                    )}
+                    {menuForDay(i).wants_snacks && snackTimeText && (
+                      <p className="px-4 py-2.5 text-xs text-[#595963] border-t border-[#e6e2ea]">
+                        เสิร์ฟอาหารว่าง: {snackTimeText} น.
+                      </p>
                     )}
                   </div>
                 ))}

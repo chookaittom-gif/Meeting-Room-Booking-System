@@ -74,6 +74,9 @@ export default function BookingSuccessPage() {
             {booking.setup_starts_at && (
               <p><strong className="text-[#1e1e24]">เข้าจัดเตรียม/ซ้อม:</strong> {formatSetupTime(booking)}</p>
             )}
+            {booking.snack_times && (
+              <p><strong className="text-[#1e1e24]">เสิร์ฟอาหารว่าง:</strong> {booking.snack_times}</p>
+            )}
 
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">

@@ -37,6 +37,7 @@ interface PublicStatus {
   starts_at: number;
   ends_at: number;
   setup_starts_at: number | null;
+  snack_times?: string | null;
   days_total: number;
   room_fee_total_thb: number;
   food_total_thb: number;
@@ -188,6 +189,9 @@ export default function BookingStatusPage() {
             </p>
             {formatSetupTime(result) && (
               <p><strong className="text-[#1e1e24]">เข้าจัดเตรียม/ซ้อม:</strong> {formatSetupTime(result)}</p>
+            )}
+            {result.snack_times && (
+              <p><strong className="text-[#1e1e24]">เสิร์ฟอาหารว่าง:</strong> {result.snack_times}</p>
             )}
             <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
               {result.room_fee_total_thb > 0 && (

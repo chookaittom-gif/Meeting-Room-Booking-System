@@ -9,6 +9,7 @@ import { sendLinePendingNotification, attachGroupMenus } from "@/lib/line-servic
 import { sendTelegramPendingNotification } from "@/lib/telegram-service";
 import { CreateBookingPayload } from "@/lib/types";
 import { TERMS_VERSION } from "@/lib/terms";
+import { formatSnackTimes } from "@/lib/booking-extras";
 
 export async function POST(req: NextRequest) {
   try {
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
         activity_name: booking.activity_name,
         organization_name: booking.organization_name ?? null,
         setup_starts_at: booking.setup_starts_at ?? null,
+        snack_times: formatSnackTimes(booking),
         starts_at: booking.starts_at,
         ends_at: booking.ends_at,
         total_price_thb: booking.total_price_thb,

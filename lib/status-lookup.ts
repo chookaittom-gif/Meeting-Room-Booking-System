@@ -1,6 +1,7 @@
 import type { BookingRecord } from './types';
 import { baseBookingCode } from './types';
 import { attachGroupMenus } from './line-service';
+import { formatSnackTimes } from './booking-extras';
 
 export const LOOKUP_WINDOW_SEC = 15 * 60;
 export const LOOKUP_MAX_FAILS_PER_IP = 10;
@@ -19,6 +20,7 @@ export interface PublicBookingStatus {
   starts_at: number;
   ends_at: number;
   setup_starts_at: number | null;
+  snack_times: string | null; // pre-formatted; extra_details (diet/allergy) is never exposed here
   days_total: number;
   room_fee_total_thb: number;
   food_total_thb: number;
@@ -128,6 +130,7 @@ export async function lookupBookingStatus(
       starts_at: row.starts_at,
       ends_at: row.ends_at,
       setup_starts_at: row.setup_starts_at ?? null,
+      snack_times: formatSnackTimes(row),
       days_total: days,
       room_fee_total_thb: roomFeeTotal,
       food_total_thb: foodTotal,
