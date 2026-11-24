@@ -89,7 +89,7 @@ export const FOOD_CATALOG: Record<string, FoodItemCatalog> = {
     name: 'น้ำเปล่า 600 mL',
     category: 'snack',
     unit: 'ขวด',
-    unitPrice: 5,
+    unitPrice: 7,
   },
   juice: {
     code: 'juice',

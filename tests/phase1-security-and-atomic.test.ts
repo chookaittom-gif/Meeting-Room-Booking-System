@@ -91,15 +91,15 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
   it('3.1 should calculate server-side prices accurately according to food catalog', () => {
     const items = [
       { item_code: 'lunch_set', quantity: 10 },    // 150 * 10 = 1500
-      { item_code: 'water600', quantity: 20 },     // 5 * 20 = 100
+      { item_code: 'water600', quantity: 20 },     // 7 * 20 = 140
       { item_code: 'chinese_table', quantity: 2 }, // 1800 * 2 = 3600
     ];
 
     const { total, detailedItems } = calculateTotalPrice(items);
-    expect(total).toBe(5200);
+    expect(total).toBe(5240);
     expect(detailedItems).toHaveLength(3);
     expect(detailedItems[0].subtotal).toBe(1500);
-    expect(detailedItems[1].subtotal).toBe(100);
+    expect(detailedItems[1].subtotal).toBe(140);
     expect(detailedItems[2].subtotal).toBe(3600);
   });
 
@@ -147,7 +147,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(result.booking.id).toBeDefined();
     expect(result.booking.booking_code).toMatch(/^BK-\d{6}-[A-Z0-9]{4}$/);
     expect(result.booking.status).toBe('pending');
-    expect(result.booking.total_price_thb).toBe(80 * 150 + 80 * 5); // 12,400 THB
+    expect(result.booking.total_price_thb).toBe(80 * 150 + 80 * 7); // 12,560 THB
 
     // Check items inserted
     const items = await db.prepare('SELECT * FROM booking_items WHERE booking_id = ?').bind(result.booking.id).all();

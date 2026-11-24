@@ -706,6 +706,7 @@ export default function BookingWizardPage() {
                       <p className="text-lg font-black text-[#1e1e24]">
                         {roomDailyFee.toLocaleString()} <span className="text-xs font-bold text-[#595963]">บาท/วัน</span>
                       </p>
+                      <p className="text-xs text-[#8c8c96] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ (06:00 – 22:00 น.) คิดราคาเดียวกัน</p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
                       <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
@@ -863,7 +864,7 @@ export default function BookingWizardPage() {
                 </p>
                 {isOvertime && (
                   <p className="col-span-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                    ⚠️ เวลาที่เลือกอยู่นอกเวลาราชการ เจ้าหน้าที่จะพิจารณาตอนอนุมัติ
+                    ⚠️ เวลาที่เลือกอยู่นอกเวลาราชการ เจ้าหน้าที่จะพิจารณาตอนอนุมัติ (ค่าห้องราคาเดียวกับในเวลาราชการ)
                   </p>
                 )}
               </div>
@@ -1402,6 +1403,7 @@ export default function BookingWizardPage() {
                       {(roomDailyFee * bookingDays).toLocaleString()} บาท
                     </span>
                   </div>
+                  <p className="text-xs text-[#8c8c96]">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน • ในและนอกเวลาราชการราคาเดียวกัน</p>
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
                       ค่าอาหารและเครื่องดื่ม ({perDay ? `รวม ${bookingDays} วัน • เมนูแยกรายวัน` : `${selectedItemsList.length} รายการ`})
