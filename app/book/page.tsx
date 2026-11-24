@@ -62,6 +62,7 @@ function TimeInput({
   allowEmpty,
   invalid,
   errorId,
+  maxMins,
 }: {
   value: string;
   onChange: (t: string) => void;
@@ -70,6 +71,7 @@ function TimeInput({
   allowEmpty?: boolean;
   invalid?: boolean;
   errorId?: string; // id of the message shown while invalid
+  maxMins?: number; // latest typable time (minutes from 00:00); keystrokes that can only lead past it are ignored
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
@@ -81,6 +83,11 @@ function TimeInput({
   };
   const handle = (raw: string) => {
     const t = format(raw);
+    if (maxMins !== undefined) {
+      // smallest time this prefix could still become (missing digits = 0); past the limit -> ignore the keystroke
+      const d = t.replace(":", "").padEnd(4, "0");
+      if (Number(d.slice(0, 2)) * 60 + Number(d.slice(2)) > maxMins) return;
+    }
     setDraft(t);
     if (t === "" && allowEmpty) return onChange("");
     const m = /^(\d\d):(\d\d)$/.exec(t);
@@ -1201,7 +1208,8 @@ export default function BookingWizardPage() {
                   <TimeInput
                     value={formData.start_time}
                     onChange={(t) => updateFormData({ start_time: t })}
-                    ariaLabel="เวลาเริ่มต้น (24 ชั่วโมง เช่น 09:15)"
+                    ariaLabel="เวลาเริ่มต้น (06:00–19:00 น. เช่น 09:15)"
+                    maxMins={19 * 60 - 1}
                     invalid={!!startErr}
                     errorId="start-time-error"
                   />
@@ -1215,7 +1223,8 @@ export default function BookingWizardPage() {
                   <TimeInput
                     value={formData.end_time}
                     onChange={(t) => updateFormData({ end_time: t })}
-                    ariaLabel="เวลาสิ้นสุด (24 ชั่วโมง เช่น 11:45)"
+                    ariaLabel="เวลาสิ้นสุด (ไม่เกิน 19:00 น. เช่น 11:45)"
+                    maxMins={19 * 60}
                     invalid={!!endErr}
                     errorId="end-time-error"
                   />
@@ -1223,7 +1232,7 @@ export default function BookingWizardPage() {
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 19:00 น. พิมพ์เวลา 24 ชั่วโมง เช่น 09:15 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เวลาราชการ 08:30 – 16:30 น. (จองได้ตั้งแต่ 06:00 แต่เวลาเลิกต้องไม่เกิน 19:00 น. พิมพ์เวลา เช่น 09:15 หรือ 14:30 •จองล่วงหน้าได้ไม่เกิน 30 วัน)
                 </p>
                 {liveClash && (
                   <p className="col-span-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-semibold" role="alert">
@@ -1285,9 +1294,10 @@ export default function BookingWizardPage() {
                       <TimeInput
                         value={formData.setup_time}
                         onChange={(t) => updateFormData({ setup_time: t })}
-                        ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม (24 ชั่วโมง เช่น 07:30)"
+                        ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม (06:00–19:00 น. เช่น 07:30)"
                         placeholder="เช่น 07:30"
                         allowEmpty
+                        maxMins={19 * 60 - 1}
                         invalid={!!setupErr}
                         errorId="setup-time-error"
                       />
