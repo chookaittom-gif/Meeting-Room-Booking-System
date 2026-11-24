@@ -10,6 +10,7 @@ import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes } from "@/lib/booking-extras";
+import { isWeekendEpoch } from "@/lib/date-utils";
 import {
   ShieldCheck,
   LogOut,
@@ -716,6 +717,9 @@ export default function AdminDashboardPage() {
                         {b.days_total > 1 ? ` – ${formatThaiDate(b.starts_at + (b.days_total - 1) * 86400)} (${b.days_total} วัน)` : ""}{" "}
                         ({formatThaiTime(b.starts_at)} – {formatThaiTime(b.ends_at)}{b.days_total > 1 ? " ทุกวัน" : ""})
                       </span>
+                      {Array.from({ length: b.days_total || 1 }, (_, i) => b.starts_at + i * 86400).some(isWeekendEpoch) && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold">วันหยุดสุดสัปดาห์</span>
+                      )}
                       <span className="text-gray-300">•</span>
                       <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count} = รวม {b.attendees_count + b.staff_count} คน</span>
                       <span className="text-gray-300">•</span>

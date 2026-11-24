@@ -192,8 +192,8 @@ export interface BookingExtraDetails {
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
 }
 
-/** Max time a setup/rehearsal may start before the event (seconds). */
-export const MAX_SETUP_LEAD_SEC = 3 * 3600;
+/** How many calendar days before the event day a setup/rehearsal may start. */
+export const MAX_SETUP_DAYS_BEFORE = 2;
 
 /** Thai 13-digit taxpayer / citizen ID with mod-11 check digit. */
 export function isValidThaiTaxId(id: string): boolean {

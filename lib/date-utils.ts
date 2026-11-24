@@ -96,3 +96,9 @@ export function isOvertimeRange(startHHmm: string, endHHmm: string): boolean {
   };
   return mins(startHHmm) < 8 * 60 + 30 || mins(endHHmm) > 16 * 60 + 30;
 }
+
+/** True when the epoch (seconds) falls on a Saturday or Sunday in Bangkok time. */
+export function isWeekendEpoch(epochSec: number): boolean {
+  const dow = new Date((epochSec + 7 * 3600) * 1000).getUTCDay();
+  return dow === 0 || dow === 6;
+}

@@ -7,7 +7,7 @@ import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItem
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_LEAD_SEC, isValidEmail, isValidThaiTaxId, BookingExtraDetails } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails } from "@/lib/types";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -29,8 +29,8 @@ const TABLE_LAYOUT_OPTIONS: { id: TableLayout; name: string; desc: string }[] = 
 const INPUT_CLS =
   "w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs";
 
-// Selectable times: every 30 minutes from 06:00 to 22:00 (24-hour, regardless of device language)
-const TIME_SLOTS: string[] = Array.from({ length: 33 }, (_, i) => {
+// Selectable times: every 30 minutes from 06:00 to 19:00 (24-hour, regardless of device language)
+const TIME_SLOTS: string[] = Array.from({ length: 27 }, (_, i) => {
   const mins = 6 * 60 + i * 30;
   return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 });
@@ -76,18 +76,16 @@ export default function BookingWizardPage() {
   const roomDeposit = roomFeeInfo?.deposit ?? 0;
   const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;
   const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
-  const hasWeekend = bookingDays > 1 && spansWeekend(formData.booking_date, formData.end_date);
+  const hasWeekend = spansWeekend(formData.booking_date, bookingDays > 1 ? formData.end_date : formData.booking_date);
   const isInternal = formData.meeting_type === "internal";
   const wantsInvoice = formData.wants_invoice && !isInternal; // free internal meetings need no invoice
   const holdStartTime = formData.setup_time || formData.start_time; // the room is held from setup time
+  // Epoch the room is held from for a given event day (setup may be 1-2 calendar days earlier)
+  const holdStartEpoch = (eventDate: string) =>
+    toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0);
-  // Setup choices: 30-minute steps from 3 h before the start, not before 06:00
-  const setupSlots = TIME_SLOTS.filter((t) => {
-    const [h, m] = t.split(":").map(Number);
-    const [sh, sm] = formData.start_time.split(":").map(Number);
-    const diff = sh * 60 + sm - (h * 60 + m);
-    return diff > 0 && diff <= MAX_SETUP_LEAD_SEC / 60;
-  });
+  // Setup choices: 30-minute steps 06:00 – 19:00; on the event day it must be before the start time
+  const setupSlots = formData.setup_days_before > 0 ? TIME_SLOTS : TIME_SLOTS.filter((t) => t < formData.start_time);
 
   // ---- Menus: one shared menu, or one menu per booked day (multi-day only) ----
   const perDay = formData.per_day_menu && bookingDays > 1;
@@ -246,15 +244,19 @@ export default function BookingWizardPage() {
         setErrorMsg("ระยะเวลาการจองขั้นต่ำต้องไม่น้อยกว่า 2 ชั่วโมง");
         return false;
       }
-      if (startMins < 6 * 60 || endMins > 22 * 60) {
-        setErrorMsg("เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.");
+      if (startMins < 6 * 60 || endMins > 19 * 60) {
+        setErrorMsg("เลือกเวลาได้ระหว่าง 06:00 – 19:00 น.");
         return false;
       }
       if (formData.setup_time) {
         const [sh, sm] = formData.setup_time.split(":").map(Number);
         const setupMins = sh * 60 + sm;
-        if (setupMins >= startMins || startMins - setupMins > MAX_SETUP_LEAD_SEC / 60 || setupMins < 6 * 60) {
-          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่มไม่เกิน 3 ชั่วโมง และไม่ก่อน 06:00 น.");
+        const daysBefore = formData.setup_days_before;
+        if (
+          !Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_SETUP_DAYS_BEFORE ||
+          setupMins < 6 * 60 || setupMins > 19 * 60 || (daysBefore === 0 && setupMins >= startMins)
+        ) {
+          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 – 19:00 น.");
           return false;
         }
       }
@@ -316,14 +318,14 @@ export default function BookingWizardPage() {
       for (let i = 0; i < bookingDays; i++) {
         const d = addDaysToDateStr(formData.booking_date, i);
         const busy = await fetchBusy(formData.room_id, d);
-        if (busy) found.push(...findConflicts(busy, toEpochSeconds(d, holdStartTime), toEpochSeconds(d, formData.end_time)));
+        if (busy) found.push(...findConflicts(busy, holdStartEpoch(d), toEpochSeconds(d, formData.end_time)));
       }
       const conflicts = known ?? found;
       if (conflicts.length === 0) return false;
       setClash({ conflicts, slots: [], otherRoomId: null });
       return true;
     }
-    const start = toEpochSeconds(formData.booking_date, holdStartTime); // setup time holds the room too
+    const start = holdStartEpoch(formData.booking_date); // setup time holds the room too
     const end = toEpochSeconds(formData.booking_date, formData.end_time);
     const otherId = formData.room_id === "floor7" ? "floor2" : "floor7";
     const [busy, otherBusy] = await Promise.all([
@@ -333,10 +335,12 @@ export default function BookingWizardPage() {
     const conflicts = known ?? (busy ? findConflicts(busy, start, end) : []);
     if (conflicts.length === 0) return false;
     const otherCapacity = otherId === "floor7" ? 450 : 250;
-    const otherFree = !!otherBusy && findConflicts(otherBusy, start, end).length === 0 && formData.attendees_count <= otherCapacity;
+    // Availability is only fetched for the event day, so skip suggestions when setup starts on an earlier day
+    const earlierSetup = !!formData.setup_time && formData.setup_days_before > 0;
+    const otherFree = !earlierSetup && !!otherBusy && findConflicts(otherBusy, start, end).length === 0 && formData.attendees_count <= otherCapacity;
     setClash({
       conflicts,
-      slots: busy ? suggestSlots(busy, start, end, formData.booking_date) : [],
+      slots: busy && !earlierSetup ? suggestSlots(busy, start, end, formData.booking_date) : [],
       otherRoomId: otherFree ? otherId : null,
     });
     return true;
@@ -496,7 +500,7 @@ export default function BookingWizardPage() {
             branch: resolveInvoiceBranch(formData),
           }
         : null,
-      setup_starts_at: formData.setup_time ? toEpochSeconds(formData.booking_date, formData.setup_time) : null,
+      setup_starts_at: formData.setup_time ? holdStartEpoch(formData.booking_date) : null,
       extra_details: buildExtraDetails(),
       accept_terms: formData.accept_terms && formData.accept_pdpa,
     };
@@ -826,7 +830,7 @@ export default function BookingWizardPage() {
                       <p className="text-lg font-black text-[#1e1e24]">
                         {roomDailyFee.toLocaleString()} <span className="text-xs font-bold text-[#595963]">บาท/วัน</span>
                       </p>
-                      <p className="text-xs text-[#8c8c96] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ (06:00 – 22:00 น.) คิดราคาเดียวกัน</p>
+                      <p className="text-xs text-[#8c8c96] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ (06:00 – 19:00 น.) คิดราคาเดียวกัน</p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
                       <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
@@ -1003,7 +1007,7 @@ export default function BookingWizardPage() {
 
                 {hasWeekend && (
                   <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                    ⚠️ ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์ กรุณาติดต่อเจ้าหน้าที่ล่วงหน้าเพื่อยืนยันการเปิดให้บริการ
+                    ⚠️ {bookingDays > 1 ? "ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์" : "วันที่เลือกเป็นวันเสาร์/อาทิตย์"} กรุณาติดต่อเจ้าหน้าที่ล่วงหน้าเพื่อยืนยันการเปิดให้บริการ
                   </p>
                 )}
               </div>
@@ -1041,7 +1045,7 @@ export default function BookingWizardPage() {
                   </select>
                 </div>
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 22:00 น. • จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เวลาราชการ 08:30 – 16:30 น. (เลือกเวลาได้ 06:00 – 19:00 น. • จองล่วงหน้าได้ไม่เกิน 30 วัน)
                 </p>
                 {isOvertime && (
                   <p className="col-span-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
@@ -1060,8 +1064,23 @@ export default function BookingWizardPage() {
                       <option key={t} value={t}>{t} น.</option>
                     ))}
                   </select>
+                  {formData.setup_time && (
+                    <select
+                      value={formData.setup_days_before}
+                      onChange={(e) => updateFormData({ setup_days_before: Number(e.target.value) })}
+                      className={INPUT_CLS}
+                      aria-label="วันที่เข้าจัดเตรียม/ซ้อม"
+                    >
+                      {Array.from({ length: MAX_SETUP_DAYS_BEFORE + 1 }, (_, n) => (
+                        <option key={n} value={n}>
+                          {n === 0 ? "วันจัดงาน" : `${n} วันก่อนวันจัดงาน`}
+                          {formData.booking_date ? ` (${formatThaiDateString(addDaysToDateStr(formData.booking_date, -n))})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <p className="text-xs text-[#595963]">
-                    เข้าได้ก่อนเวลาเริ่มไม่เกิน 3 ชั่วโมงในวันเดียวกัน ห้องจะถูกกันไว้ตั้งแต่เวลานี้ (ไม่คิดค่าบริการเพิ่ม)
+                    เข้าได้ก่อนวันจัดงานไม่เกิน 2 วัน ห้องจะถูกกันไว้ตั้งแต่เวลานี้ (ไม่คิดค่าบริการเพิ่ม)
                   </p>
                 </div>
               </div>
@@ -1642,7 +1661,9 @@ export default function BookingWizardPage() {
                 </span></p>
                 <p className="text-xs text-[#595963]">เวลา: {formData.start_time} – {formData.end_time} น.</p>
                 {formData.setup_time && (
-                  <p className="text-xs text-[#595963]">เข้าจัดเตรียม/ซ้อม: {formData.setup_time} น.</p>
+                  <p className="text-xs text-[#595963]">
+                    เข้าจัดเตรียม/ซ้อม: {formData.setup_days_before > 0 ? `${formatThaiDateString(addDaysToDateStr(formData.booking_date, -formData.setup_days_before))} ` : ""}{formData.setup_time} น.
+                  </p>
                 )}
                 {(() => {
                   const extra = buildExtraDetails();

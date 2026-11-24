@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_LEAD_SEC, isValidThaiTaxId, isValidEmail } from './types';
+import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail } from './types';
 export { isValidThaiTaxId, isValidEmail } from './types';
 import type { BusyRange } from './availability';
 
@@ -76,7 +76,7 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('เวลาจองขั้นต่ำต้องไม่น้อยกว่า 2 ชั่วโมง');
   }
 
-  // Allowed booking window: 06:00 - 22:00 Bangkok time (UTC+7), same day.
+  // Allowed booking window: 06:00 - 19:00 Bangkok time (UTC+7), same day.
   // Outside 08:30 - 16:30 is "นอกเวลาราชการ" (flagged, staff decide on approval).
   const startLocal = getBangkokHour(payload.starts_at);
   const endLocal = getBangkokHour(payload.ends_at);
@@ -84,8 +84,8 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
   const startMins = startLocal.hour * 60 + startLocal.minute;
   const endMins = endLocal.hour * 60 + endLocal.minute;
 
-  if (startMins < 6 * 60 || endMins > 22 * 60 || endMins <= startMins || duration >= 86400) {
-    throw new ValidationError('เลือกเวลาได้ระหว่าง 06:00 – 22:00 น. และต้องเริ่มและสิ้นสุดภายในวันเดียวกัน');
+  if (startMins < 6 * 60 || endMins > 19 * 60 || endMins <= startMins || duration >= 86400) {
+    throw new ValidationError('เลือกเวลาได้ระหว่าง 06:00 – 19:00 น. และต้องเริ่มและสิ้นสุดภายในวันเดียวกัน');
   }
 
   const days = payload.days ?? 1;
@@ -156,8 +156,11 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
     const setup = payload.setup_starts_at;
     const lead = payload.starts_at - setup;
     const { hour, minute } = getBangkokHour(setup);
-    if (!Number.isInteger(setup) || lead <= 0 || lead > MAX_SETUP_LEAD_SEC || hour * 60 + minute < 6 * 60) {
-      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่มไม่เกิน 3 ชั่วโมง และไม่ก่อน 06:00 น.');
+    const setupMins = hour * 60 + minute;
+    const bkkDay = (t: number) => Math.floor((t + 7 * 3600) / 86400); // Bangkok calendar day index
+    const daysBefore = bkkDay(payload.starts_at) - bkkDay(setup);
+    if (!Number.isInteger(setup) || lead <= 0 || daysBefore > MAX_SETUP_DAYS_BEFORE || setupMins < 6 * 60 || setupMins > 19 * 60) {
+      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 – 19:00 น.');
     }
   }
 

@@ -109,7 +109,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     await expect(createBookingAtomic(db, payload({
       invoice: { name: 'x', address: '', tax_id: TAX_ID, branch: 'สำนักงานใหญ่' },
     }))).rejects.toThrow(ValidationError);
-    // more than 3 h before start
+    // 05:00 on the event day (before 06:00)
     await expect(createBookingAtomic(db, payload({ setup_starts_at: nine - 4 * H }))).rejects.toThrow(/จัดเตรียม/);
     // not before the start
     await expect(createBookingAtomic(db, payload({ setup_starts_at: nine }))).rejects.toThrow(/จัดเตรียม/);
@@ -120,6 +120,26 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     await expect(createBookingAtomic(db, payload({
       extra_details: { snack_times: { morning: '25:00' } },
     }))).rejects.toThrow(ValidationError);
+  });
+
+  const ev = nine + 5 * DAY; // event 5 days out, so setup days earlier are still in the future
+
+  it('14.4b setup may start up to 2 calendar days before the event day, 06:00-19:00 only', async () => {
+    const ok1 = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY, request_key: 'setup-1d' }));
+    expect(ok1.booking.setup_starts_at).toBe(ev - DAY);
+    const ok2 = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 2 * DAY, room_id: 'floor7', request_key: 'setup-2d' }));
+    expect(ok2.booking.setup_starts_at).toBe(ev - 2 * DAY);
+    // 3 days before: too early
+    await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 3 * DAY, request_key: 'setup-3d' }))).rejects.toThrow(/จัดเตรียม/);
+    // previous day 20:00: after 19:00
+    await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, request_key: 'setup-late' }))).rejects.toThrow(/จัดเตรียม/);
+  });
+
+  it('14.4c a setup 2 days earlier holds the room on those days', async () => {
+    await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 2 * DAY })); // holds from 09:00 two days before
+    await expect(createBookingAtomic(db, payload({
+      starts_at: ev - DAY, ends_at: ev - DAY + 3 * H, request_key: 'clash-mid',
+    }))).rejects.toThrow(BookingConflictError);
   });
 
   it('14.5 setup time holds the room: overlaps with an earlier booking conflict', async () => {

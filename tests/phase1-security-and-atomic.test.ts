@@ -276,7 +276,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(result.booking.staff_count).toBe(30);
   });
 
-  it('4.7 should reject bookings outside 06:00 – 22:00 but allow overtime past 16:30', async () => {
+  it('4.7 should reject bookings outside 06:00 – 19:00 but allow overtime past 16:30', async () => {
     // 05:00 Bangkok = 22:00 UTC (starts before 06:00)
     const earlyDate = new Date();
     earlyDate.setUTCDate(earlyDate.getUTCDate() + 2);
@@ -289,9 +289,9 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
         starts_at: earlyStart,
         ends_at: earlyStart + 7200, // 07:00 Bangkok
       }))
-    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.');
+    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 19:00 น.');
 
-    // 20:30 - 22:30 Bangkok (ends after 22:00)
+    // 20:30 - 22:30 Bangkok (ends after 19:00)
     const lateDate = new Date();
     lateDate.setUTCDate(lateDate.getUTCDate() + 2);
     lateDate.setUTCHours(13, 30, 0, 0);
@@ -303,7 +303,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
         starts_at: lateStart,
         ends_at: lateStart + 7200, // 22:30 Bangkok
       }))
-    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 22:00 น.');
+    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 19:00 น.');
 
     // 15:00 - 17:00 Bangkok: overtime (after 16:30) is now allowed
     const otDate = new Date();

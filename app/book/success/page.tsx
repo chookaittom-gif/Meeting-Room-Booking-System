@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Home } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
+import { formatSetupTime } from "@/lib/booking-extras";
 
 export default function BookingSuccessPage() {
   const [booking, setBooking] = useState<any>(null);
@@ -71,7 +72,7 @@ export default function BookingSuccessPage() {
               </span></p>
             )}
             {booking.setup_starts_at && (
-              <p><strong className="text-[#1e1e24]">เข้าจัดเตรียม/ซ้อม:</strong> {formatThaiEpochTime(booking.setup_starts_at)} น.</p>
+              <p><strong className="text-[#1e1e24]">เข้าจัดเตรียม/ซ้อม:</strong> {formatSetupTime(booking)}</p>
             )}
 
             {hasRoomFee ? (

@@ -35,6 +35,7 @@ export interface BookingFormData {
   invoice_branch_type: InvoiceBranchType; // "" = not answered yet
   invoice_branch: string; // branch number, used only when invoice_branch_type = "branch"
   setup_time: string;   // HH:mm, "" = no setup/rehearsal time
+  setup_days_before: number; // 0 = event day, 1-2 = calendar days before the event day (used with setup_time)
   meeting_type: MeetingType;
   attendees_count: number;
   staff_count: number;
@@ -113,6 +114,7 @@ export function getDefaultFormData(): BookingFormData {
     invoice_branch_type: "",
     invoice_branch: "",
     setup_time: "",
+    setup_days_before: 0,
     meeting_type: "seminar",
     attendees_count: 50,
     staff_count: 5,
