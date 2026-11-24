@@ -968,14 +968,14 @@ export default function BookingWizardPage() {
                       <p className="text-lg font-black text-[#1e1e24]">
                         {roomDailyFee.toLocaleString()} <span className="text-xs font-bold text-[#595963]">บาท/วัน</span>
                       </p>
-                      <p className="text-xs text-[#8c8c96] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ (06:00 – 19:00 น.) คิดราคาเดียวกัน</p>
+                      <p className="text-xs text-[#6b6b75] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ (06:00 – 19:00 น.) คิดราคาเดียวกัน</p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
                       <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
-                      <p className="text-lg font-black text-amber-700">
+                      <p className="text-lg font-black text-amber-800">
                         {roomDeposit.toLocaleString()} <span className="text-xs font-bold text-amber-800">บาท</span>
                       </p>
-                      <p className="text-xs text-[#8c8c96] font-normal">*วางเงินประกันครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว แม้จองหลายวัน)</p>
+                      <p className="text-xs text-[#6b6b75] font-normal">*วางเงินประกันครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว แม้จองหลายวัน)</p>
                     </div>
                   </div>
                 )}
@@ -1255,7 +1255,7 @@ export default function BookingWizardPage() {
                     className={TIME_FIELD_CLS}
                     aria-label="เวลาเข้าจัดเตรียม/ซ้อม"
                   >
-                    <option value="none">ไม่ต้องการ (เข้าห้องตามเวลาเริ่มต้น)</option>
+                    <option value="none">ไม่ต้องการ</option>
                     {setupGroups.map((g) => (
                       <optgroup key={g.label} label={g.label}>
                         {g.options.map((o) => (
@@ -1294,11 +1294,11 @@ export default function BookingWizardPage() {
                     </>
                   )}
                   {setupErr && <p id="setup-time-error" role="alert" className="text-xs text-red-600">{setupErr}</p>}
-                  <p className="text-xs text-[#595963]">
+                  <p className="text-xs text-[#595963] text-pretty">
                     {formData.setup_days_before === 0
-                      ? `เข้าในวันจัดงานได้ก่อนเวลาเริ่มต้น (${formData.start_time} น.) เท่านั้น ถ้าต้องการเวลาหลังจากนั้น ให้เลือกวันก่อนวันจัดงานด้านบน`
-                      : "เลือกเวลาเข้าได้ตลอด 06:00 – 19:00 น. ของวันที่เลือก"}{" "}
-                    เข้าได้ก่อนวันจัดงานไม่เกิน 2 วัน ห้องจะถูกกันไว้ตั้งแต่เวลานี้ (ไม่คิดค่าบริการเพิ่ม)
+                      ? `วันจัดงานเข้าได้ก่อน ${formData.start_time} น. เท่านั้น (เวลาหลังจากนั้นให้เลือกวันก่อนวันจัดงาน)`
+                      : "เข้าได้ 06:00 – 19:00 น. ของวันที่เลือก"}{" "}
+                    ห้องถูกกันไว้ตั้งแต่เวลานี้ ไม่คิดค่าบริการเพิ่ม
                   </p>
                 </div>
               </div>
@@ -1936,7 +1936,7 @@ export default function BookingWizardPage() {
                       {(roomDailyFee * bookingDays).toLocaleString()} บาท
                     </span>
                   </div>
-                  <p className="text-xs text-[#8c8c96]">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน • ในและนอกเวลาราชการราคาเดียวกัน</p>
+                  <p className="text-xs text-[#6b6b75]">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน • ในและนอกเวลาราชการราคาเดียวกัน</p>
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
                       ค่าอาหารและเครื่องดื่ม ({perDay ? `รวม ${bookingDays} วัน • เมนูแยกรายวัน` : `${selectedItemsList.length} รายการ`})
