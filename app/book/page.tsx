@@ -1877,6 +1877,7 @@ export default function BookingWizardPage() {
                     <p className="text-xs text-[#1e1e24]">{formData.invoice_name}{resolveInvoiceBranch(formData) ? ` (${resolveInvoiceBranch(formData)})` : ""}</p>
                     <p className="text-xs text-[#595963]">{formData.invoice_address}</p>
                     <p className="text-xs text-[#595963]">เลขผู้เสียภาษี: {formData.invoice_tax_id}</p>
+                    {!resolveInvoiceBranch(formData) && <p className="text-xs text-[#595963]">สาขา: ไม่มีสาขา</p>}
                   </div>
                 )}
               </div>
