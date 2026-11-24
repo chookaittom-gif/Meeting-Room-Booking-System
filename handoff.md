@@ -47,14 +47,18 @@
   - rollback โค้ด: `npx wrangler rollback bc9410ef-8aca-4fe2-9603-9b5cb9c7382e` (คอลัมน์ 0011 ไม่ต้องลบ โค้ดเก่าไม่ใช้); rollback schema: `migrations/rollback/0011_rollback_external_org_fields.sql` (ลบข้อมูลถาวร)
   - **ยังไม่ได้ตรวจ**: การจองจริงบน production (ไม่ได้สร้างข้อมูลทดสอบ), ข้อความ LINE/Telegram จริง
   - **เหลือ**: เฟส 3 (`/status` + migration 0013)
-- **เฟส 2: เงื่อนไข/PDPA + ประชุมภายใน + admin เปลี่ยนประเภทงาน (โค้ดเสร็จ ยังไม่ deploy; รอ migration `0012` บน production)**
+- **เฟส 2: เงื่อนไข/PDPA + ประชุมภายใน + admin เปลี่ยนประเภทงาน (`a163664`; migration `0012`; deploy `5ccb6c47-c28d-4a06-9aa0-09c736df886c`)**
+  - **ขึ้นระบบแล้ว (24 พ.ย. 2569)**: backup `~/meeting_db_backups/meeting_db-before-0012-20261124-144640.sql` → `d1:migrate:remote` (0012 ✅, คอลัมน์ `terms_accepted_at`/`terms_version` มีครบ, production มีการจอง 0 รายการ) → `npm run deploy`; **ยังไม่ได้ push** (push `main` จะทำให้ CI deploy ซ้ำ)
+  - prod smoke: `/` `/book` `/stats` `/admin` `/book/success` `/api/availability` = 200; `/api/admin/bookings` และ `PATCH /api/bookings/x/meeting-type` ไม่มี cookie = 401; POST `{}` = 400 (ชื่อหน่วยงาน), POST มีหน่วยงานแต่ไม่มี `accept_terms` = 400 (เงื่อนไข); bundle `/book` มีข้อความเงื่อนไขใหม่
+  - rollback โค้ด: `npx wrangler rollback 7b39acc3-c8d1-45f1-aa52-02b404843903` (คอลัมน์ 0012 ไม่ต้องลบ โค้ดเก่าไม่ใช้); rollback schema: `migrations/rollback/0012_rollback_terms_acceptance.sql` (ลบข้อมูลถาวร)
+  - (สถานะก่อน deploy ด้านล่างเป็นบันทึกเดิม ใช้อ้างอิงเท่านั้น)
   - `migrations/0012_add_terms_acceptance.sql` (+`terms_accepted_at`, `terms_version` ว่างได้) rollback: `migrations/rollback/0012_rollback_terms_acceptance.sql`; ข้อความเงื่อนไข/PDPA ร่างอยู่ใน `lib/terms.ts` (`TERMS_VERSION`, ผู้ใช้แก้ถ้อยคำเองได้ ต้อง bump เวอร์ชันเมื่อแก้)
   - `POST /api/bookings` ต้องมี `accept_terms === true` (ไม่ผ่าน = 400) แล้ว server บันทึกเวลา+เวอร์ชันเอง (ไม่เชื่อค่าจาก client) ทุกแถวของการจองหลายวัน; ขั้น 5 มีช่องติ๊ก 2 ช่อง (เงื่อนไข, PDPA) ปุ่มส่งถูก disable จนติ๊กครบ และไม่เก็บค่าติ๊กใน draft sessionStorage
   - ตัวเลือก "หน่วยงานภายในมหาวิทยาลัย (ฟรี — ต้องผ่านการตรวจสอบ)" + คำเตือนปรับเป็นอัตราปกติ; ชื่อหน่วยงานยังบังคับ
   - `PATCH /api/bookings/[id]/meeting-type` (`updateBookingMeetingType` ใน `lib/booking-service.ts`): admin/superadmin เท่านั้น (staff 403), เฉพาะ `pending` (ไม่งั้น 409), คำนวณค่าห้อง/เงินประกันใหม่ทุกวันของกลุ่ม (ประกันอยู่วันแรกวันเดียว), บันทึก `booking_status_history` (pending→pending + เหตุผล); UI: ตัวเปลี่ยนประเภทงานใน modal รายละเอียดของ `app/admin/page.tsx` + แสดงเวลา/เวอร์ชันที่ยอมรับเงื่อนไข
   - ตรวจ: `tsc` ผ่าน, `npm test` 180/180 (phase15 ใหม่ 12 เคส; แก้ payload ของเทสต์เดิม 6 ไฟล์ให้มี `accept_terms: true`); dev: ขั้น 5 ช่องติ๊กเริ่มว่างแม้ draft มี true, ปุ่มส่ง disabled จนติ๊กครบ, มือถือ 375px ไม่ล้น, ช่องติ๊กสูง 44px
   - **ยังไม่ได้ตรวจ**: modal admin + ตัวเปลี่ยนประเภทงานบนหน้าจอจริง (dev ไม่มี D1/ล็อกอิน ตรวจผ่าน API test เท่านั้น), การจองจริงบน production
-  - **ต้องทำก่อน deploy**: backup D1 → ขออนุมัติ → `npm run d1:migrate:remote` (0012) แล้วค่อย `npm run deploy` (โค้ดใหม่ INSERT คอลัมน์ 0012 ถ้ายังไม่ migrate การจองจะ error)
+  - (เสร็จแล้ว) ลำดับที่ใช้: backup D1 → ขออนุมัติ → `d1:migrate:remote` → `deploy` (ต้อง migrate ก่อน deploy เสมอ เพราะโค้ดใหม่ INSERT คอลัมน์ 0012)
 - **เรื่อง CI**: ทุกการ push ขึ้น `main` ทำให้ CI deploy ใหม่ (Version ID เปลี่ยน) แม้เป็น commit เอกสาร — commit เอกสารล้วนให้ใส่ `[skip ci]` ในข้อความเพื่อไม่ให้ deploy ซ้ำ
 - **push แล้ว** (`aeee024..85640e5`): CI `.github/workflows/deploy.yml` ผ่านทั้ง Test & Quality Gate และ Deploy แล้ว deploy ซ้ำด้วยโค้ดเดียวกัน → Version บน production เป็น `ba07e4e8-f09f-4909-a18d-00c9d764d88d` (แทน `32d45fb8` ที่ deploy จากเครื่อง); rollback ที่ใช้ได้: `npx wrangler rollback 32d45fb8-f351-466b-9fa6-0c6bf7134190` (โค้ดเดียวกัน) หรือ `ee50eacc-007c-4621-bab6-66892c677d5d` (ก่อนเพิ่มเอฟเฟกต์)
 
