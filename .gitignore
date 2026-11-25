@@ -58,3 +58,6 @@ repomix-output.*
 
 # Local credential notes (never commit)
 stafft*.txt
+
+# Claude Code per-machine permissions (never commit)
+.claude/settings.local.json
