@@ -841,7 +841,17 @@ export default function AdminDashboardPage() {
                       <>
                         <button
                           disabled={isProcessingAction}
-                          onClick={() => handleUpdateStatus(b.id, "pending", "approved")}
+                          onClick={async () => {
+                            const ok = await dialog.confirm({
+                              title: "ยืนยันการอนุมัติการจอง",
+                              message: `อนุมัติ ${b.booking_code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้`,
+                              tone: "info",
+                              confirmLabel: "ยืนยันอนุมัติ",
+                            });
+                            if (ok) {
+                              handleUpdateStatus(b.id, "pending", "approved");
+                            }
+                          }}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target shadow-xs disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-95"
                         >
                           <CheckCircle className="w-4 h-4" />
