@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `77ddd2fe-9cbe-487f-8929-86e50185e2eb` (commit `c6eefe6`, deploy โดย CI; rollback: `npx wrangler rollback bff19dca-6a4b-402e-854d-fc77b1840cce`; รายละเอียด deploy วันที่ 24 พ.ย. 2569 ดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `884771c6-6bff-4407-8d07-c965f6c65a04` (commit `da45c1a`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 77ddd2fe-9cbe-487f-8929-86e50185e2eb`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 24 พฤศจิกายน 2569 — เปิดใช้จริง)
+## 🆕 งานล่าสุด (วันที่ 25 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### แสดงชื่อผู้เปลี่ยนสถานะในประวัติการจอง (`da45c1a`; deploy `884771c6-6bff-4407-8d07-c965f6c65a04`; ไม่มี migration)
+
+- `GET /api/admin/bookings` join `admins` (`LEFT JOIN`) ส่ง `changed_by_name` ในประวัติสถานะ; โมดัลรายละเอียดใน `app/admin/page.tsx` แสดง "โดย: ชื่อ" (รายการเก่าที่ไม่มีผู้ดำเนินการไม่แสดงบรรทัดนี้) schema/สิทธิ์ไม่เปลี่ยน
+- ตรวจ: `npm test` ผ่าน 199/199, `npm run typecheck` ผ่าน; prod: `/`, `/book`, `/admin/login`, `/status` = 200, `/api/admin/bookings` ไม่มี cookie = 401; rollback = `npx wrangler rollback 77ddd2fe-9cbe-487f-8929-86e50185e2eb`
+- ผลตรวจ localhost (25 พ.ย.): admin ดูข้อมูลฟิลด์ครบ + ประวัติสถานะได้; ข้อจำกัดที่เปิดอยู่: superadmin ลบ cancelled/rejected แล้วหายถาวร (`deleteBooking`), API จำกัด 300 รายการล่าสุด (`route.ts` LIMIT 300), หลายวันแสดงเฉพาะ `day_index = 1`
+
+## งานวันที่ 24 พฤศจิกายน 2569
 
 ### ข้อความ Telegram จัดรูปแบบ HTML (`c6eefe6`; deploy CI `77ddd2fe-9cbe-487f-8929-86e50185e2eb`; ไม่มี migration)
 
