@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       b.items = itemsRes.results || [];
       await attachGroupMenus(db, b); // multi-day: day_menus + group_food_total_thb
 
-      const historyRes = await db.prepare("SELECT * FROM booking_status_history WHERE booking_id = ? ORDER BY changed_at ASC").bind(b.id).all();
+      const historyRes = await db.prepare("SELECT h.*, a.display_name AS changed_by_name FROM booking_status_history h LEFT JOIN admins a ON a.id = h.changed_by WHERE h.booking_id = ? ORDER BY h.changed_at ASC").bind(b.id).all();
       b.history = historyRes.results || [];
     }
 
