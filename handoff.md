@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `884771c6-6bff-4407-8d07-c965f6c65a04` (commit `da45c1a`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 77ddd2fe-9cbe-487f-8929-86e50185e2eb`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `ebe3ee1e-ee21-4217-b5aa-77aa9e467955` (commit `72ad23c`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 884771c6-6bff-4407-8d07-c965f6c65a04`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 25 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### กล่องยืนยันก่อนอนุมัติการจอง (`72ad23c`; deploy `ebe3ee1e-ee21-4217-b5aa-77aa9e467955`; ไม่มี migration)
+
+- ปุ่ม "อนุมัติ" ใน `app/admin/page.tsx` เป็นปุ่มเปลี่ยนสถานะเดียวที่ไม่มีกล่องยืนยัน ทั้งที่การอนุมัติส่งข้อความ LINE/Telegram เข้ากลุ่มจริงและเรียกคืนไม่ได้ เพิ่ม `dialog.confirm` (tone `info`, ปุ่ม "ยืนยันอนุมัติ") ที่ระบุรหัสจอง ชื่อกิจกรรม และผลการแจ้งเตือน แก้ฝั่งหน้าจอเท่านั้น API/สิทธิ์/schema ไม่เปลี่ยน
+- ตรวจ: `npm test` ผ่าน 199/199 (25 ไฟล์), `npm run typecheck` ผ่าน, `npm run build:worker` ผ่าน; rollback = `npx wrangler rollback 884771c6-6bff-4407-8d07-c965f6c65a04`
+- การจับภาพคู่มือในวันเดียวกันสร้างและลบการจองทดสอบบน prod (BK-202611-6AMR, BK-202611-3EWK) ตรวจแล้วไม่เหลือ; กล่องยืนยันนี้ยังต้องตรวจหน้าจอบน prod ด้วยการจองทดสอบ (ปิดการแจ้งเตือนชั่วคราวระหว่างทดสอบ)
 
 ### แสดงชื่อผู้เปลี่ยนสถานะในประวัติการจอง (`da45c1a`; deploy `884771c6-6bff-4407-8d07-c965f6c65a04`; ไม่มี migration)
 
