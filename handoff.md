@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `170690fc-af43-4ea8-bdac-0dafb79260dd` (commit `a7e4918`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 17d5ace4-4d55-47c9-ab85-1c7484ebfd39`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `145b3aa7-6ed2-4543-8b62-86e4df1273b0` (commit `d1cbd3b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 170690fc-af43-4ea8-bdac-0dafb79260dd`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 26 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### แจ้ง Telegram เมื่อแอดมินเปลี่ยนประเภทงาน (`d1cbd3b`; deploy `145b3aa7-6ed2-4543-8b62-86e4df1273b0`; ไม่มี migration)
+
+- `PATCH /api/bookings/[id]/meeting-type` ส่งข้อความ Telegram (ประเภทเดิม→ใหม่, ค่าห้อง/วัน, เงินประกัน, ยอดรวมใหม่, ผู้ดำเนินการ; ไม่ใส่ข้อมูลติดต่อผู้จอง); ไม่แจ้ง LINE; การลบรายการยังไม่แจ้งโดยตั้งใจ; response ของ API ไม่เปลี่ยน
+- PDPA/`TERMS_VERSION` = `2026-11-v5` (ยังรอฝ่ายกฎหมายตรวจ), คำอธิบายการ์ด Telegram และกล่องยืนยันเปลี่ยนประเภทงานแก้ตาม
+- ตรวจ: `npm test` ผ่าน 207/207, `npm run typecheck` และ `npm run build:worker` ผ่าน, ดักข้อความบน localhost ถูกต้อง, prod `/` `/book` ตอบ 200; ยังไม่ได้ดูข้อความจริงในกลุ่มและกล่องยืนยันบนหน้าจอ
+- rollback = `npx wrangler rollback 170690fc-af43-4ea8-bdac-0dafb79260dd`
 
 ### ยอดค่าบริการในข้อความแจ้งเตือนรวมค่าห้อง (`a7e4918`; deploy `170690fc-af43-4ea8-bdac-0dafb79260dd`; ไม่มี migration)
 
