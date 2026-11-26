@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `db0d184d-eccc-4f5c-8fe6-28139c053a69` (commit `3714f8a`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 145b3aa7-6ed2-4543-8b62-86e4df1273b0`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `e4100f6c-2532-4b49-8863-b1e5d6b5272a` (commit `1e1b3dd`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback db0d184d-eccc-4f5c-8fe6-28139c053a69`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,11 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 26 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### แก้เว้นวรรคในประกาศ PDPA และทดสอบแจ้งเตือนบน production (`1e1b3dd`; deploy `e4100f6c-2532-4b49-8863-b1e5d6b5272a`)
+
+- แก้ "Telegramโดย" → "Telegram โดย" ใน `lib/terms.ts` (ถ้อยคำไม่เปลี่ยน จึงไม่ขยับ `TERMS_VERSION`); ตรวจ: test 208/208, typecheck, build ผ่าน, ข้อความใหม่อยู่ใน bundle บน prod
+- ทดสอบบน prod: สร้างคำขอ BK-202611-RZ5W แล้วยกเลิก+ลบถาวร (เหลือ 0 รายการ), การ์ด LINE และ Telegram แสดง "เปิดใช้งาน"; **ยังรอผู้ใช้ยืนยัน** ว่าข้อความและปุ่มใน LINE/Telegram ถูกต้อง
 
 ### ปุ่มเปิดหน้า admin ในข้อความ LINE คำขอใหม่ (`3714f8a`; deploy `db0d184d-eccc-4f5c-8fe6-28139c053a69`; ไม่มี migration)
 
