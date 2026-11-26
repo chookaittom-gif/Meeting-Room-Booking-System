@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ebe3ee1e-ee21-4217-b5aa-77aa9e467955` (commit `72ad23c`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 884771c6-6bff-4407-8d07-c965f6c65a04`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `17d5ace4-4d55-47c9-ab85-1c7484ebfd39` (commit `2b6dab7`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback ebe3ee1e-ee21-4217-b5aa-77aa9e467955`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 25 พฤศจิกายน 2569 — เปิดใช้จริง)
+## 🆕 งานล่าสุด (วันที่ 26 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### แจ้ง Telegram เมื่อไม่อนุมัติและยกเลิก (`2b6dab7`; deploy `17d5ace4-4d55-47c9-ab85-1c7484ebfd39`; ไม่มี migration)
+
+- `PATCH /api/bookings/[id]/status` ส่งข้อความ Telegram เมื่อ `rejected` และ `cancelled` (แยกหัวข้อ ยกเลิกคำขอ / ยกเลิกหลังอนุมัติ) มีเหตุผลเฉพาะไม่อนุมัติ (ตัดที่ 500 อักขระ) ใส่ชื่อผู้ดำเนินการ ไม่ใส่ข้อมูลติดต่อผู้จอง; LINE ไม่แจ้งสองสถานะนี้เหมือนเดิม; รูปแบบ response ของ API ไม่เปลี่ยน
+- แก้ประกาศ PDPA (`TERMS_VERSION` = `2026-11-v4` ยังรอฝ่ายกฎหมายของมหาวิทยาลัยตรวจ), คำอธิบายการ์ด Telegram และข้อความกล่องไม่อนุมัติ/ยกเลิกใน `app/admin/page.tsx`
+- ตรวจ: `npm test` ผ่าน 202/202 (25 ไฟล์), `npm run typecheck` ผ่าน, `npm run build:worker` ผ่าน, prod `/` และ `/book` ตอบ 200; rollback = `npx wrangler rollback ebe3ee1e-ee21-4217-b5aa-77aa9e467955`
+- ยังไม่ได้ตรวจ: ข้อความจริงในกลุ่ม Telegram และกล่องยืนยันในหน้า admin (ต้องเข้าสู่ระบบ)
 
 ### กล่องยืนยันก่อนอนุมัติการจอง (`72ad23c`; deploy `ebe3ee1e-ee21-4217-b5aa-77aa9e467955`; ไม่มี migration)
 
