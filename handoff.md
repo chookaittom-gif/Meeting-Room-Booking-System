@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `17d5ace4-4d55-47c9-ab85-1c7484ebfd39` (commit `2b6dab7`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback ebe3ee1e-ee21-4217-b5aa-77aa9e467955`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `170690fc-af43-4ea8-bdac-0dafb79260dd` (commit `a7e4918`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 17d5ace4-4d55-47c9-ab85-1c7484ebfd39`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 26 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### ยอดค่าบริการในข้อความแจ้งเตือนรวมค่าห้อง (`a7e4918`; deploy `170690fc-af43-4ea8-bdac-0dafb79260dd`; ไม่มี migration)
+
+- เดิม "ค่าบริการรวม" (LINE/Telegram) นับเฉพาะค่าอาหาร และการจองวันเดียวไม่แสดงค่าห้อง ตอนนี้ยอดรวม = ค่าห้อง × วัน + ค่าอาหาร (เงินประกันไม่รวม ตรงกับ "ยอดรวมทั้งสิ้น" ในหน้า admin) และข้อความคำขอใหม่/อนุมัติแสดงบรรทัดค่าห้อง · ค่าอาหาร · เงินประกัน ทั้งวันเดียวและหลายวัน; หน่วยงานภายในเหมือนเดิม (`bookingGrandTotal`, `formatFeeBreakdown` ใน `lib/line-service.ts`)
+- ตรวจ: `npm test` ผ่าน 205/205, `npm run typecheck` และ `npm run build:worker` ผ่าน, ดักข้อความ Telegram บน localhost ได้ ฿18,000 = ห้อง ฿15,000 + อาหาร ฿3,000, prod `/` และ `/book` ตอบ 200; LINE ตรวจด้วย unit test เท่านั้น; ยังไม่ได้ดูข้อความจริงในกลุ่ม
+- rollback = `npx wrangler rollback 17d5ace4-4d55-47c9-ab85-1c7484ebfd39`
+- ทดสอบ Telegram ครบทุกสถานะบน localhost แล้ว (ดักคำขอ ไม่ส่งจริง) รวมกล่องยืนยันหน้า admin ที่ค้างตรวจจากงานก่อนหน้า
 
 ### แจ้ง Telegram เมื่อไม่อนุมัติและยกเลิก (`2b6dab7`; deploy `17d5ace4-4d55-47c9-ab85-1c7484ebfd39`; ไม่มี migration)
 
