@@ -61,3 +61,7 @@ stafft*.txt
 
 # Claude Code per-machine permissions (never commit)
 .claude/settings.local.json
+
+# User manual deliverable (kept locally, not versioned)
+คู่มือระบบจองห้องประชุม/
+คู่มือระบบจองห้องประชุม.rar
