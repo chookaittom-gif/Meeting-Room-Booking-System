@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `145b3aa7-6ed2-4543-8b62-86e4df1273b0` (commit `d1cbd3b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 170690fc-af43-4ea8-bdac-0dafb79260dd`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `db0d184d-eccc-4f5c-8fe6-28139c053a69` (commit `3714f8a`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 145b3aa7-6ed2-4543-8b62-86e4df1273b0`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,17 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 26 พฤศจิกายน 2569 — เปิดใช้จริง)
+
+### ปุ่มเปิดหน้า admin ในข้อความ LINE คำขอใหม่ (`3714f8a`; deploy `db0d184d-eccc-4f5c-8fe6-28139c053a69`; ไม่มี migration)
+
+- ข้อความ LINE คำขอใหม่มีปุ่ม "ตรวจสอบและอนุมัติ" เป็นลิงก์ `/admin?openExternalBrowser=1` (อนุมัติยังต้องล็อกอินในเว็บ); ข้อความอนุมัติเหมือนเดิม
+- ตรวจ: `npm test` ผ่าน 208/208, `npm run typecheck` และ `npm run build:worker` ผ่าน, prod `/` `/admin` ตอบ 200
+- **ยังไม่ได้ยืนยันกับ LINE จริง**: ต้องมีคำขอใหม่หนึ่งรายการแล้วดูว่าข้อความเข้ากลุ่มและปุ่มเปิดได้ (ถ้า LINE ปฏิเสธ Flex ข้อความคำขอใหม่จะไม่เข้าเลย → rollback)
+- rollback = `npx wrangler rollback 145b3aa7-6ed2-4543-8b62-86e4df1273b0`
+
+### ล้างไฟล์ขยะ (`7fb4c3a`, `ada7bd4`; ไม่ deploy)
+
+- ลบภาพ/ไฟล์ QA เก่าใน git 67 ไฟล์ (กู้ได้จาก `047360f`), เพิ่มคู่มือและ `.rar` ใน `.gitignore`, commit การลบ config ของ agent อื่นและ `AGENTS.md` ฉบับสั้น
 
 ### แจ้ง Telegram เมื่อแอดมินเปลี่ยนประเภทงาน (`d1cbd3b`; deploy `145b3aa7-6ed2-4543-8b62-86e4df1273b0`; ไม่มี migration)
 
