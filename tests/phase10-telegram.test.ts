@@ -6,6 +6,7 @@ import { createSessionToken } from '../lib/auth';
 import { GET, PUT, PATCH, POST, DELETE } from '../app/api/admin/telegram/route';
 import { POST as createBookingPOST } from '../app/api/bookings/route';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
+import { PATCH as meetingTypePATCH } from '../app/api/bookings/[id]/meeting-type/route';
 import { encryptToken, decryptToken, pendingText, approvedText, pendingKeyboard, approvedKeyboard } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 
@@ -246,5 +247,43 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const id = await createId();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     expect((await setStatus(id, 'pending', 'rejected', 'เต็ม')).status).toBe(200);
+  });
+
+  const setType = (id: string, meeting_type: string) =>
+    meetingTypePATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${id}/meeting-type`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ meeting_type }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+
+  it('10.14 a meeting type change sends old and new fees, the new total and the admin name, without contacts', async () => {
+    await save();
+    const id = await createId({ items: [{ item_code: 'lunch_set', quantity: 20 }] });
+    calls.length = 0;
+    expect((await setType(id, 'wedding')).status).toBe(200);
+    expect(tgSends()).toHaveLength(1);
+    const { text, reply_markup } = tgSends()[0].body;
+    expect(text).toContain('UPDATED · เปลี่ยนประเภทงาน');
+    expect(text).toContain('ค่าห้อง/วัน: ฿15,000 → ฿20,000');
+    expect(text).toContain('เงินประกัน: ฿7,500 → ฿10,000');
+    expect(text).toContain('ค่าบริการรวมใหม่: <b>฿23,000 (รวม VAT)</b>');
+    expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
+    expect(text).not.toContain('สุดา');
+    expect(text.replace(/\D/g, '')).not.toContain('0891234567');
+    expect(reply_markup.inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
+
+    calls.length = 0; // refused change (same type) sends nothing
+    expect((await setType(id, 'wedding')).status).toBe(400);
+    expect(tgSends()).toHaveLength(0);
+  });
+
+  it('10.15 a Telegram outage never blocks a meeting type change', async () => {
+    await save();
+    const id = await createId();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
+    expect((await setType(id, 'wedding')).status).toBe(200);
   });
 });

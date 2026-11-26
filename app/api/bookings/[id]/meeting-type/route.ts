@@ -8,6 +8,7 @@ import {
   BookingNotFoundError,
 } from "@/lib/booking-service";
 import type { MeetingType } from "@/lib/types";
+import { sendTelegramTypeChangedNotification } from "@/lib/telegram-service";
 
 export async function PATCH(
   req: NextRequest,
@@ -43,6 +44,13 @@ export async function PATCH(
     }
 
     const result = await updateBookingMeetingType(db, bookingId, body.meeting_type as MeetingType, session.adminId);
+
+    // Multi-day: one message for the day-1 (lead) row. Never throws.
+    const row = await db.prepare("SELECT booking_group_id FROM bookings WHERE id = ?").bind(bookingId).first<{ booking_group_id: string | null }>();
+    await sendTelegramTypeChangedNotification(db, row?.booking_group_id ?? bookingId, {
+      from: result.from,
+      byAdmin: session.displayName || session.username,
+    });
 
     return NextResponse.json({
       success: true,

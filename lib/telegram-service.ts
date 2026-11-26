@@ -11,6 +11,7 @@ import {
   formatFeeDisplay,
 } from "./line-service";
 import { notificationExtras } from "./booking-extras";
+import { MeetingType, ROOM_FEE_CATALOG } from "./types";
 
 const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
@@ -301,11 +302,36 @@ function closedText(b: BookingWithDetails, info: ClosedInfo): string {
   ].join("\n");
 }
 
+export type TypeChangeInfo = { from: MeetingType; byAdmin: string };
+
+/** Meeting type changed on a pending request: old -> new fees, no booker contact details. */
+function typeChangedText(b: BookingWithDetails, info: TypeChangeInfo): string {
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const before = ROOM_FEE_CATALOG[b.room_id]?.[info.from];
+  const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
+  const typeName = (t: string) => esc(MEETING_TYPE_NAMES[t] || t);
+  return [
+    "🔵 <b>UPDATED · เปลี่ยนประเภทงาน (ยังรออนุมัติ)</b>",
+    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
+    "",
+    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
+    `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+    `📅 วันที่: ${esc(dateStr)}`,
+    `⏰ เวลา: ${esc(timeStr)}`,
+    `🏷️ ประเภท: ${typeName(info.from)} → <b>${typeName(b.meeting_type)}</b>`,
+    `💵 ค่าห้อง/วัน: ${baht(before?.dailyRate ?? 0)} → ${baht(b.room_fee_thb ?? 0)}`,
+    `💵 เงินประกัน: ${baht(before?.deposit ?? 0)} → ${baht(b.deposit_thb ?? 0)}`,
+    `💰 ค่าบริการรวมใหม่: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
+    `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
+  ].join("\n");
+}
+
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
 
-async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo): Promise<SendResult> {
+async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
   try {
     const cfg = await getSendConfig(db);
     if (!cfg) return { success: true, skipped: true };
@@ -327,7 +353,9 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         ? { text: pendingText(booking), reply_markup: pendingKeyboard() }
         : kind === "approved"
           ? { text: approvedText(booking), reply_markup: approvedKeyboard() }
-          : { text: closedText(booking, kind), reply_markup: closedKeyboard() };
+          : "status" in kind
+            ? { text: closedText(booking, kind), reply_markup: closedKeyboard() }
+            : { text: typeChangedText(booking, kind), reply_markup: pendingKeyboard() };
     const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
@@ -338,6 +366,8 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
 export const sendTelegramPendingNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "pending");
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
+
+export const sendTelegramTypeChangedNotification = (db: D1Database, bookingId: string, info: TypeChangeInfo) => sendBookingMessage(db, bookingId, info);
 
 export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Promise<SendResult> {
   const cfg = await getSendConfig(db);

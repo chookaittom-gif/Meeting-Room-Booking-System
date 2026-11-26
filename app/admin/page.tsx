@@ -349,7 +349,7 @@ export default function AdminDashboardPage() {
   const handleChangeMeetingType = async (booking: any, newType: string) => {
     const ok = await dialog.confirm({
       title: "ยืนยันการเปลี่ยนประเภทงาน",
-      message: `เปลี่ยนเป็น "${MEETING_TYPE_LABELS[newType] ?? newType}" ระบบจะคำนวณค่าห้องและเงินประกันใหม่ทุกวันของการจองนี้ และบันทึกลงประวัติ`,
+      message: `เปลี่ยนเป็น "${MEETING_TYPE_LABELS[newType] ?? newType}" ระบบจะคำนวณค่าห้องและเงินประกันใหม่ทุกวันของการจองนี้ และบันทึกลงประวัติ ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน) และเรียกคืนข้อความที่ส่งแล้วไม่ได้`,
       confirmLabel: "ยืนยันเปลี่ยน",
     });
     if (!ok) return;
