@@ -108,12 +108,25 @@ export function formatBookingSchedule(b: { starts_at: number; ends_at: number; d
   return { dateStr, timeStr };
 }
 
-// Multi-day only: total room fee across all days + the one-time deposit (stored on the day-1 row).
-export function formatMultiDayFeeLine(b: { days_total?: number; room_fee_thb?: number; deposit_thb?: number }): string | null {
+type FeeFields = { total_price_thb: number; days_total?: number; group_food_total_thb?: number; room_fee_thb?: number; deposit_thb?: number };
+
+// Same formula as the admin page "ยอดรวมทั้งสิ้น": room fee x days + food (deposit is not part of the total).
+export function bookingGrandTotal(b: FeeFields): number {
+  return (b.room_fee_thb ?? 0) * (b.days_total ?? 1) + groupFoodTotal(b);
+}
+
+// Room fee across all days, food, and the one-time deposit (stored on the day-1 row). Null when the room is free.
+export function formatFeeBreakdown(b: FeeFields): string | null {
+  if (!b.room_fee_thb) return null;
   const days = b.days_total ?? 1;
-  if (days <= 1 || !b.room_fee_thb) return null;
+  const food = groupFoodTotal(b);
   const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
-  return `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)} · เงินประกัน ${baht(b.deposit_thb ?? 0)} (ครั้งเดียว) · 50% ของค่าห้อง 1 วัน`;
+  return [
+    `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)}`,
+    ...(food > 0 ? [`ค่าอาหาร: ${baht(food)}`] : []),
+    `เงินประกัน ${baht(b.deposit_thb ?? 0)}${days > 1 ? " (ครั้งเดียว)" : ""}`,
+    "50% ของค่าห้อง 1 วัน",
+  ].join(" · ");
 }
 
 // Food quantity/total are stored per day. Identical menus: "ต่อวัน × N วัน"; different menus: one line per day.
@@ -254,7 +267,7 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
   const typeName = MEETING_TYPE_NAMES[booking.meeting_type] || booking.meeting_type;
   const { dateStr, timeStr } = formatBookingSchedule(booking);
-  const feeLine = formatMultiDayFeeLine(booking);
+  const feeLine = formatFeeBreakdown(booking);
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
 
   let equipmentText = "ไม่ได้ระบุ";
@@ -435,7 +448,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
   const typeName = MEETING_TYPE_NAMES[booking.meeting_type] || booking.meeting_type;
   const { dateStr, timeStr } = formatBookingSchedule(booking);
-  const feeLine = formatMultiDayFeeLine(booking);
+  const feeLine = formatFeeBreakdown(booking);
 
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
 
@@ -667,7 +680,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                   { type: "text", text: "ค่าบริการรวม:", size: "xs", color: "#8e8e99", flex: 3 },
                   {
                     type: "text",
-                    text: formatFeeDisplay(groupFoodTotal(booking), booking.meeting_type),
+                    text: formatFeeDisplay(bookingGrandTotal(booking), booking.meeting_type),
                     size: "xs",
                     color: "#582c83",
                     flex: 5,

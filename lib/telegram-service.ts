@@ -4,9 +4,9 @@ import {
   TABLE_LAYOUT_NAMES,
   MEETING_TYPE_NAMES,
   formatBookingSchedule,
-  formatMultiDayFeeLine,
+  formatFeeBreakdown,
   formatCateringText,
-  groupFoodTotal,
+  bookingGrandTotal,
   attachGroupMenus,
   formatFeeDisplay,
 } from "./line-service";
@@ -218,7 +218,7 @@ export function pendingText(b: BookingWithDetails): string {
     }
   }
   const { dateStr, timeStr } = formatBookingSchedule(b);
-  const feeLine = formatMultiDayFeeLine(b);
+  const feeLine = formatFeeBreakdown(b);
   return [
     "🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>",
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
@@ -245,7 +245,7 @@ export function pendingText(b: BookingWithDetails): string {
 
 export function approvedText(b: BookingWithDetails): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
-  const feeLine = formatMultiDayFeeLine(b);
+  const feeLine = formatFeeBreakdown(b);
   // Catering is one line per day when menus differ; indent those under a single label.
   const cateringParts = formatCateringText(b).split("\n");
   const cateringBlock =
@@ -261,7 +261,7 @@ export function approvedText(b: BookingWithDetails): string {
     `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
     `📅 วันที่: ${esc(dateStr)}`,
     `⏰ เวลา: ${esc(timeStr)}`,
-    `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(groupFoodTotal(b), b.meeting_type))}</b>`,
+    `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     "",
     detailBlock([
       `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,

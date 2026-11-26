@@ -125,4 +125,33 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(json).not.toContain('90,000');
     }
   });
+
+  const withLunch = { items: [{ item_code: 'lunch_set', item_name: 'ชุดอาหาร', quantity: 50, subtotal: 1500 }] };
+
+  it('12.40 single-day: total = room fee + food, with room fee and deposit shown, deposit not added', () => {
+    for (const text of [approvedText(base(withLunch)), JSON.stringify(buildLineFlexMessage(base(withLunch)))]) {
+      expect(text).toContain('฿31,500 (รวม VAT)');
+      expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000 · ค่าอาหาร: ฿1,500 · เงินประกัน ฿15,000');
+      expect(text).not.toContain('ครั้งเดียว');
+    }
+    for (const text of [pendingText(base({ status: 'pending' })), JSON.stringify(buildLinePendingFlexMessage(base({ status: 'pending' })))]) {
+      expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000');
+      expect(text).toContain('เงินประกัน ฿15,000');
+    }
+  });
+
+  it('12.41 multi-day: total = room fee x days + food x days', () => {
+    for (const text of [approvedText(multi(withLunch)), JSON.stringify(buildLineFlexMessage(multi(withLunch)))]) {
+      expect(text).toContain('฿94,500 (รวม VAT)');
+      expect(text).toContain('ค่าห้อง 3 วัน: ฿90,000 · ค่าอาหาร: ฿4,500');
+    }
+  });
+
+  it('12.42 internal meeting: no room fee line, total stays food only', () => {
+    const b = base({ meeting_type: 'internal', room_fee_thb: 0, deposit_thb: 0 });
+    for (const text of [approvedText(b), JSON.stringify(buildLineFlexMessage(b))]) {
+      expect(text).toContain('฿1,500 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)');
+      expect(text).not.toContain('ค่าห้อง 1 วัน');
+    }
+  });
 });
