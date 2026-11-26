@@ -5,6 +5,7 @@ import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from '../lib/auth';
 import { GET, PUT, PATCH, POST, DELETE } from '../app/api/admin/telegram/route';
 import { POST as createBookingPOST } from '../app/api/bookings/route';
+import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
 import { encryptToken, decryptToken, pendingText, approvedText, pendingKeyboard, approvedKeyboard } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 
@@ -185,5 +186,65 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const a2 = approvedText(internalWithFood);
     expect(a2).toContain('🏷️ ประเภท: ประชุมภายในองค์กร');
     expect(a2).toContain('💰 ค่าบริการรวม: <b>฿3,600 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)</b>');
+  });
+
+  const createId = async (o: Partial<CreateBookingPayload> = {}) => {
+    const res = await createBookingPOST(new NextRequest('http://localhost:3000/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(booking(o)) }));
+    return ((await res.json()) as any).booking.id as string;
+  };
+  const setStatus = (id: string, from_status: string, to_status: string, reason?: string) =>
+    statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status, to_status, reason }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+  const tgSends = () => calls.filter((c) => c.url.includes('api.telegram.org') && c.url.endsWith('/sendMessage'));
+
+  it('10.11 rejection sends the reason (escaped, truncated) and the admin name, without booker contacts', async () => {
+    await save();
+    const id = await createId();
+    calls.length = 0;
+    expect((await setStatus(id, 'pending', 'rejected', 'ห้อง <ปิด> ' + 'ก'.repeat(5000))).status).toBe(200);
+    expect(tgSends()).toHaveLength(1);
+    const { text, reply_markup } = tgSends()[0].body;
+    expect(text).toContain('REJECTED · ไม่อนุมัติคำขอจอง');
+    expect(text).toContain('เหตุผล: ห้อง &lt;ปิด&gt;');
+    expect(text.length).toBeLessThan(4096);
+    expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
+    expect(text).toContain('หน่วยงานทดสอบ');
+    expect(text).not.toContain('สุดา');
+    expect(text.replace(/\D/g, '')).not.toContain('0891234567');
+    expect(reply_markup.inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
+  });
+
+  it('10.12 cancelling a pending request and an approved booking are labelled differently, with no reason line', async () => {
+    await save();
+    const a = await createId();
+    calls.length = 0;
+    expect((await setStatus(a, 'pending', 'cancelled', 'ยกเลิกคำขอ')).status).toBe(200);
+    expect(tgSends()).toHaveLength(1);
+    expect(tgSends()[0].body.text).toContain('CANCELLED · ยกเลิกคำขอจอง');
+    expect(tgSends()[0].body.text).not.toContain('เหตุผล');
+
+    const b = await createId();
+    expect((await setStatus(b, 'pending', 'approved')).status).toBe(200);
+    calls.length = 0;
+    expect((await setStatus(b, 'approved', 'cancelled', 'ผู้ดูแลยกเลิกหลังการอนุมัติ')).status).toBe(200);
+    expect(tgSends()).toHaveLength(1);
+    expect(tgSends()[0].body.text).toContain('CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว');
+
+    calls.length = 0; // a refused transition sends nothing
+    expect((await setStatus(b, 'approved', 'cancelled')).status).toBe(409);
+    expect(tgSends()).toHaveLength(0);
+  });
+
+  it('10.13 a Telegram outage never blocks a rejection', async () => {
+    await save();
+    const id = await createId();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
+    expect((await setStatus(id, 'pending', 'rejected', 'เต็ม')).status).toBe(200);
   });
 });

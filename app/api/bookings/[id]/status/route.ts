@@ -3,7 +3,7 @@ import { getD1Database } from "@/lib/db";
 import { verifySessionToken } from "@/lib/auth";
 import { updateBookingStatus, StatusTransitionError, ValidationError } from "@/lib/booking-service";
 import { sendLineApprovedNotification } from "@/lib/line-service";
-import { sendTelegramApprovedNotification } from "@/lib/telegram-service";
+import { sendTelegramApprovedNotification, sendTelegramClosedNotification } from "@/lib/telegram-service";
 
 export async function PATCH(
   req: NextRequest,
@@ -50,16 +50,24 @@ export async function PATCH(
     );
 
     let lineNotification = null;
+    // Multi-day: notifications and the LINE queue belong to the day-1 (lead) row
+    const row = await db.prepare("SELECT booking_group_id FROM bookings WHERE id = ?").bind(bookingId).first<{ booking_group_id: string | null }>();
+    const leadId = row?.booking_group_id ?? bookingId;
     if (to_status === "approved") {
-      // Multi-day: notifications and the LINE queue belong to the day-1 (lead) row
-      const row = await db.prepare("SELECT booking_group_id FROM bookings WHERE id = ?").bind(bookingId).first<{ booking_group_id: string | null }>();
-      const leadId = row?.booking_group_id ?? bookingId;
       try {
         lineNotification = await sendLineApprovedNotification(db, leadId);
       } catch (lineErr) {
         console.error("Non-blocking LINE notification failed:", lineErr);
       }
       await sendTelegramApprovedNotification(db, leadId); // never throws
+    } else if (to_status === "rejected" || to_status === "cancelled") {
+      // Telegram only: LINE deliberately stays silent here. Never throws.
+      await sendTelegramClosedNotification(db, leadId, {
+        status: to_status,
+        wasApproved: from_status === "approved",
+        byAdmin: session.displayName || session.username,
+        reason,
+      });
     }
 
     return NextResponse.json({

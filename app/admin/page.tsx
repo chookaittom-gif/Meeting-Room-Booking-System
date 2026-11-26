@@ -873,7 +873,7 @@ export default function AdminDashboardPage() {
                           onClick={async () => {
                             const ok = await dialog.confirm({
                               title: "ยืนยันการยกเลิกคำขอจอง",
-                              message: "คำขอนี้จะถูกเปลี่ยนเป็นสถานะยกเลิก และไม่สามารถเปลี่ยนกลับได้",
+                              message: "คำขอนี้จะถูกเปลี่ยนเป็นสถานะยกเลิก และไม่สามารถเปลี่ยนกลับได้ ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน) และเรียกคืนข้อความที่ส่งแล้วไม่ได้",
                               tone: "danger",
                               confirmLabel: "ยืนยันยกเลิก",
                             });
@@ -894,7 +894,7 @@ export default function AdminDashboardPage() {
                         onClick={async () => {
                           const ok = await dialog.confirm({
                             title: "ยืนยันการยกเลิกรายการที่อนุมัติแล้ว",
-                            message: "ช่วงเวลาจะถูกคืนสู่ระบบและผู้จองจะเห็นสถานะเปลี่ยนเป็นยกเลิก",
+                            message: "ช่วงเวลาจะถูกคืนสู่ระบบและผู้จองจะเห็นสถานะเปลี่ยนเป็นยกเลิก ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน) และเรียกคืนข้อความที่ส่งแล้วไม่ได้",
                             tone: "danger",
                             confirmLabel: "ยืนยันยกเลิก",
                           });
@@ -973,7 +973,7 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setRejectReason(e.target.value)}
                 className="w-full p-3 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-rose-500 text-xs touch-target shadow-2xs"
               />
-              <p className="text-xs text-gray-500">เหตุผลนี้จะถูกบันทึกในประวัติของระบบ</p>
+              <p className="text-xs text-gray-500">เหตุผลนี้จะถูกบันทึกในประวัติของระบบ และส่งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน) ซึ่งเรียกคืนไม่ได้ จึงไม่ควรใส่ข้อมูลส่วนบุคคล</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

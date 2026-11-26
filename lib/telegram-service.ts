@@ -199,6 +199,10 @@ export function approvedKeyboard() {
   return { inline_keyboard: [[{ text: "📋 ติดตามสถานะ", url: SITE_URL }]] };
 }
 
+function closedKeyboard() {
+  return { inline_keyboard: [[{ text: "📋 ดูในระบบ", url: `${SITE_URL}/admin` }]] };
+}
+
 export function pendingText(b: BookingWithDetails): string {
   let equipment = "ไม่ได้ระบุ";
   let notes = "";
@@ -269,11 +273,39 @@ export function approvedText(b: BookingWithDetails): string {
   ].join("\n");
 }
 
+export type ClosedInfo = { status: "rejected" | "cancelled"; wasApproved: boolean; byAdmin: string; reason?: string };
+
+/** Rejected / cancelled: short notice with no booker contact details. */
+function closedText(b: BookingWithDetails, info: ClosedInfo): string {
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const title =
+    info.status === "rejected"
+      ? "🔴 <b>REJECTED · ไม่อนุมัติคำขอจอง</b>"
+      : info.wasApproved
+        ? "⚫ <b>CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว</b>"
+        : "⚫ <b>CANCELLED · ยกเลิกคำขอจอง</b>";
+  // Only rejection reasons are typed by an admin; cancel reasons are fixed UI strings.
+  // Cap keeps the message under Telegram's 4096-char limit.
+  const reason = info.status === "rejected" ? (info.reason ?? "").trim().slice(0, 500) : "";
+  return [
+    title,
+    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
+    "",
+    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
+    `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+    `📅 วันที่: ${esc(dateStr)}`,
+    `⏰ เวลา: ${esc(timeStr)}`,
+    ...(reason ? [`📝 เหตุผล: ${esc(reason)}`] : []),
+    `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
+  ].join("\n");
+}
+
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
 
-async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved"): Promise<SendResult> {
+async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo): Promise<SendResult> {
   try {
     const cfg = await getSendConfig(db);
     if (!cfg) return { success: true, skipped: true };
@@ -290,11 +322,13 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
     }
     await attachGroupMenus(db, booking);
 
-    const sent = await callTelegram(cfg.token, "sendMessage", {
-      chat_id: cfg.chatId,
-      text: kind === "pending" ? pendingText(booking) : approvedText(booking),
-      reply_markup: kind === "pending" ? pendingKeyboard() : approvedKeyboard(),
-    });
+    const message =
+      kind === "pending"
+        ? { text: pendingText(booking), reply_markup: pendingKeyboard() }
+        : kind === "approved"
+          ? { text: approvedText(booking), reply_markup: approvedKeyboard() }
+          : { text: closedText(booking, kind), reply_markup: closedKeyboard() };
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
     return { success: false, error: "Telegram notification failed" }; // no err.message: could carry the token URL
@@ -303,6 +337,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
 
 export const sendTelegramPendingNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "pending");
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
+export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
 export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Promise<SendResult> {
   const cfg = await getSendConfig(db);
