@@ -1,6 +1,8 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
 import { notificationExtras } from "./booking-extras";
 
+export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
+
 export interface BookingWithDetails {
   id: string;
   booking_code: string;
@@ -432,6 +434,16 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
             color: "#92400e",
             align: "center",
             weight: "bold",
+            wrap: true,
+          },
+          {
+            type: "button",
+            style: "primary",
+            color: "#582c83",
+            height: "sm",
+            margin: "md",
+            // Link only (approval still needs the admin login). openExternalBrowser: leave LINE's in-app browser.
+            action: { type: "uri", label: "ตรวจสอบและอนุมัติ", uri: `${SITE_URL}/admin?openExternalBrowser=1` },
           },
         ],
       },

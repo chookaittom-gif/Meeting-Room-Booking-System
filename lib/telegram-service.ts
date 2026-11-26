@@ -9,11 +9,10 @@ import {
   bookingGrandTotal,
   attachGroupMenus,
   formatFeeDisplay,
+  SITE_URL,
 } from "./line-service";
 import { notificationExtras } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG } from "./types";
-
-const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
 // ---------- settings (system_settings key/value, no schema change) ----------
 

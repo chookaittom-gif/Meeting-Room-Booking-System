@@ -147,6 +147,18 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     }
   });
 
+  it('12.43 only the LINE pending message has a button linking to the admin page', () => {
+    const pending = buildLinePendingFlexMessage(base({ status: 'pending' })) as any;
+    const buttons = pending.contents.footer.contents.filter((c: any) => c.type === 'button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].action).toEqual({
+      type: 'uri',
+      label: 'ตรวจสอบและอนุมัติ',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/admin?openExternalBrowser=1',
+    });
+    expect(JSON.stringify(buildLineFlexMessage(base()))).not.toContain('"type":"button"');
+  });
+
   it('12.42 internal meeting: no room fee line, total stays food only', () => {
     const b = base({ meeting_type: 'internal', room_fee_thb: 0, deposit_thb: 0 });
     for (const text of [approvedText(b), JSON.stringify(buildLineFlexMessage(b))]) {
