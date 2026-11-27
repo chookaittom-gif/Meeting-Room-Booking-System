@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `771c3d48-bfa0-421f-a1ab-982b94c9f571` (commit `da23bd4`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback c384b3f3-08e9-4960-9a57-6006f18c955b`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `52841619-3b78-4b7c-8943-1aa30c583d53` (commit `113a71b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 771c3d48-bfa0-421f-a1ab-982b94c9f571`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,16 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### แก้ผลรีวิวรอบ 2: ตรวจ session กับฐานข้อมูลและจำกัดจำนวนครั้ง (`113a71b`; deploy `52841619-3b78-4b7c-8943-1aa30c583d53`; ไม่มี migration)
+
+- route ฝั่ง admin ตรวจบัญชี role และลายนิ้วมือรหัสผ่านจากฐานข้อมูลทุกคำขอ (`lib/admin-session.ts`); บัญชีที่ถูกลบ ลดสิทธิ์ หรือรีเซ็ตรหัสหลุดทันที; **session เก่าทุกอันต้องล็อกอินใหม่**
+- rate limit ต่อ IP (hash) ใช้ตาราง `status_lookup_attempts`: ล็อกอินผิด 10 ครั้ง/15 นาที, สร้างการจองสำเร็จ 20 รายการ/ชั่วโมง (`lib/rate-limit.ts`); เช็กสถานะนับแบบ atomic ก่อนตรวจเลข
+- test ใช้ `tests/session.ts` สร้าง token ที่มีแถว admin จริง
+- ตรวจ: test 230/230, typecheck, build ผ่าน; D1 local (บัญชีชั่วคราว ลบแล้ว): ล็อกอิน 200, ลดสิทธิ์ export 403, ลบบัญชี 401, ผิดครั้งที่ 11 ได้ 429, เช็กสถานะพร้อมกัน 25 ครั้งผ่านแค่ 10; prod `/` `/admin` 200, API admin 401, เช็กสถานะรหัสปลอม 404
+- **ยังไม่ได้ตรวจ:** ล็อกอิน admin จริงบน prod หลัง deploy
+- เมนูบน (`app/layout.tsx`) ยังดูแค่ลายเซ็น cookie จึงอาจแสดงว่าล็อกอินอยู่แม้ session ถูกยกเลิกแล้ว (ใช้งาน admin ไม่ได้)
+- `npm audit` มี 2 รายการจาก `postcss` ใน `next` ยังไม่ได้แก้
 
 ### แก้ผลรีวิวรอบ 1: ปฏิทิน, จองหลายวัน, ตรวจข้อมูล, เขียนแบบ atomic, หน้าจอ (`da23bd4`; deploy `771c3d48-bfa0-421f-a1ab-982b94c9f571`; ไม่มี migration)
 
