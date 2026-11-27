@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { BookingStatus, TableLayout, MeetingType } from "@/lib/types";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
@@ -8,6 +8,7 @@ import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { AdminUserManagementModal } from "@/app/components/AdminUserManagementModal";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
+import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes } from "@/lib/booking-extras";
 import { isWeekendEpoch } from "@/lib/date-utils";
@@ -32,6 +33,7 @@ import {
   Sparkles,
   Users,
   Trash2,
+  Download,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -111,13 +113,16 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [onlyWithCatering, setOnlyWithCatering] = useState(false);
 
-  // Pagination states (10 items per page)
+  // Server-side pagination: `bookings` holds only the current page
   const PAGE_SIZE = 10;
   const [currentPage, setCurrentPage] = useState(1);
-  const totalBookings = bookings.length;
-  const totalBookingPages = Math.ceil(totalBookings / PAGE_SIZE);
-  const safeCurrentPage = Math.min(Math.max(currentPage, 1), Math.max(totalBookingPages, 1));
-  const paginatedBookings = bookings.slice((safeCurrentPage - 1) * PAGE_SIZE, safeCurrentPage * PAGE_SIZE);
+  const [totalBookings, setTotalBookings] = useState(0);
+  const [stats, setStats] = useState({ all: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0 });
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const latestRequest = useRef(0);
 
   // Modal states
   const [rejectingBooking, setRejectingBooking] = useState<any>(null);
@@ -242,14 +247,23 @@ export default function AdminDashboardPage() {
   }, [adminUser?.expiresAt]);
 
   // Load bookings
+  // Same filters for the list and the CSV download
+  const filterParams = () => {
+    const params = new URLSearchParams();
+    if (statusFilter !== "all") params.append("status", statusFilter);
+    if (roomFilter !== "all") params.append("room_id", roomFilter);
+    if (appliedSearch) params.append("search", appliedSearch);
+    if (dateFrom) params.append("from", dateFrom);
+    if (dateTo) params.append("to", dateTo);
+    return params;
+  };
+
   const loadBookings = async () => {
+    const requestId = ++latestRequest.current;
     setIsLoading(true);
-    setCurrentPage(1);
     try {
-      const params = new URLSearchParams();
-      if (statusFilter !== "all") params.append("status", statusFilter);
-      if (roomFilter !== "all") params.append("room_id", roomFilter);
-      if (searchQuery.trim()) params.append("search", searchQuery.trim());
+      const params = filterParams();
+      params.set("page", String(currentPage));
 
       const res = await fetch(`/api/admin/bookings?${params.toString()}`);
       if (!res.ok) {
@@ -261,11 +275,15 @@ export default function AdminDashboardPage() {
       }
 
       const data = (await res.json()) as any;
+      if (requestId !== latestRequest.current) return; // a newer filter or page already asked
       setBookings(data.bookings || []);
+      setTotalBookings(data.total || 0);
+      if (data.counts) setStats(data.counts);
+      if (data.page) setCurrentPage(data.page); // server clamps, e.g. after deleting the last row of a page
     } catch (err) {
       console.error(err);
     } finally {
-      setIsLoading(false);
+      if (requestId === latestRequest.current) setIsLoading(false);
     }
   };
 
@@ -273,11 +291,18 @@ export default function AdminDashboardPage() {
     if (adminUser) {
       loadBookings();
     }
-  }, [adminUser, statusFilter, roomFilter]);
+  }, [adminUser, statusFilter, roomFilter, appliedSearch, dateFrom, dateTo, currentPage, reloadKey]);
+
+  /** Every filter change starts again at page 1. */
+  const changeFilter = (setter: (value: string) => void, value: string) => {
+    setter(value);
+    setCurrentPage(1);
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    loadBookings();
+    changeFilter(setAppliedSearch, searchQuery.trim());
+    setReloadKey((k) => k + 1); // pressing search again refreshes the list
   };
 
   const handleLogout = async () => {
@@ -436,15 +461,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Stats calculation
-  const stats = {
-    all: bookings.length,
-    pending: bookings.filter((b) => b.status === "pending").length,
-    approved: bookings.filter((b) => b.status === "approved").length,
-    rejected: bookings.filter((b) => b.status === "rejected").length,
-    cancelled: bookings.filter((b) => b.status === "cancelled").length,
-  };
-
   if (!adminUser) {
     return (
       <div className="flex items-center justify-center min-h-[300px]">
@@ -504,8 +520,13 @@ export default function AdminDashboardPage() {
           <AdminNotificationBell
             onSelectBooking={(code) => {
               setSearchQuery(code);
+              setAppliedSearch(code);
               setStatusFilter("all");
               setRoomFilter("all");
+              setDateFrom("");
+              setDateTo("");
+              setCurrentPage(1);
+              setReloadKey((k) => k + 1);
             }}
           />
           <button
@@ -603,7 +624,7 @@ export default function AdminDashboardPage() {
         ].map((st) => (
           <button
             key={st.id}
-            onClick={() => setStatusFilter(st.id)}
+            onClick={() => changeFilter(setStatusFilter, st.id)}
             className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-colors ${
               st.id === "all" ? "col-span-2 sm:col-span-1" : "col-span-1"
             } ${
@@ -655,13 +676,59 @@ export default function AdminDashboardPage() {
           <span className="font-bold text-[#1e1e24] shrink-0 text-xs">ห้อง:</span>
           <select
             value={roomFilter}
-            onChange={(e) => setRoomFilter(e.target.value)}
+            onChange={(e) => changeFilter(setRoomFilter, e.target.value)}
             className="flex-1 sm:flex-initial w-full sm:w-auto px-3 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-xs touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-medium shadow-2xs"
           >
             <option value="all">ทุกห้อง</option>
             <option value="floor2">หอประชุมชั้น 2</option>
             <option value="floor7">ห้องประชุมชั้น 7</option>
           </select>
+        </div>
+      </div>
+
+      {/* Date-of-use range and CSV export. z-20 keeps the date popover above the list cards. */}
+      <div className="relative z-20 bg-white/88 backdrop-blur-2xl rounded-2xl border border-white/80 p-3.5 sm:p-4 shadow-[0_6px_24px_rgba(88,44,131,0.04)] flex flex-col sm:flex-row sm:items-start gap-3 text-xs">
+        <div className="flex-1 min-w-0">
+          <span className="block font-bold text-[#1e1e24] mb-1.5">วันที่ใช้ห้อง ตั้งแต่</span>
+          <ThaiDatePicker value={dateFrom} onChange={(v) => changeFilter(setDateFrom, v)} minDate="2025-01-01" maxDate={dateTo || undefined} maxDaysAhead={730} placeholder="ไม่จำกัด" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <span className="block font-bold text-[#1e1e24] mb-1.5">ถึง</span>
+          <ThaiDatePicker value={dateTo} onChange={(v) => changeFilter(setDateTo, v)} minDate={dateFrom || "2025-01-01"} maxDaysAhead={730} placeholder="ไม่จำกัด" />
+        </div>
+        <div className="flex flex-wrap gap-2 sm:pt-[22px]">
+          {(dateFrom || dateTo) && (
+            <button
+              type="button"
+              onClick={() => {
+                changeFilter(setDateFrom, "");
+                setDateTo("");
+              }}
+              className="px-3.5 py-2.5 rounded-xl border border-[#e4e2ea] bg-white hover:bg-[#f8f8fc] font-bold text-[#18181b] touch-target transition-colors"
+            >
+              ล้างช่วงวันที่
+            </button>
+          )}
+          {adminUser.role !== "staff" &&
+            (totalBookings > 0 && !isLoading ? (
+              <a
+                href={`/api/admin/bookings/export?${filterParams().toString()}`}
+                download
+                className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 whitespace-nowrap px-4 py-2.5 rounded-xl border border-[#582c83]/20 bg-[#f5f0fa] hover:bg-[#ede5f7] font-bold text-[#582c83] touch-target transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                ส่งออก CSV ({totalBookings} รายการ)
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 whitespace-nowrap px-4 py-2.5 rounded-xl border border-[#e4e2ea] bg-white font-bold text-[#595963] touch-target opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                ส่งออก CSV
+              </button>
+            ))}
         </div>
       </div>
 
@@ -677,7 +744,7 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
         <div className="space-y-3.5 sm:space-y-4">
-          {paginatedBookings.map((b) => {
+          {bookings.map((b) => {
             const cfg = STATUS_CONFIG[b.status as BookingStatus];
 
             return (
@@ -930,7 +997,7 @@ export default function AdminDashboardPage() {
           {/* Pagination */}
           <div className="bg-white/88 backdrop-blur-xl rounded-2xl border border-white/80 p-4 shadow-[0_8px_30px_rgba(88,44,131,0.04)]">
             <Pagination
-              currentPage={safeCurrentPage}
+              currentPage={currentPage}
               totalItems={totalBookings}
               pageSize={PAGE_SIZE}
               onPageChange={setCurrentPage}

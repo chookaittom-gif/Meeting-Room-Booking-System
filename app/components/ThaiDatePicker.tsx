@@ -10,6 +10,7 @@ interface ThaiDatePickerProps {
   minDate?: string; // YYYY-MM-DD
   maxDate?: string; // YYYY-MM-DD, last selectable day (still capped by maxDaysAhead)
   maxDaysAhead?: number; // default: 30
+  placeholder?: string;
 }
 
 const THAI_WEEKDAY_NAMES = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
@@ -39,6 +40,7 @@ export function ThaiDatePicker({
   minDate,
   maxDate,
   maxDaysAhead = 30,
+  placeholder = "เลือกวันที่ต้องการจอง",
 }: ThaiDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -152,7 +154,7 @@ export function ThaiDatePicker({
         aria-expanded={isOpen}
       >
         <span className={value ? "font-semibold text-[#1e1e24]" : "text-[#a1a1aa]"}>
-          {value ? formatThaiDateString(value) : "เลือกวันที่ต้องการจอง"}
+          {value ? formatThaiDateString(value) : placeholder}
         </span>
         <Calendar className="w-4 h-4 text-[#582c83] shrink-0" />
       </button>
