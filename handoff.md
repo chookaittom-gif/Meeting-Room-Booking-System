@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `c384b3f3-08e9-4960-9a57-6006f18c955b` (commit `b468240`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 7573ec5f-54c9-4e9f-b2dc-9ebfbad7f033`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `771c3d48-bfa0-421f-a1ab-982b94c9f571` (commit `da23bd4`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback c384b3f3-08e9-4960-9a57-6006f18c955b`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 27 พฤศจิกายน 2569)
+## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### แก้ผลรีวิวรอบ 1: ปฏิทิน, จองหลายวัน, ตรวจข้อมูล, เขียนแบบ atomic, หน้าจอ (`da23bd4`; deploy `771c3d48-bfa0-421f-a1ab-982b94c9f571`; ไม่มี migration)
+
+- `GET /api/calendar` รับ `month=YYYY-MM` (ไม่ส่ง = ตั้งแต่วันนี้) เดิมคืน 200 แถวเก่าสุด; หน้าแรกทั้งสองมุมมองแสดงเฉพาะเดือนที่เลือก
+- จองหลายวัน: เวลาเข้าจัดเตรียมกันห้องก่อน **วันแรก** ครั้งเดียว วันถัดไป `setup_starts_at` เป็น NULL (ผู้ใช้อนุมัติ 28 พ.ย.)
+- server ตรวจชนิด/จำนวน/ความยาว (อาหาร 1–2,000, ชื่อ 200, หมายเหตุ 1,000 ตัวอักษร); การเขียนข้อมูลตอนสร้างจอง เปลี่ยนสถานะ เปลี่ยนประเภทงาน อยู่ใน `db.batch()` เดียว
+- หน้า admin แสดง error พร้อมปุ่มลองใหม่; ปฏิทินเลือกวันบนมือถือเคยลอยออกนอกจอ ตอนนี้ใช้ Popover API (กลางจอ), ปุ่ม 44px, ปุ่ม "พรุ่งนี้" ไม่ข้ามขอบเขต
+- ตัวจำลอง D1 ใน `tests/sqlite-d1-adapter.ts` รัน batch ทีละชุดเหมือน D1 จริง
+- ตรวจ: test 223/223, typecheck, build ผ่าน; localhost ปฏิทินดึงตามเดือน, popup 375px, error/ลองใหม่; prod `/` `/book` `/admin` 200, POST จองข้อมูลผิดได้ 400 (ไม่มีการจองถูกสร้าง)
+- **ยังไม่ได้ตรวจ:** ส่งคำขอจองจริงบน prod หลังแก้, popup บนมือถือเครื่องจริง/Safari
 
 ### ค้นหาภาษาไทยยาวในหน้า admin ไม่ error แล้ว (`b468240`; deploy `c384b3f3-08e9-4960-9a57-6006f18c955b`; ไม่มี migration)
 
