@@ -84,25 +84,34 @@ export function createMemoryD1Database(): D1Database {
     }
   }
 
+  // Real D1 runs one batch (transaction) at a time; queue them so concurrent callers do the same.
+  let previousBatch: Promise<unknown> = Promise.resolve();
+
+  const runBatch = async (statements: any[]) => {
+    // In SQLite, wrap in transaction
+    db.exec('BEGIN TRANSACTION');
+    try {
+      const results = [];
+      for (const s of statements) {
+        const res = await s.run();
+        results.push(res);
+      }
+      db.exec('COMMIT');
+      return results;
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  };
+
   const d1Obj: any = {
     prepare(query: string) {
       return new SQLiteD1PreparedStatement(query);
     },
-    async batch(statements: any[]) {
-      // In SQLite, wrap in transaction
-      db.exec('BEGIN TRANSACTION');
-      try {
-        const results = [];
-        for (const s of statements) {
-          const res = await s.run();
-          results.push(res);
-        }
-        db.exec('COMMIT');
-        return results;
-      } catch (err) {
-        db.exec('ROLLBACK');
-        throw err;
-      }
+    batch(statements: any[]) {
+      const next = previousBatch.then(() => runBatch(statements));
+      previousBatch = next.catch(() => {});
+      return next;
     },
     async exec(query: string) {
       db.exec(query);

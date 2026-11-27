@@ -43,7 +43,21 @@ export async function GET(req: NextRequest) {
       bindings.push(status);
     }
 
-    sql += " ORDER BY b.starts_at ASC LIMIT 200";
+    // Always bounded by date, so history never crowds new bookings out of the result.
+    // ?month=YYYY-MM = that Bangkok month; without it, today onwards.
+    const month = searchParams.get("month");
+    const match = month?.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+    if (match) {
+      const [year, mon] = [Number(match[1]), Number(match[2])];
+      sql += " AND b.starts_at >= ? AND b.starts_at < ?";
+      bindings.push(Date.UTC(year, mon - 1, 1) / 1000 - 7 * 3600, Date.UTC(year, mon, 1) / 1000 - 7 * 3600);
+    } else {
+      const bangkokNow = Math.floor(Date.now() / 1000) + 7 * 3600;
+      sql += " AND b.starts_at >= ?";
+      bindings.push(bangkokNow - (bangkokNow % 86400) - 7 * 3600);
+    }
+
+    sql += " ORDER BY b.starts_at ASC LIMIT 1000"; // two rooms cannot fill this in one month
 
     const stmt = db.prepare(sql);
     const res = await (bindings.length > 0 ? stmt.bind(...bindings).all() : stmt.all());

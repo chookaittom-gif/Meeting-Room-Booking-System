@@ -121,6 +121,20 @@ export function ThaiDatePicker({
     setIsOpen(false);
   };
 
+  const openInTopLayer = (el: HTMLDivElement | null) => {
+    // Older browsers without the Popover API keep the dropdown under the field
+    if (!el?.showPopover || !window.matchMedia("(max-width: 639px)").matches || el.matches("[popover]:popover-open")) return;
+    el.setAttribute("popover", "manual");
+    el.showPopover();
+  };
+
+  // A tap on the dimmed backdrop reports the popover itself as target, outside its box
+  const closeOnBackdrop = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) setIsOpen(false);
+  };
+
   // Calendar math
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -140,6 +154,7 @@ export function ThaiDatePicker({
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowStr = formatToYMD(tomorrow);
+  const tomorrowAllowed = tomorrow >= min && tomorrow <= max;
 
   return (
     <div className="relative w-full" ref={containerRef}>
@@ -170,23 +185,19 @@ export function ThaiDatePicker({
         );
       })()}
 
-      {/* Mobile Backdrop */}
+      {/* Calendar popover. Phones: browser top layer, centred. Plain `fixed` would be positioned
+          against the card (transform / backdrop-filter ancestors), not the screen. */}
       {isOpen && (
         <div
-          className="sm:hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-40 transition-opacity"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      {/* Calendar Popover / Modal */}
-      {isOpen && (
-        <div className="fixed inset-x-4 top-1/2 -translate-y-1/2 sm:translate-y-0 sm:inset-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 z-50 w-auto sm:w-[320px] bg-white rounded-2xl border border-[#e6e2ea] shadow-[0_20px_48px_rgba(88,44,131,0.16)] p-4 space-y-3.5 animate-in fade-in zoom-in-95 duration-150">
+          ref={openInTopLayer}
+          onClick={closeOnBackdrop}
+          className="absolute inset-x-0 sm:right-auto top-full mt-2 z-50 sm:w-[340px] [&:popover-open]:fixed [&:popover-open]:inset-0 [&:popover-open]:m-auto [&:popover-open]:h-fit [&:popover-open]:w-[calc(100%-16px)] [&:popover-open]:max-w-[360px] backdrop:bg-black/40 bg-white rounded-2xl border border-[#e6e2ea] shadow-[0_20px_48px_rgba(88,44,131,0.16)] p-3 space-y-2 animate-in fade-in zoom-in-95 duration-150">
           {/* Header Month / Year Navigation */}
           <div className="flex items-center justify-between pb-2 border-b border-[#f0ebf5]">
             <button
               type="button"
               onClick={handlePrevMonth}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#595963] hover:text-[#582c83] hover:bg-[#f5f0fa] active:scale-95 transition-[transform,colors]"
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-[#595963] hover:text-[#582c83] hover:bg-[#f5f0fa] active:scale-95 transition-[transform,colors]"
               aria-label="เดือนก่อนหน้า"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -199,7 +210,7 @@ export function ThaiDatePicker({
             <button
               type="button"
               onClick={handleNextMonth}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[#595963] hover:text-[#582c83] hover:bg-[#f5f0fa] active:scale-95 transition-[transform,colors]"
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-[#595963] hover:text-[#582c83] hover:bg-[#f5f0fa] active:scale-95 transition-[transform,colors]"
               aria-label="เดือนถัดไป"
             >
               <ChevronRight className="w-4 h-4" />
@@ -207,7 +218,7 @@ export function ThaiDatePicker({
           </div>
 
           {/* Days of Week Header */}
-          <div className="grid grid-cols-7 gap-1 text-center">
+          <div className="grid grid-cols-7 text-center">
             {THAI_DAY_HEADERS.map((dayName, idx) => (
               <span
                 key={dayName}
@@ -221,10 +232,10 @@ export function ThaiDatePicker({
           </div>
 
           {/* Days Grid */}
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grid-cols-7">
             {/* Empty cells before month day 1 */}
             {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-              <div key={`empty-${i}`} className="w-8 h-8 sm:w-9 sm:h-9" />
+              <div key={`empty-${i}`} className="h-11" />
             ))}
 
             {/* Month Day Cells */}
@@ -234,9 +245,9 @@ export function ThaiDatePicker({
                 type="button"
                 disabled={item.disabled}
                 onClick={() => handleSelectDate(item.dateStr)}
-                className={`w-8 h-8 sm:w-9 sm:h-9 mx-auto rounded-xl text-xs font-semibold flex items-center justify-center transition-colors ${
+                className={`w-full min-w-0 h-11 rounded-xl text-xs font-semibold flex items-center justify-center transition-colors ${
                   item.isSelected
-                    ? "bg-[#582c83] text-white shadow-sm ring-2 ring-[#582c83]/30 scale-105"
+                    ? "bg-[#582c83] text-white shadow-sm ring-2 ring-inset ring-[#582c83]/30"
                     : item.disabled
                     ? "text-gray-300 cursor-not-allowed line-through"
                     : "text-[#1e1e24] hover:bg-[#f5f0fa] hover:text-[#582c83] active:scale-90"
@@ -252,14 +263,15 @@ export function ThaiDatePicker({
             <button
               type="button"
               onClick={() => handleSelectDate(tomorrowStr)}
-              className="text-xs font-bold text-[#582c83] hover:underline px-2 py-1 rounded-lg hover:bg-[#f5f0fa]"
+              disabled={!tomorrowAllowed}
+              className="min-h-[44px] text-xs font-bold text-[#582c83] hover:underline px-2 py-1 rounded-lg hover:bg-[#f5f0fa] disabled:text-gray-400 disabled:no-underline disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
               ⚡ พรุ่งนี้ ({formatThaiDateString(tomorrowStr)})
             </button>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="text-xs font-medium text-[#595963] hover:text-[#1e1e24] px-2 py-1"
+              className="min-h-[44px] min-w-[44px] text-xs font-medium text-[#595963] hover:text-[#1e1e24] px-2 py-1"
             >
               ปิด
             </button>

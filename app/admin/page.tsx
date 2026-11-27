@@ -123,6 +123,7 @@ export default function AdminDashboardPage() {
   const [dateTo, setDateTo] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const latestRequest = useRef(0);
+  const [loadError, setLoadError] = useState(false);
 
   // Modal states
   const [rejectingBooking, setRejectingBooking] = useState<any>(null);
@@ -261,6 +262,7 @@ export default function AdminDashboardPage() {
   const loadBookings = async () => {
     const requestId = ++latestRequest.current;
     setIsLoading(true);
+    setLoadError(false);
     try {
       const params = filterParams();
       params.set("page", String(currentPage));
@@ -282,6 +284,7 @@ export default function AdminDashboardPage() {
       if (data.page) setCurrentPage(data.page); // server clamps, e.g. after deleting the last row of a page
     } catch (err) {
       console.error(err);
+      if (requestId === latestRequest.current) setLoadError(true);
     } finally {
       if (requestId === latestRequest.current) setIsLoading(false);
     }
@@ -710,7 +713,7 @@ export default function AdminDashboardPage() {
             </button>
           )}
           {adminUser.role !== "staff" &&
-            (totalBookings > 0 && !isLoading ? (
+            (totalBookings > 0 && !isLoading && !loadError ? (
               <a
                 href={`/api/admin/bookings/export?${filterParams().toString()}`}
                 download
@@ -737,6 +740,17 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col items-center justify-center p-8 sm:p-12 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/80 shadow-[0_8px_30px_rgba(88,44,131,0.05)]">
           <Loader2 className="w-8 h-8 animate-spin text-[#582c83]" />
           <p className="text-sm text-[#595963] mt-3 font-semibold">กำลังโหลดข้อมูลรายการจอง...</p>
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="bg-rose-50 rounded-2xl border border-rose-200 p-8 sm:p-10 text-center space-y-3">
+          <p className="text-sm text-rose-800 font-semibold">โหลดรายการจองไม่สำเร็จ ข้อมูลที่เลือกยังไม่แสดง</p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="px-5 py-2.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-100 text-xs font-bold text-rose-800 touch-target transition-colors"
+          >
+            ลองใหม่
+          </button>
         </div>
       ) : bookings.length === 0 ? (
         <div className="bg-white/88 backdrop-blur-xl rounded-2xl border border-white/80 p-8 sm:p-10 text-center text-sm text-[#595963] shadow-[0_8px_30px_rgba(88,44,131,0.04)] font-medium">

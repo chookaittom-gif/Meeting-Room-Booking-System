@@ -467,7 +467,9 @@ export default function BookingWizardPage() {
       for (let i = 0; i < bookingDays; i++) {
         const d = addDaysToDateStr(formData.booking_date, i);
         const busy = await fetchBusy(formData.room_id, d);
-        if (busy) found.push(...findConflicts(busy, holdStartEpoch(d), toEpochSeconds(d, formData.end_time)));
+        // setup time holds the room before day 1 only
+        const from = i === 0 ? holdStartEpoch(d) : toEpochSeconds(d, formData.start_time);
+        if (busy) found.push(...findConflicts(busy, from, toEpochSeconds(d, formData.end_time)));
       }
       const conflicts = known ?? found;
       if (conflicts.length === 0) return false;
@@ -821,6 +823,7 @@ export default function BookingWizardPage() {
                   type="text"
                   placeholder="เช่น การสัมมนาเชิงปฏิบัติการการใช้เทคโนโลยี AI"
                   value={formData.activity_name}
+                  maxLength={200}
                   onChange={(e) => updateFormData({ activity_name: e.target.value })}
                   aria-required="true"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
@@ -835,6 +838,7 @@ export default function BookingWizardPage() {
                   type="text"
                   placeholder="เช่น โครงการพัฒนาบุคลากรสายวิชาการ ประจำปีงบประมาณ 2569"
                   value={formData.project_name}
+                  maxLength={200}
                   onChange={(e) => updateFormData({ project_name: e.target.value })}
                   aria-required="true"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
@@ -864,6 +868,7 @@ export default function BookingWizardPage() {
                   type="text"
                   placeholder="ชื่อ - นามสกุล"
                   value={formData.coordinator_name}
+                  maxLength={200}
                   onChange={(e) => updateFormData({ coordinator_name: e.target.value })}
                   aria-required="true"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
@@ -891,6 +896,7 @@ export default function BookingWizardPage() {
                   type="text"
                   placeholder="LINE ID สำหรับการติดต่อ"
                   value={formData.coordinator_line_id}
+                  maxLength={100}
                   onChange={(e) => updateFormData({ coordinator_line_id: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
@@ -1521,6 +1527,7 @@ export default function BookingWizardPage() {
                   type="text"
                   placeholder="เช่น สายต่อ HDMI, พอยเตอร์เลเซอร์, ขาตั้งไมค์เพิ่มเติม"
                   value={formData.equipment_other || ""}
+                  maxLength={1000}
                   onChange={(e) => updateFormData({ equipment_other: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
@@ -1535,6 +1542,7 @@ export default function BookingWizardPage() {
                   rows={2}
                   placeholder="ระบุข้อความหรือคำขอพิเศษเพิ่มเติมสำหรับการจัดเตรียมสถานที่"
                   value={formData.equipment_notes || ""}
+                  maxLength={1000}
                   onChange={(e) => updateFormData({ equipment_notes: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
@@ -1635,7 +1643,7 @@ export default function BookingWizardPage() {
                             min={0}
                             value={currentQty}
                             onChange={(e) => {
-                              const val = Math.max(0, Number(e.target.value));
+                              const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
                               patchMenu({
                                 lunch_items: {
                                   ...menu.lunch_items,
@@ -1807,7 +1815,7 @@ export default function BookingWizardPage() {
                             min={0}
                             value={currentQty}
                             onChange={(e) => {
-                              const val = Math.max(0, Number(e.target.value));
+                              const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
                               patchMenu({
                                 snack_items: {
                                   ...menu.snack_items,

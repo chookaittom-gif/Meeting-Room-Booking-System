@@ -37,7 +37,60 @@ export function getBangkokHour(epochSec: number): { hour: number; minute: number
   };
 }
 
+export const MAX_ITEM_QUANTITY = 2000;
+const MAX_NOTES = 1000;
+
+const isCount = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+
+/** The public API takes any JSON, so types and sizes are checked before anything reads them. */
+function validateShape(payload: CreateBookingPayload) {
+  const text: [unknown, string, number][] = [
+    [payload.request_key, 'request_key', 100],
+    [payload.activity_name, 'ชื่อกิจกรรม', 200],
+    [payload.project_name, 'ชื่อโครงการ', 200],
+    [payload.coordinator_name, 'ชื่อผู้ประสานงาน', 200],
+    [payload.coordinator_phone, 'เบอร์โทรศัพท์', 20],
+    [payload.coordinator_line_id, 'LINE ID', 100],
+    [payload.organization_name, 'ชื่อหน่วยงาน', 200],
+    [payload.coordinator_email, 'อีเมล', 200],
+    [payload.equipment_needed, 'ข้อมูลอุปกรณ์', 4000],
+  ];
+  for (const [value, label, max] of text) {
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'string') throw new ValidationError(`รูปแบบ${label}ไม่ถูกต้อง`);
+    if (value.length > max) throw new ValidationError(`${label}ยาวเกินไป (ไม่เกิน ${max} ตัวอักษร)`);
+  }
+  if (payload.equipment_needed) {
+    let parsed: { other?: unknown; notes?: unknown } | null = null;
+    try {
+      parsed = JSON.parse(payload.equipment_needed);
+    } catch {
+      // plain text is allowed; the overall length is already capped
+    }
+    for (const note of [parsed?.other, parsed?.notes]) {
+      if (typeof note === 'string' && note.length > MAX_NOTES) {
+        throw new ValidationError(`หมายเหตุยาวเกินไป (ไม่เกิน ${MAX_NOTES} ตัวอักษร)`);
+      }
+    }
+  }
+  if (!Number.isSafeInteger(payload.starts_at) || !Number.isSafeInteger(payload.ends_at)) {
+    throw new ValidationError('วันและเวลาที่จองไม่ถูกต้อง');
+  }
+  if (!Number.isInteger(payload.attendees_count)) {
+    throw new ValidationError('จำนวนผู้เข้าร่วมต้องเป็นจำนวนเต็ม');
+  }
+  if (!isCount(payload.staff_count, 0, 1000)) {
+    throw new ValidationError('จำนวนเจ้าหน้าที่ต้องเป็นจำนวนเต็ม 0 – 1,000');
+  }
+  for (const seats of [payload.vvip_seats, payload.vip_seats]) {
+    if (seats !== undefined && seats !== null && !isCount(seats, 0, 1000)) {
+      throw new ValidationError('จำนวนที่นั่ง VIP ต้องเป็นจำนวนเต็ม 0 – 1,000');
+    }
+  }
+}
+
 export function validateBookingPayload(payload: CreateBookingPayload, roomCapacity: number) {
+  validateShape(payload);
   if (!payload.request_key || payload.request_key.trim().length === 0) {
     throw new ValidationError('จำเป็นต้องระบุ request_key');
   }
@@ -115,14 +168,14 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
 
   // Items validation (shared list + every per-day list)
   for (const list of [payload.items, ...(payload.items_by_day ?? [])]) {
-    if (!list || list.length === 0) continue;
-    if (!Array.isArray(list)) throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
+    if (list === undefined || list === null) continue;
+    if (!Array.isArray(list) || list.length > 50) throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
     for (const item of list) {
-      if (!FOOD_CATALOG[item.item_code]) {
-        throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item.item_code}`);
+      if (!item || !FOOD_CATALOG[item.item_code]) {
+        throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item?.item_code}`);
       }
-      if (item.quantity <= 0) {
-        throw new ValidationError(`จำนวนของ ${FOOD_CATALOG[item.item_code].name} ต้องมากกว่า 0`);
+      if (!isCount(item.quantity, 1, MAX_ITEM_QUANTITY)) {
+        throw new ValidationError(`จำนวนของ ${FOOD_CATALOG[item.item_code].name} ต้องเป็นจำนวนเต็ม 1 – ${MAX_ITEM_QUANTITY.toLocaleString('en-US')}`);
       }
     }
   }
@@ -190,7 +243,7 @@ const EXTRA_COLUMNS = `organization_name, coordinator_email, invoice_requested, 
       invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version`;
 const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
 
-function extraColumnValues(payload: CreateBookingPayload, dayOffsetSec = 0): (string | number | null)[] {
+function extraColumnValues(payload: CreateBookingPayload): (string | number | null)[] {
   const inv = payload.invoice;
   const extra = payload.extra_details;
   const hasExtra = !!extra && (!!extra.diet || !!extra.snack_times);
@@ -202,11 +255,22 @@ function extraColumnValues(payload: CreateBookingPayload, dayOffsetSec = 0): (st
     inv ? inv.address.trim() : null,
     inv ? inv.tax_id.replace(/[-\s]/g, '') : null,
     inv ? inv.branch?.trim() || null : null,
-    payload.setup_starts_at ? payload.setup_starts_at + dayOffsetSec : null,
+    payload.setup_starts_at || null,
     hasExtra ? JSON.stringify(extra) : null,
     payload.terms_accepted_at ?? null,
     payload.terms_version ?? null,
   ];
+}
+
+/**
+ * Child rows are inserted in the same batch as their booking, guarded by `guard` (an SQL condition),
+ * so they exist exactly when the booking write they belong to does.
+ */
+function insertIf(db: D1Database, table: string, values: Record<string, string | number | null>, guard: string, guardBindings: (string | number)[]) {
+  const columns = Object.keys(values);
+  return db
+    .prepare(`INSERT INTO ${table} (${columns.join(', ')}) SELECT ${columns.map(() => '?').join(', ')} WHERE ${guard}`)
+    .bind(...Object.values(values), ...guardBindings);
 }
 
 /** SQL expression for when a booking starts holding the room (setup time, else start time). */
@@ -351,7 +415,23 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     occupiedFrom       // existing ends_at > new occupied-from (setup time or start)
   );
 
-  const res = await insertBookingStmt.run();
+  // Booking, items, history and notification are written in one transaction
+  const bookingExists = 'EXISTS (SELECT 1 FROM bookings WHERE id = ?)';
+  const historyId = crypto.randomUUID();
+  const [res] = await db.batch([
+    insertBookingStmt,
+    ...detailedItems.map((item) =>
+      insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: bookingId, ...item }, bookingExists, [bookingId])
+    ),
+    insertIf(db, 'booking_status_history', {
+      id: historyId, booking_id: bookingId, from_status: null, to_status: 'pending',
+      changed_by: null, reason: 'สร้างคำขอจองใหม่', changed_at: now,
+    }, bookingExists, [bookingId]),
+    insertIf(db, 'notifications', {
+      id: crypto.randomUUID(), booking_id: bookingId, event_type: 'pending', history_id: historyId,
+      recipient_type: 'admin', is_read: 0, created_at: now,
+    }, bookingExists, [bookingId]),
+  ]);
 
   // If changes == 0, either conflict or request_key collided
   if (!res.meta.changes || res.meta.changes === 0) {
@@ -367,38 +447,6 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
       ORDER BY 1
     `).bind(payload.room_id, payload.ends_at, occupiedFrom).all<BusyRange>();
     throw new BookingConflictError(undefined, results ?? []);
-  }
-
-  // 6. Insert items & initial history & notification in batch
-  const batchStmts = [];
-  for (const item of detailedItems) {
-    const itemId = crypto.randomUUID();
-    batchStmts.push(
-      db.prepare(`
-        INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).bind(itemId, bookingId, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal)
-    );
-  }
-
-  const historyId = crypto.randomUUID();
-  batchStmts.push(
-    db.prepare(`
-      INSERT INTO booking_status_history (id, booking_id, from_status, to_status, changed_by, reason, changed_at)
-      VALUES (?, ?, NULL, 'pending', NULL, 'สร้างคำขอจองใหม่', ?)
-    `).bind(historyId, bookingId, now)
-  );
-
-  const notifId = crypto.randomUUID();
-  batchStmts.push(
-    db.prepare(`
-      INSERT INTO notifications (id, booking_id, event_type, history_id, recipient_type, is_read, created_at)
-      VALUES (?, ?, 'pending', ?, 'admin', 0, ?)
-    `).bind(notifId, bookingId, historyId, now)
-  );
-
-  if (batchStmts.length > 0) {
-    await db.batch(batchStmts);
   }
 
   const created = await db.prepare('SELECT * FROM bookings WHERE id = ?').bind(bookingId).first<BookingRecord>();
@@ -420,8 +468,11 @@ async function createMultiDayBooking(
   days: number
 ): Promise<{ booking: BookingRecord; isExisting: boolean }> {
   const DAY = 86400;
-  // s = when the room is held that day (setup time if given), e = event end
-  const range = (i: number) => ({ s: (payload.setup_starts_at || payload.starts_at) + i * DAY, e: payload.ends_at + i * DAY });
+  // s = when the room is held that day, e = event end. Setup happens once, before day 1 only.
+  const range = (i: number) => ({
+    s: i === 0 ? payload.setup_starts_at || payload.starts_at : payload.starts_at + i * DAY,
+    e: payload.ends_at + i * DAY,
+  });
 
   const findBusy = async (): Promise<BusyRange[]> => {
     const busy: BusyRange[] = [];
@@ -500,7 +551,7 @@ async function createMultiDayBooking(
       leadId,
       i + 1,
       days,
-      ...extraColumnValues(payload, i * DAY),
+      ...extraColumnValues(i === 0 ? payload : { ...payload, setup_starts_at: null }),
       // WHERE NOT EXISTS params:
       payload.room_id,
       e,
@@ -508,43 +559,36 @@ async function createMultiDayBooking(
     ));
   }
 
-  const results = await db.batch(inserts);
-  const failed = results.some((r) => !r.meta.changes);
+  // All or nothing, in one transaction: children only when every day was inserted, otherwise
+  // the days that did get in (a racing request took the others) are removed again.
+  const complete = '(SELECT COUNT(*) FROM bookings WHERE booking_group_id = ?) = ?';
+  const historyId = crypto.randomUUID();
+  const results = await db.batch([
+    ...inserts,
+    ...rowIds.flatMap((rowId, d) =>
+      dayCalcs[d].detailedItems.map((item) =>
+        insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: rowId, ...item }, complete, [leadId, days])
+      )
+    ),
+    insertIf(db, 'booking_status_history', {
+      id: historyId, booking_id: leadId, from_status: null, to_status: 'pending',
+      changed_by: null, reason: `สร้างคำขอจองใหม่ (${days} วันต่อเนื่อง)`, changed_at: now,
+    }, complete, [leadId, days]),
+    insertIf(db, 'notifications', {
+      id: crypto.randomUUID(), booking_id: leadId, event_type: 'pending', history_id: historyId,
+      recipient_type: 'admin', is_read: 0, created_at: now,
+    }, complete, [leadId, days]),
+    db.prepare(`DELETE FROM bookings WHERE booking_group_id = ? AND NOT ${complete}`).bind(leadId, leadId, days),
+  ]);
+  const failed = results.slice(0, days).some((r) => !r.meta.changes);
   if (failed) {
     // Same request_key already stored (retry) -> idempotent return of day 1
     const collided = await db.prepare('SELECT * FROM bookings WHERE request_key = ?').bind(payload.request_key).first<BookingRecord>();
-    if (collided && collided.id !== leadId) {
+    if (collided) {
       return { booking: collided, isExisting: true };
     }
-    // Lost a race on some day: remove the rows we did insert, then report conflicts
-    await db.prepare('DELETE FROM bookings WHERE booking_group_id = ?').bind(leadId).run();
     throw new BookingConflictError(conflictMsg, await findBusy());
   }
-
-  const batchStmts = [];
-  for (let d = 0; d < rowIds.length; d++) {
-    const rowId = rowIds[d];
-    for (const item of dayCalcs[d].detailedItems) {
-      batchStmts.push(
-        db.prepare(`
-          INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).bind(crypto.randomUUID(), rowId, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal)
-      );
-    }
-  }
-  const historyId = crypto.randomUUID();
-  batchStmts.push(
-    db.prepare(`
-      INSERT INTO booking_status_history (id, booking_id, from_status, to_status, changed_by, reason, changed_at)
-      VALUES (?, ?, NULL, 'pending', NULL, ?, ?)
-    `).bind(historyId, leadId, `สร้างคำขอจองใหม่ (${days} วันต่อเนื่อง)`, now),
-    db.prepare(`
-      INSERT INTO notifications (id, booking_id, event_type, history_id, recipient_type, is_read, created_at)
-      VALUES (?, ?, 'pending', ?, 'admin', 0, ?)
-    `).bind(crypto.randomUUID(), leadId, historyId, now)
-  );
-  await db.batch(batchStmts);
 
   const created = await db.prepare('SELECT * FROM bookings WHERE id = ?').bind(leadId).first<BookingRecord>();
   return { booking: created!, isExisting: false };
@@ -581,54 +625,36 @@ export async function updateBookingStatus(
   const row = await db.prepare('SELECT booking_group_id FROM bookings WHERE id = ?').bind(bookingId).first<{ booking_group_id: string | null }>();
   if (row?.booking_group_id) bookingId = row.booking_group_id;
 
-  // 1. Conditional status update
-  const updateRes = await db.prepare(`
-    UPDATE bookings
-    SET status = ?, updated_at = ?
-    WHERE id = ? AND status = ?
-  `).bind(toStatus, now, bookingId, fromStatus).run();
-
-  if (!updateRes.meta.changes || updateRes.meta.changes === 0) {
+  // One transaction. Every statement is guarded by the lead still being in `fromStatus`,
+  // so the lead is updated last.
+  const stillThere = 'EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = ?)';
+  const guard = [bookingId, fromStatus];
+  const historyId = crypto.randomUUID();
+  const results = await db.batch([
+    insertIf(db, 'booking_status_history', {
+      id: historyId, booking_id: bookingId, from_status: fromStatus, to_status: toStatus,
+      changed_by: changedByAdminId, reason: reason || null, changed_at: now,
+    }, stillThere, guard),
+    insertIf(db, 'notifications', {
+      id: crypto.randomUUID(), booking_id: bookingId, event_type: toStatus, history_id: historyId,
+      recipient_type: 'admin', is_read: 0, created_at: now,
+    }, stillThere, guard),
+    // If approved: insert into line_notifications queue
+    ...(toStatus === 'approved'
+      ? [insertIf(db, 'line_notifications', {
+          id: crypto.randomUUID(), booking_id: bookingId, history_id: historyId,
+          retry_key: crypto.randomUUID(), status: 'pending', attempts: 0, created_at: now,
+        }, stillThere, guard)]
+      : []),
+    // Other days of the same group follow the lead's status
+    db.prepare(`UPDATE bookings SET status = ?, updated_at = ? WHERE booking_group_id = ? AND id != ? AND status = ? AND ${stillThere}`)
+      .bind(toStatus, now, bookingId, bookingId, fromStatus, ...guard),
+    db.prepare('UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status = ?')
+      .bind(toStatus, now, bookingId, fromStatus),
+  ]);
+  if (!results[results.length - 1].meta.changes) {
     throw new StatusTransitionError('ไม่สามารถเปลี่ยนสถานะได้ เนื่องจากสถานะปัจจุบันของรายการเปลี่ยนไปแล้ว');
   }
-
-  // 2. Insert history and notifications atomically
-  const historyId = crypto.randomUUID();
-  const notifId = crypto.randomUUID();
-  const batchStmts = [
-    db.prepare(`
-      INSERT INTO booking_status_history (id, booking_id, from_status, to_status, changed_by, reason, changed_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(historyId, bookingId, fromStatus, toStatus, changedByAdminId, reason || null, now),
-
-    db.prepare(`
-      INSERT INTO notifications (id, booking_id, event_type, history_id, recipient_type, is_read, created_at)
-      VALUES (?, ?, ?, ?, 'admin', 0, ?)
-    `).bind(notifId, bookingId, toStatus, historyId, now),
-  ];
-
-  // Other days of the same group follow the lead's status
-  batchStmts.push(
-    db.prepare(`
-      UPDATE bookings SET status = ?, updated_at = ?
-      WHERE booking_group_id = ? AND id != ? AND status = ?
-    `).bind(toStatus, now, bookingId, bookingId, fromStatus)
-  );
-
-  // If approved: insert into line_notifications queue
-  if (toStatus === 'approved') {
-    const lineNotifId = crypto.randomUUID();
-    const retryKey = crypto.randomUUID();
-    batchStmts.push(
-      db.prepare(`
-        INSERT INTO line_notifications (id, booking_id, history_id, retry_key, status, attempts, created_at)
-        VALUES (?, ?, ?, ?, 'pending', 0, ?)
-        ON CONFLICT(booking_id, history_id) DO NOTHING
-      `).bind(lineNotifId, bookingId, historyId, retryKey, now)
-    );
-  }
-
-  await db.batch(batchStmts);
 }
 
 const SWITCHABLE_MEETING_TYPES: MeetingType[] = ['seminar', 'wedding', 'internal'];
@@ -676,32 +702,28 @@ export async function updateBookingMeetingType(
   const after = calculateRoomFee(lead.room_id, newType);
   const now = Math.floor(Date.now() / 1000);
 
-  // Conditional on status = 'pending' so a concurrent approve/cancel wins safely.
-  const updateRes = await db
-    .prepare(`
+  const reason =
+    `เปลี่ยนประเภทงาน: ${before.categoryLabel} → ${after.categoryLabel} ` +
+    `(ค่าห้อง ${before.roomFee.toLocaleString('en-US')} → ${after.roomFee.toLocaleString('en-US')} บาท/วัน, ` +
+    `เงินประกัน ${before.deposit.toLocaleString('en-US')} → ${after.deposit.toLocaleString('en-US')} บาท)`;
+
+  // One transaction, conditional on status = 'pending' so a concurrent approve/cancel wins safely.
+  const [, updateRes] = await db.batch([
+    insertIf(db, 'booking_status_history', {
+      id: crypto.randomUUID(), booking_id: leadId, from_status: 'pending', to_status: 'pending',
+      changed_by: changedByAdminId, reason, changed_at: now,
+    }, "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = 'pending' AND meeting_type = ?)", [leadId, lead.meeting_type]),
+    db.prepare(`
       UPDATE bookings
       SET meeting_type = ?, room_fee_thb = ?,
           deposit_thb = CASE WHEN id = ? THEN ? ELSE 0 END,
           updated_at = ?
       WHERE (id = ? OR booking_group_id = ?) AND status = 'pending'
-    `)
-    .bind(newType, after.roomFee, leadId, after.deposit, now, leadId, leadId)
-    .run();
+    `).bind(newType, after.roomFee, leadId, after.deposit, now, leadId, leadId),
+  ]);
   if (!updateRes.meta.changes) {
     throw new StatusTransitionError('ไม่สามารถเปลี่ยนประเภทงานได้ เนื่องจากสถานะของรายการเปลี่ยนไปแล้ว');
   }
-
-  const reason =
-    `เปลี่ยนประเภทงาน: ${before.categoryLabel} → ${after.categoryLabel} ` +
-    `(ค่าห้อง ${before.roomFee.toLocaleString('en-US')} → ${after.roomFee.toLocaleString('en-US')} บาท/วัน, ` +
-    `เงินประกัน ${before.deposit.toLocaleString('en-US')} → ${after.deposit.toLocaleString('en-US')} บาท)`;
-  await db
-    .prepare(`
-      INSERT INTO booking_status_history (id, booking_id, from_status, to_status, changed_by, reason, changed_at)
-      VALUES (?, ?, 'pending', 'pending', ?, ?, ?)
-    `)
-    .bind(crypto.randomUUID(), leadId, changedByAdminId, reason, now)
-    .run();
 
   return { from: lead.meeting_type, to: newType, room_fee_thb: after.roomFee, deposit_thb: after.deposit };
 }

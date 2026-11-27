@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { PublicCalendarEvent, BookingStatus, baseBookingCode } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
 import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
@@ -53,29 +53,34 @@ export function PublicCalendar() {
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
 
+  // The month on screen drives both views; the server returns only that month.
+  const monthKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}`;
+  const latestRequest = useRef(0);
+
   const fetchEvents = async () => {
+    const requestId = ++latestRequest.current;
     setIsLoading(true);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ month: monthKey });
       if (roomFilter !== "all") params.append("room_id", roomFilter);
       if (statusFilter !== "all") params.append("status", statusFilter);
 
       const res = await fetch(`/api/calendar?${params.toString()}`);
       const data = (await res.json()) as any;
-      if (data.success) {
+      if (data.success && requestId === latestRequest.current) {
         setEvents(data.events || []);
       }
     } catch (err) {
       console.error("Failed to load events", err);
     } finally {
-      setIsLoading(false);
+      if (requestId === latestRequest.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     setCurrentPage(1);
     fetchEvents();
-  }, [roomFilter, statusFilter]);
+  }, [roomFilter, statusFilter, monthKey]);
 
   // Calendar calculations
   const year = currentDate.getFullYear();
@@ -104,6 +109,31 @@ export function PublicCalendar() {
       );
     });
   };
+
+  // Shared by both views: the month decides what is loaded
+  const monthNav = (
+    <div className="flex items-center justify-between px-6 py-4 border-b border-[#e4e2ea] bg-[#faf9fd]">
+      <h3 className="font-extrabold text-base sm:text-lg text-[#18181b]">
+        {thaiMonthName}
+      </h3>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={prevMonth}
+          aria-label="เดือนก่อนหน้า"
+          className="p-2 rounded-lg border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-[#18181b] transition-colors touch-target"
+        >
+          <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+        </button>
+        <button
+          onClick={nextMonth}
+          aria-label="เดือนถัดไป"
+          className="p-2 rounded-lg border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-[#18181b] transition-colors touch-target"
+        >
+          <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="w-full space-y-6">
@@ -206,28 +236,7 @@ export function PublicCalendar() {
       ) : viewMode === "month" ? (
         /* =================== MONTH VIEW =================== */
         <div className="card overflow-hidden">
-          {/* Month Navigation */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-[#e4e2ea] bg-[#faf9fd]">
-            <h3 className="font-extrabold text-base sm:text-lg text-[#18181b]">
-              {thaiMonthName}
-            </h3>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={prevMonth}
-                aria-label="เดือนก่อนหน้า"
-                className="p-2 rounded-lg border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-[#18181b] transition-colors touch-target"
-              >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                onClick={nextMonth}
-                aria-label="เดือนถัดไป"
-                className="p-2 rounded-lg border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-[#18181b] transition-colors touch-target"
-              >
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+          {monthNav}
 
           {/* Days of week header */}
           <div className="grid grid-cols-7 border-b border-[#e4e2ea] text-center text-xs font-bold text-[#52525b] bg-[#f8f8fc]">
@@ -314,9 +323,10 @@ export function PublicCalendar() {
       ) : (
         /* =================== LIST VIEW =================== */
         <div className="card overflow-hidden">
+          {monthNav}
           {events.length === 0 ? (
             <div className="p-12 text-center text-[#52525b] text-sm font-medium">
-              ไม่พบรายการจองห้องประชุมตามเงื่อนไขที่เลือก
+              ไม่พบรายการจองในเดือนนี้ตามเงื่อนไขที่เลือก
             </div>
           ) : (
             <>

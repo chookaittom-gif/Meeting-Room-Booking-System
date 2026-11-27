@@ -176,7 +176,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     expect(data.busy[0].ends_at).toBe(nine + 3 * H);
   });
 
-  it('14.7 multi-day: setup time and extras repeat on every day', async () => {
+  it('14.7 multi-day: setup holds day 1 only, extras repeat on every day', async () => {
     await createBookingAtomic(db, payload({
       days: 2,
       setup_starts_at: nine - H,
@@ -185,7 +185,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     const { results } = await db.prepare('SELECT * FROM bookings ORDER BY day_index').all<any>();
     expect(results).toHaveLength(2);
     expect(results![0].setup_starts_at).toBe(nine - H);
-    expect(results![1].setup_starts_at).toBe(nine - H + DAY);
+    expect(results![1].setup_starts_at).toBeNull();
     expect(results![1].starts_at).toBe(nine + DAY);
     expect(results!.every((r: any) => r.organization_name === 'สำนักงานสาธารณสุขจังหวัดลำปาง')).toBe(true);
   });
