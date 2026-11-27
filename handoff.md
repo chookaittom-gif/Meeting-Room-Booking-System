@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `7573ec5f-54c9-4e9f-b2dc-9ebfbad7f033` (commit `3847e1d`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback e4100f6c-2532-4b49-8863-b1e5d6b5272a`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `c384b3f3-08e9-4960-9a57-6006f18c955b` (commit `b468240`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 7573ec5f-54c9-4e9f-b2dc-9ebfbad7f033`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 27 พฤศจิกายน 2569)
+
+### ค้นหาภาษาไทยยาวในหน้า admin ไม่ error แล้ว (`b468240`; deploy `c384b3f3-08e9-4960-9a57-6006f18c955b`; ไม่มี migration)
+
+- D1 จำกัด pattern ของ `LIKE` 50 bytes (ไทยเกิน 16 ตัวอักษรแล้ว error) เปลี่ยนเป็น `instr(lower(..), lower(?))` ใน `lib/admin-bookings.ts`; `%` และ `_` ถูกค้นเป็นตัวอักษรธรรมดา
+- ตรวจ: test 217/217, typecheck, build ผ่าน; prod `/` `/admin` 200, API ไม่ล็อกอิน 401; ยังไม่ได้ลองค้นบน prod แบบล็อกอิน
+- นับ query ต่อ request (เพดาน Free 50, `db.batch()` นับเป็น 1): สูงสุดคือสร้างการจอง 5 วัน = 39; ไม่ได้วัดหน้าผู้ใช้/ตั้งค่า/Telegram/ล็อกอิน
 
 ### ดูรายการจองย้อนหลังครบ, กรองวันที่ใช้ห้อง, ส่งออก CSV (`3847e1d`; deploy `7573ec5f-54c9-4e9f-b2dc-9ebfbad7f033`; ไม่มี migration)
 
