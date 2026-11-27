@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `e4100f6c-2532-4b49-8863-b1e5d6b5272a` (commit `1e1b3dd`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback db0d184d-eccc-4f5c-8fe6-28139c053a69`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `7573ec5f-54c9-4e9f-b2dc-9ebfbad7f033` (commit `3847e1d`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback e4100f6c-2532-4b49-8863-b1e5d6b5272a`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 26 พฤศจิกายน 2569 — เปิดใช้จริง)
+## 🆕 งานล่าสุด (วันที่ 27 พฤศจิกายน 2569)
+
+### ดูรายการจองย้อนหลังครบ, กรองวันที่ใช้ห้อง, ส่งออก CSV (`3847e1d`; deploy `7573ec5f-54c9-4e9f-b2dc-9ebfbad7f033`; ไม่มี migration)
+
+- เดิมแสดงแค่ 300 รายการล่าสุด และยิง D1 หลาย query ต่อรายการ (ใช้แพ็ก Free จำกัด 50 query/request) ตอนนี้แบ่งหน้าฝั่ง server หน้าละ 10 รายการ ใช้ 5 query คงที่ (`lib/admin-bookings.ts`); ตัวเลขบนแท็บสถานะนับตามห้อง/คำค้น/ช่วงวันที่ ไม่ขึ้นกับสถานะที่เลือก
+- `GET /api/admin/bookings` รับ `page`, `from`, `to` และคืน `total`, `page`, `page_size`, `counts` เพิ่ม; `GET /api/admin/bookings/export` (ใหม่) เฉพาะ `superadmin`/`admin`, หนึ่งแถวต่อการจอง, วันที่เป็น ค.ศ. `YYYY-MM-DD`, ไม่มีอีเมล/LINE ID/ข้อมูลใบกำกับภาษี
+- แก้การกดแจ้งเตือนในหน้า admin ให้โหลดรายการใหม่ตามรหัสจอง; ปุ่มลบคงเดิม
+- ตรวจ: `npm test` 216/216, `npm run typecheck`, `npm run build:worker` ผ่าน; localhost (ข้อมูล local 107 รายการ) แบ่งหน้า/กรอง/CSV/จอ 375px ผ่าน; prod `/` `/admin/login` 200, API list/export ไม่ล็อกอิน 401
+- **ยังไม่ได้ตรวจ:** หน้า admin บน prod แบบล็อกอิน, เปิด CSV ใน Excel จริง, เพดาน CPU ของ Free ตอน export ข้อมูลมาก, เพดาน query ของ route อื่น (ปฏิทิน, แจ้งเตือน, สร้างการจองหลายวัน)
 
 ### แก้เว้นวรรคในประกาศ PDPA และทดสอบแจ้งเตือนบน production (`1e1b3dd`; deploy `e4100f6c-2532-4b49-8863-b1e5d6b5272a`)
 
