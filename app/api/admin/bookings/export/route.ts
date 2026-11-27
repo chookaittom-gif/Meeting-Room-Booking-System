@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
-import { verifySessionToken } from "@/lib/auth";
+import { getAdminSession } from "@/lib/admin-session";
 import { getAdminBookingsForExport } from "@/lib/admin-bookings";
 import { bookingsToCsv } from "@/lib/booking-csv";
 
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "กรุณาเข้าสู่ระบบก่อนทำรายการ" }, { status: 401 });
     }
 
-    const session = await verifySessionToken(token);
+    const session = await getAdminSession(token);
     if (!session) {
       return NextResponse.json({ error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" }, { status: 401 });
     }

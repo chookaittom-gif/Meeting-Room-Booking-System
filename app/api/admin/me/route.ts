@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifySessionToken } from "@/lib/auth";
+import { getAdminSession } from "@/lib/admin-session";
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get("admin_session")?.value;
@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
 
-  const session = await verifySessionToken(token);
+  const session = await getAdminSession(token);
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }

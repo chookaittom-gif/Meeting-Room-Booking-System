@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
-import { createSessionToken } from '../lib/auth';
+import { createSessionToken } from './session';
 import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
 import {
   buildLineFlexMessage,

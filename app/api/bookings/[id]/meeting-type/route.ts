@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
-import { verifySessionToken } from "@/lib/auth";
+import { getAdminSession } from "@/lib/admin-session";
 import {
   updateBookingMeetingType,
   StatusTransitionError,
@@ -20,7 +20,7 @@ export async function PATCH(
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง กรุณาเข้าสู่ระบบในฐานะผู้ดูแล" }, { status: 401 });
     }
 
-    const session = await verifySessionToken(token);
+    const session = await getAdminSession(token);
     if (!session) {
       return NextResponse.json({ error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" }, { status: 401 });
     }

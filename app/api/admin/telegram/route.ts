@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
-import { verifySessionToken, AdminSession } from "@/lib/auth";
+import { AdminSession } from "@/lib/auth";
+import { getAdminSession } from "@/lib/admin-session";
 import {
   getTelegramStatus,
   getEncryptionSecret,
@@ -15,7 +16,7 @@ const err = (error: string, status: number, code?: string) => NextResponse.json(
 
 async function sessionOf(req: NextRequest): Promise<AdminSession | null> {
   const token = req.cookies.get("admin_session")?.value;
-  return token ? verifySessionToken(token) : null;
+  return token ? getAdminSession(token) : null;
 }
 
 // Mutations need a JSON content type: a cross-site HTML form cannot send one, and a cross-origin fetch with it needs CORS preflight.

@@ -6,6 +6,8 @@ export interface AdminSession {
   username: string;
   displayName: string;
   role?: 'superadmin' | 'admin' | 'staff';
+  /** Fingerprint of the password hash at login: a password reset ends the session. */
+  pv?: string;
   exp: number;
 }
 
@@ -25,6 +27,17 @@ async function resolveSecret(explicit?: string): Promise<string> {
   if (fromEnv) return fromEnv;
   if (process.env.NODE_ENV !== 'production') return DEV_FALLBACK_SECRET;
   throw new Error('SESSION_SECRET is not configured'); // fail closed: never sign with a source-embedded key
+}
+
+export async function passwordFingerprint(passwordHash: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(passwordHash));
+  return Buffer.from(buf).toString('base64url').slice(0, 22);
+}
+
+/** The role an account has, from its database row. */
+export function roleOf(username: string, role?: string | null): 'superadmin' | 'admin' | 'staff' {
+  if (username === 'chookait') return 'superadmin';
+  return role === 'superadmin' || role === 'staff' ? role : 'admin';
 }
 
 export async function hashPassword(plain: string): Promise<string> {

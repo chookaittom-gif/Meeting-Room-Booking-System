@@ -10,6 +10,9 @@ import { sendTelegramPendingNotification } from "@/lib/telegram-service";
 import { CreateBookingPayload } from "@/lib/types";
 import { TERMS_VERSION } from "@/lib/terms";
 import { formatSnackTimes } from "@/lib/booking-extras";
+import { clientIdOf, hashClientKey, releaseAttempt, takeAttempt } from "@/lib/rate-limit";
+
+const MAX_BOOKINGS_PER_HOUR = 20; // per address
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +38,19 @@ export async function POST(req: NextRequest) {
     body.terms_accepted_at = Math.floor(Date.now() / 1000);
     body.terms_version = TERMS_VERSION;
 
-    const { booking, isExisting } = await createBookingAtomic(db, body);
+    // Only bookings that are actually created count against the limit
+    const attempt = await takeAttempt(db, `book:${await hashClientKey(clientIdOf(req.headers))}`, 3600);
+    if (attempt.count > MAX_BOOKINGS_PER_HOUR) {
+      return NextResponse.json(
+        { error: "ส่งคำขอจองจำนวนมากเกินไป กรุณารอสักครู่หรือติดต่อผู้ดูแล", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(attempt.retryAfterSec) } }
+      );
+    }
+    const { booking, isExisting } = await createBookingAtomic(db, body).catch(async (err) => {
+      await releaseAttempt(db, attempt);
+      throw err;
+    });
+    if (isExisting) await releaseAttempt(db, attempt);
     // Multi-day: food differs per day, so the group total is the sum of every day's own total.
     const withMenus: { id: string; days_total?: number; booking_group_id?: string | null; group_food_total_thb?: number } = { ...booking };
     try {

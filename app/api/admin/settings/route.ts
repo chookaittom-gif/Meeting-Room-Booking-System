@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
-import { verifySessionToken } from "@/lib/auth";
+import { getAdminSession } from "@/lib/admin-session";
 import {
   isLineNotifyEnabled,
   setLineNotifyEnabled,
@@ -11,7 +11,7 @@ import {
 export async function GET(req: NextRequest) {
   try {
     const token = req.cookies.get("admin_session")?.value;
-    const session = token ? await verifySessionToken(token) : null;
+    const session = token ? await getAdminSession(token) : null;
     if (!session) {
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 });
     }
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const token = req.cookies.get("admin_session")?.value;
-    const session = token ? await verifySessionToken(token) : null;
+    const session = token ? await getAdminSession(token) : null;
     if (!session) {
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 });
     }
@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const token = req.cookies.get("admin_session")?.value;
-    const session = token ? await verifySessionToken(token) : null;
+    const session = token ? await getAdminSession(token) : null;
     if (!session) {
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 });
     }

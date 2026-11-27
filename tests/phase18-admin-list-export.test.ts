@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
-import { createSessionToken } from '../lib/auth';
+import { createSessionToken } from './session';
 import { createBookingAtomic } from '../lib/booking-service';
 import { GET as listGET } from '../app/api/admin/bookings/route';
 import { GET as exportGET } from '../app/api/admin/bookings/export/route';
@@ -23,7 +23,7 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
   let staff: string;
 
   const token = (role: 'admin' | 'staff') =>
-    createSessionToken({ adminId: 'a1', username: role, displayName: role, role });
+    createSessionToken({ adminId: `a_${role}`, username: role, displayName: role, role });
 
   const call = (handler: (req: NextRequest) => Promise<Response>, path: string, tok?: string) =>
     handler(new NextRequest(`http://localhost:3000${path}`, tok ? { headers: { cookie: `admin_session=${tok}` } } : undefined));
@@ -79,6 +79,7 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
     });
     admin = await token('admin');
     staff = await token('staff');
+    queries = 0;
   });
 
   it('18.1 reaches history past 300 rows, 10 per page, with a fixed query count', async () => {

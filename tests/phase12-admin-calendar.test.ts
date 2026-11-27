@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
-import { createSessionToken } from '../lib/auth';
+import { createSessionToken } from './session';
 import { createBookingAtomic } from '../lib/booking-service';
 import { GET as adminGET } from '../app/api/admin/bookings/route';
 import { GET as calendarGET } from '../app/api/calendar/route';

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
-import { verifyPassword, createSessionToken } from "@/lib/auth";
+import { verifyPassword, createSessionToken, passwordFingerprint, roleOf } from "@/lib/auth";
+import { clientIdOf, hashClientKey, releaseAttempt, takeAttempt } from "@/lib/rate-limit";
+
+const LOGIN_WINDOW_SEC = 15 * 60;
+const MAX_FAILED_LOGINS = 10; // per address and window
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,6 +17,15 @@ export async function POST(req: NextRequest) {
     const db = await getD1Database();
     if (!db) {
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
+    }
+
+    // Counted before the password is checked; given back on success
+    const attempt = await takeAttempt(db, `login:${await hashClientKey(clientIdOf(req.headers))}`, LOGIN_WINDOW_SEC);
+    if (attempt.count > MAX_FAILED_LOGINS) {
+      return NextResponse.json(
+        { error: "เข้าสู่ระบบผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(attempt.retryAfterSec) } }
+      );
     }
 
     let admin: { id: string; username: string; password_hash: string; display_name: string; role?: string } | null = null;
@@ -38,12 +51,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" }, { status: 401 });
     }
 
-    const adminRole =
-      admin.username === "chookait"
-        ? "superadmin"
-        : admin.role === "superadmin" || admin.role === "staff"
-        ? admin.role
-        : "admin";
+    await releaseAttempt(db, attempt);
+    const adminRole = roleOf(admin.username, admin.role);
 
     // Create session token (8 hours)
     const token = await createSessionToken({
@@ -51,6 +60,7 @@ export async function POST(req: NextRequest) {
       username: admin.username,
       displayName: admin.display_name,
       role: adminRole,
+      pv: await passwordFingerprint(admin.password_hash),
     });
 
     const response = NextResponse.json({

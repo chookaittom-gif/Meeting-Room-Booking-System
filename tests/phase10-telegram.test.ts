@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
-import { createSessionToken } from '../lib/auth';
+import { createSessionToken } from './session';
 import { GET, PUT, PATCH, POST, DELETE } from '../app/api/admin/telegram/route';
 import { POST as createBookingPOST } from '../app/api/bookings/route';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';

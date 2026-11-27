@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
-import { createSessionToken } from '../lib/auth';
+import { createSessionToken } from './session';
 import { POST as usersPOST } from '../app/api/admin/users/route';
 import { PATCH as userPATCH } from '../app/api/admin/users/[id]/route';
 import { POST as loginPOST } from '../app/api/admin/login/route';

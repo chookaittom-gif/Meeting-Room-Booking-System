@@ -2,6 +2,7 @@ import type { BookingRecord } from './types';
 import { baseBookingCode } from './types';
 import { attachGroupMenus } from './line-service';
 import { formatSnackTimes } from './booking-extras';
+import { hashClientKey, releaseAttempt, takeAttempt } from './rate-limit';
 
 export const LOOKUP_WINDOW_SEC = 15 * 60;
 export const LOOKUP_MAX_FAILS_PER_IP = 10;
@@ -41,36 +42,9 @@ export function normalizeBookingCode(input: unknown): string | null {
   return CODE_RE.test(code) ? code : null;
 }
 
-export async function hashClientKey(value: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function failCount(db: D1Database, key: string, windowStart: number): Promise<number> {
-  const row = await db
-    .prepare('SELECT count FROM status_lookup_attempts WHERE key = ? AND window_start = ?')
-    .bind(key, windowStart)
-    .first<{ count: number }>();
-  return row?.count ?? 0;
-}
-
-async function recordFailure(db: D1Database, keys: string[], windowStart: number): Promise<void> {
-  const stmts = keys.map((k) =>
-    db
-      .prepare(
-        `INSERT INTO status_lookup_attempts (key, window_start, count) VALUES (?, ?, 1)
-         ON CONFLICT(key, window_start) DO UPDATE SET count = count + 1`
-      )
-      .bind(k, windowStart)
-  );
-  // Housekeeping: drop windows older than a day
-  stmts.push(db.prepare('DELETE FROM status_lookup_attempts WHERE window_start < ?').bind(windowStart - 86400));
-  await db.batch(stmts);
-}
-
 /**
  * Look up a booking by reference code + last 4 digits of the coordinator's phone.
- * Only FAILED attempts are counted. Wrong code and wrong digits return the same `not_found`.
+ * Only FAILED attempts stay counted. Wrong code and wrong digits return the same `not_found`.
  */
 export async function lookupBookingStatus(
   db: D1Database,
@@ -81,14 +55,14 @@ export async function lookupBookingStatus(
   const last4 = typeof input.phone_last4 === 'string' ? input.phone_last4.trim() : '';
   if (!code || !/^\d{4}$/.test(last4)) return { kind: 'invalid' };
 
-  const now = Math.floor(Date.now() / 1000);
-  const windowStart = Math.floor(now / LOOKUP_WINDOW_SEC) * LOOKUP_WINDOW_SEC;
-  const ipKey = `ip:${await hashClientKey(clientId)}`;
-  const codeKey = `code:${code}`;
-
-  const [ipFails, codeFails] = await Promise.all([failCount(db, ipKey, windowStart), failCount(db, codeKey, windowStart)]);
-  if (ipFails >= LOOKUP_MAX_FAILS_PER_IP || codeFails >= LOOKUP_MAX_FAILS_PER_CODE) {
-    return { kind: 'rate_limited', retryAfterSec: windowStart + LOOKUP_WINDOW_SEC - now };
+  // Both attempts are counted before the digits are checked. The address goes first, so a blocked
+  // address cannot use up the code's allowance.
+  const ip = await takeAttempt(db, `ip:${await hashClientKey(clientId)}`, LOOKUP_WINDOW_SEC);
+  if (ip.count > LOOKUP_MAX_FAILS_PER_IP) return { kind: 'rate_limited', retryAfterSec: ip.retryAfterSec };
+  const perCode = await takeAttempt(db, `code:${code}`, LOOKUP_WINDOW_SEC);
+  if (perCode.count > LOOKUP_MAX_FAILS_PER_CODE) {
+    await releaseAttempt(db, ip);
+    return { kind: 'rate_limited', retryAfterSec: perCode.retryAfterSec };
   }
 
   const row = await db
@@ -97,9 +71,10 @@ export async function lookupBookingStatus(
     .first<BookingRecord>();
 
   if (!row || !row.coordinator_phone || row.coordinator_phone.slice(-4) !== last4) {
-    await recordFailure(db, [ipKey, codeKey], windowStart);
-    return { kind: 'not_found' };
+    return { kind: 'not_found' }; // both attempts stay counted
   }
+  await releaseAttempt(db, ip);
+  await releaseAttempt(db, perCode);
 
   const days = row.days_total && row.days_total > 1 ? row.days_total : 1;
   const grouped: { id: string; days_total?: number; booking_group_id?: string | null; group_food_total_thb?: number } = { ...row };
