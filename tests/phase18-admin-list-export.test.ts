@@ -167,4 +167,32 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
     expect(text.trimEnd().split('\r\n')).toHaveLength(2);
     expect(text).not.toContain('secret@example.com');
   });
+
+  // Real D1 rejects LIKE patterns over 50 bytes (Thai is 3 bytes a letter); node:sqlite does not.
+  it('18.9 long Thai search works under the D1 LIKE limit and matches wildcards literally', async () => {
+    const name = 'การอบรมเชิงปฏิบัติการเพื่อพัฒนาบุคลากร';
+    await createBookingAtomic(db, payload({ activity_name: name }));
+    const real = db;
+    setTestDatabase({
+      ...(real as any),
+      prepare: (q: string) => {
+        const stmt = real.prepare(q);
+        return {
+          bind: (...values: unknown[]) => {
+            if (/LIKE/i.test(q) && values.some((v) => typeof v === 'string' && Buffer.byteLength(v) > 50)) {
+              throw new Error('LIKE or GLOB pattern too complex');
+            }
+            return stmt.bind(...values);
+          },
+        };
+      },
+    });
+    const found = await list(`?search=${encodeURIComponent(name)}`);
+    expect(found.total).toBe(1);
+    expect(found.bookings[0].activity_name).toBe(name);
+    const csv = await call(exportGET, `/api/admin/bookings/export?search=${encodeURIComponent(name)}`, admin);
+    expect(csv.status).toBe(200);
+    expect((await list(`?search=${encodeURIComponent('%')}`)).total).toBe(0);
+    expect((await list('?search=bk-')).total).toBe(1); // booking code, any letter case
+  });
 });
