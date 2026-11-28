@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "d1:migrate:local": "wrangler d1 migrations apply meeting_db --local",
-    "d1:migrate:remote": "wrangler d1 migrations apply meeting_db --remote"
+    "d1:migrate:remote": "wrangler d1 migrations apply meeting_db --remote",
+    "d1:seed:e2e": "wrangler d1 execute meeting_db --local --file tests/e2e/seed.sql",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -28,6 +30,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261030.1",
     "@opennextjs/cloudflare": "^1.20.15",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.0.6",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.13.4",
