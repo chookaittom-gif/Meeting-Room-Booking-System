@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `5700267e-0f4e-4eb5-a894-118e9a57c4cb` (commit `5080f5c`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback d722c711-f608-46d7-9f15-9529f90af2b0`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `bc82722c-ca01-4df6-8f65-45fbfec2af87` (commit `53a97ef`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 5700267e-0f4e-4eb5-a894-118e9a57c4cb`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### ปิดช่องโหว่ deps + สิทธิ์ยึดฐานข้อมูลเป็นตัวตัดสินเดียว (`53a97ef`; deploy `bc82722c-ca01-4df6-8f65-45fbfec2af87`; ไม่มี migration)
+
+- **ลบ GRANT hardcode 3 จุด** (`lib/auth.ts` roleOf + createSessionToken, `app/api/admin/me/route.ts`): เดิม `username === "chookait"` ได้ superadmin ข้ามฐานข้อมูล — ตอนนี้ role มาจากแถว DB เท่านั้น ลบบัญชี/ลดสิทธิ์ = หลุดทันทีจริง ตามคำสัญญา; **เก็บ PROTECT** (API ผู้ใช้ห้ามลด/ลบ `chookait`) ครบทุกจุด; migration 0003 ตั้ง role=superadmin ใน DB อยู่แล้ว ผู้ใช้จริงไม่กระทบ
+- **สูตรกู้คืนเมื่อตาราง admins หาย/เสีย** (เจ้าของรันเองจากสิทธิ์ Cloudflare): สร้าง hash ด้วย `node -e "console.log(require('bcryptjs').hashSync('รหัสผ่านใหม่',12))"` แล้ว `npx wrangler d1 execute meeting_db --remote --command "INSERT INTO admins (id,username,password_hash,display_name,created_at) VALUES ('admin_owner','<ชื่อบัญชี>','<hash>','<ชื่อแสดง>',strftime('%s','now')) ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash;"` — ไม่ต้องพึ่ง hardcode ในโค้ดอีก
+- **ตัดสินใจ policy แล้ว (28 พ.ย. 2569):** staff เห็นข้อมูลส่วนบุคคลครบใน `GET /api/admin/bookings` **โดยตั้งใจ** — ไม่แก้โค้ด; เหตุผล: staff เป็นบุคลากรภายใน จำเป็นข้อมูลปฏิบัติงานครบ
+- **npm audit: 10 → 5 รายการ** — แก้แล้ว: `next 15.5.29` (ปิด HttpOnly cookie exposure บน edge runtime routes ที่เกี่ยวกับระบบโดยตรง), glob 14.0.6, minimatch 11.0.9; ที่เหลือ 5 = vitest/tinypool **dev-only** ไม่ขึ้น prod (fix = vitest@5 major, แยกรอบ)
+- **⚠️ กฎใหม่หลังแก้:** หลัง `npm install` ใด ๆ (รวม `npm audit fix`) ต้องรัน `node scripts/patch-opennext.js` ก่อน build — audit fix reinstall node_modules แล้ว patch Windows/Thai-path หลุด → build ENOENT `.open-next/.build/open-next.config.edge.mjs`; `@opennextjs/cloudflare` คงที่ `1.20.15` (เวอร์ชัน 1.20.19 ทดสอบแล้วพัง build กับ patch เดิม)
+- ตรวจ: test 239/239, typecheck, build:worker, e2e 13/13 ผ่านทั้งหมด; prod `/` `/admin/login` `/stats` 200 หลัง deploy
 
 ### เพิ่ม Playwright E2E smoke suite รัน worker จริงบน D1 local (`5080f5c`; deploy `5700267e-0f4e-4eb5-a894-118e9a57c4cb`; ไม่มี migration, ไม่แตะโค้ด runtime)
 
