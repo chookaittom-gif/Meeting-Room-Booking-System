@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `52841619-3b78-4b7c-8943-1aa30c583d53` (commit `113a71b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 771c3d48-bfa0-421f-a1ab-982b94c9f571`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `d722c711-f608-46d7-9f15-9529f90af2b0` (commit `858e2dc`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 52841619-3b78-4b7c-8943-1aa30c583d53`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### แก้ผลรีวิวรอบ 3: รหัสจองตามเวลาไทย, สถิตินับต่อกลุ่ม, ตรวจผังโต๊ะและเหตุผล (`2db51d2`, `40533f2`, `858e2dc`; deploy `d722c711-f608-46d7-9f15-9529f90af2b0`; ไม่มี migration)
+
+- รหัสการจอง `BK-YYYYMM-…` คำนวณเดือนจากเวลาไทย (UTC+7) ไม่ใช่ UTC ของ server — จองช่วง 00:00–06:59 ของวันที่ 1 เดือนใหม่ไม่พลาดเดือน (`lib/booking-service.ts`); รหัสเก่าที่ออกไปแล้วไม่เปลี่ยน
+- สถิติ `/stats` นับ "1 การจองต่อกลุ่ม": `avg_attendees` และ `popular_slots` ใช้ `COALESCE(booking_group_id, id)` เหมือนกราฟรายเดือน/รายห้อง (`lib/stats.ts`) — **ตัวเลขการจองหลายวันบน prod จะลดลงจากเดิมที่นับซ้ำต่อวัน**
+- สร้างการจองตรวจ `table_layout` กับ whitelist 5 ค่า (theater/classroom/cluster/ushape/boardroom); เหตุผลตอนไม่อนุมัติจำกัด 500 ตัวอักษร ตรงกับที่ Telegram ตัด (`lib/booking-service.ts`)
+- test เพิ่ม `tests/phase21-review-fixes.test.ts` 9 เคส (pin `TZ=UTC` เพื่อจับบั๊กเขตเวลาแม้เครื่อง dev เป็นเวลาไทย) และปรับ fixture 10.11 ให้เหตุผลชายด์ใหม่; ตรวจ: test 239/239, typecheck, build:worker ผ่านทั้งหมด
+- **ค้างจากรีวิวรอบเดียวกัน (รอตัดสินใจ/ทำ):** policy ว่า staff ควรเห็นรายการจองมีข้อมูลส่วนบุคคลใน `GET /api/admin/bookings` หรือไม่, ตำแหน่ง source-of-truth ของบัญชี `chookait` (ฮาร์ดโค้ด superadmin 4 จุด — ตอนนี้ป้องกัน DB wipe แต่ขัดคำสัญญา "ลบบัญชีแล้วหลุดทันที"), smoke test จองจริง/ล็อกอินบน prod หลัง deploy ล่าสุด
 
 ### แก้ผลรีวิวรอบ 2: ตรวจ session กับฐานข้อมูลและจำกัดจำนวนครั้ง (`113a71b`; deploy `52841619-3b78-4b7c-8943-1aa30c583d53`; ไม่มี migration)
 
