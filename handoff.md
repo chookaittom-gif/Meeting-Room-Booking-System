@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `53762bbf-7f38-4590-ba0a-ad0067d7d132` (commit `f98006f`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 67f64a9d-2ddc-4999-a2b0-50c77aeb87cd` **+ รัน rollback SQL** `migrations/rollback/0015_rollback_readd_project_name_optional.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `429a23e9-a3d2-428e-a88c-f8d6a450fbf0` (commit `b89308e`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 53762bbf-7f38-4590-ba0a-ad0067d7d132` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### ผู้จองเห็นรายการอาหารย้อนหลังบน /status + CSV มีคอลัมน์เวลาเสิร์ฟ (`b89308e`; deploy `429a23e9-a3d2-428e-a88c-f8d6a450fbf0`; ไม่มี migration)
+
+- ปิดคำถาม grill-me "ดูย้อนหลังได้ทุกรายการที่กรอกไหม": ข้อมูลเก็บครบอยู่แล้ว (รายการอาหารเฉพาะ qty > 0, เวลาเสิร์ฟใน `extra_details.snack_times`) — ช่องว่างจริงมี 2 จุด: ผู้จองไม่เห็นรายการอาหารบนเว็บ (เห็นแค่ LINE flex + หน้า 5) และ CSV ไม่มีคอลัมน์เวลาเสิร์ฟ
+- `/api/bookings/status-lookup` เพิ่ม field **`catering_items`** (additive, ไม่แตะ field เดิม): ข้อความรวมรายการจาก `formatCateringText` — multi-day ใช้ `day_menus` (ผ่าน `attachGroupMenus`) วันเดียว query `booking_items` ตรง; **null เมื่อไม่มีอาหาร** (food_total = 0 → หน้าเว็บซ่อน); อาหารพิเศษ/แพ้อาหารยังไม่ expose หน้า public เหมือนเดิม (PII)
+- `/status` เพิ่มบรรทัด "รายการอาหาร/เครื่องดื่ม" ใต้ "เสิร์ฟอาหารว่าง" (กฎ มีค่า→โชว์ เดียวกัน)
+- CSV export เพิ่มคอลัมน์ **"เวลาเสิร์ฟอาหารว่าง"** ถัดจาก "รายการอาหาร" จาก `formatSnackTimes` (ไม่กรอก = ช่องว่าง)
+- ตัดสินใจ **ไม่เพิ่ม**: LINE flex/Telegram (ครบอยู่แล้ว card ยาวขึ้นไม่คุ้ม), รายงานรายเดือน A4 (aggregate ข้ามการจอง ใส่เวลา per-booking ไม่ได้), เก็บรายการ qty = 0 (ไม่มีความหมาย)
+- ตรวจ: test **245/245** (ใหม่: 17.10 catering_items มี/ไม่มีอาหาร + `tests/booking-csv.test.ts` คอลัมน์ใหม่ตรงหัวคอลัมน์และค่าว่างถูกต้อง), typecheck, build:worker ผ่านทั้งหมด; rollback = `wrangler rollback 53762bbf` ไม่ต้องรัน SQL
 
 ### เพิ่มช่อง "ชื่อโครงการ (ถ้ามี)" กลับเป็น optional แสดงผลตรงกันทุกช่องทาง (`f98006f`; deploy `53762bbf-7f38-4590-ba0a-ad0067d7d132`; **มี migration 0015**)
 
