@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `d722c711-f608-46d7-9f15-9529f90af2b0` (commit `858e2dc`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 52841619-3b78-4b7c-8943-1aa30c583d53`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `5700267e-0f4e-4eb5-a894-118e9a57c4cb` (commit `5080f5c`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback d722c711-f608-46d7-9f15-9529f90af2b0`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,17 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### เพิ่ม Playwright E2E smoke suite รัน worker จริงบน D1 local (`5080f5c`; deploy `5700267e-0f4e-4eb5-a894-118e9a57c4cb`; ไม่มี migration, ไม่แตะโค้ด runtime)
+
+- ติดตั้ง `@playwright/test` 1.65.1 (devDependency) + `playwright.config.ts`: webServer chain คือ migrate D1 local → seed → `npm run preview` (build OpenNext + wrangler dev ที่ 127.0.0.1:8787) — ทดสอบกับ worker จริง ไม่ใช่ mock
+- `tests/e2e/smoke.spec.ts` 13 เคส (workers=1 ตามลำดับ): หน้าแรก/จอง/admin/stats/report render, สร้างการจองผ่าน API จริงได้รหัส BK-, เช็กสถานะด้วยรหัส+เลขโทรศัพท์ 4 ตัวท้าย, ข้อมูลปลอมได้ 400, ล็อกอิน admin ผ่าน UI (สำเร็จ/รหัสผิด), mobile 375/320px ไม่มี horizontal overflow
+- `tests/e2e/seed.sql`: ลบการจอง E2E เก่าทุกรอบก่อนรัน (ลบตารางลูกก่อนแม่ตาม FK) + upsert บัญชี `e2e-admin` **เฉพาะ D1 local** (รหัสผ่าน `E2eTest#2026` — ไม่เคยใช้ได้บน prod)
+- พบข้อจำกัดใหม่ระหว่างทำ: `npm run preview` ต้องมี `.dev.vars` ที่มี `SESSION_SECRET` เพราะ build OpenNext รัน NODE_ENV=production ทำให้ `lib/auth.ts` ข้าม dev fallback secret → login 500 ถ้าไม่มี (ไฟล์นี้ gitignored แล้ว; เครื่องอื่นที่จะรัน e2e ต้องสร้างเอง)
+- vitest include เปลี่ยนเป็น `tests/**/*.test.ts` + exclude `tests/e2e/**` (ไม่งั้น vitest จะเก็บ `*.spec.ts` ไปรันเอง)
+- ชั้นเครื่องมือระดับ global มีอยู่แล้ว: `@playwright/cli@0.1.25` (ใช้จาก directory ไหนก็ได้สำหรับงาน one-shot) + browser cache กลางที่ `%LOCALAPPDATA%\ms-playwright` — โปรเจ็คอื่นรับชุด browser นี้แชร์กันได้ทันทีโดยไม่โหลดซ้ำ
+- ตรวจ: e2e **13/13 ผ่าน** (~1 นาที), test 239/239, typecheck, build:worker ผ่านทั้งหมด; ระหว่างทำ suite ยืนยันพฤติกรรมจริง 2 อย่าง: กันจองซ้ำปฏิเสธ slot ที่ทับกัน (409) และ status-lookup รหัสผิดรูปแบบ 400 / ถูกรูปแบบไม่พบ 404
+- **ยังค้าง:** smoke test ล็อกอิน admin จริง + จองทดสอบ 1 รายการบน prod หลัง deploy `5700267e` (รอรหัสผ่านจากเจ้าของ — จองทดสอบจะยิง LINE จริง 1 ครั้งตามที่ได้รับอนุมัติ, ลบทิ้งหลังตรวจ)
 
 ### แก้ผลรีวิวรอบ 3: รหัสจองตามเวลาไทย, สถิตินับต่อกลุ่ม, ตรวจผังโต๊ะและเหตุผล (`2db51d2`, `40533f2`, `858e2dc`; deploy `d722c711-f608-46d7-9f15-9529f90af2b0`; ไม่มี migration)
 
