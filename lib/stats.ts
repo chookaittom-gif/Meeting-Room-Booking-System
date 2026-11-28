@@ -125,11 +125,18 @@ export async function getBookingStats(
         ? 100
         : null;
 
+  // Average once per booking group (COALESCE(booking_group_id, id)) so a
+  // multi-day booking is not weighted by its number of day-rows, matching the
+  // monthly and room counts above.
   const avgRes = await db
     .prepare(
       `SELECT AVG(attendees_count) AS avg_att
-       FROM bookings
-       WHERE starts_at >= ? AND starts_at < ? AND status != 'cancelled'`
+       FROM (
+         SELECT attendees_count
+         FROM bookings
+         WHERE starts_at >= ? AND starts_at < ? AND status != 'cancelled'
+         GROUP BY COALESCE(booking_group_id, id)
+       )`
     )
     .bind(monthKeyStartEpoch(toMonth), rangeEnd)
     .first<{ avg_att: number | null }>();
@@ -166,13 +173,18 @@ export async function getBookingStats(
     hours_approved: Math.round(((r.approved_secs || 0) / 3600) * 10) / 10,
   }));
 
-  // 4. Popular start slots (pending + approved only, cancelled/rejected excluded)
+  // 4. Popular start slots (pending + approved only, cancelled/rejected excluded).
+  // One per booking group, bucketed by the group's earliest (day-1) start.
   const slotsRes = await db
     .prepare(
-      `SELECT SUM(CASE WHEN time(starts_at + 25200, 'unixepoch') < '12:00' THEN 1 ELSE 0 END) AS morning,
-              SUM(CASE WHEN time(starts_at + 25200, 'unixepoch') >= '12:00' THEN 1 ELSE 0 END) AS afternoon
-       FROM bookings
-       WHERE starts_at >= ? AND starts_at < ? AND status IN ('approved', 'pending')`
+      `SELECT SUM(CASE WHEN time(min_start + 25200, 'unixepoch') < '12:00' THEN 1 ELSE 0 END) AS morning,
+              SUM(CASE WHEN time(min_start + 25200, 'unixepoch') >= '12:00' THEN 1 ELSE 0 END) AS afternoon
+       FROM (
+         SELECT MIN(starts_at) AS min_start
+         FROM bookings
+         WHERE starts_at >= ? AND starts_at < ? AND status IN ('approved', 'pending')
+         GROUP BY COALESCE(booking_group_id, id)
+       )`
     )
     .bind(rangeStart, rangeEnd)
     .first<{ morning: number | null; afternoon: number | null }>();
