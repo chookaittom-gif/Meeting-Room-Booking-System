@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail } from './types';
+import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail } from './types';
 export { isValidThaiTaxId, isValidEmail } from './types';
 import type { BusyRange } from './availability';
 
@@ -39,6 +39,8 @@ export function getBangkokHour(epochSec: number): { hour: number; minute: number
 
 export const MAX_ITEM_QUANTITY = 2000;
 const MAX_NOTES = 1000;
+const MAX_REASON = 500;
+const TABLE_LAYOUTS: readonly TableLayout[] = ['theater', 'classroom', 'cluster', 'ushape', 'boardroom'];
 
 const isCount = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
@@ -86,6 +88,9 @@ function validateShape(payload: CreateBookingPayload) {
     if (seats !== undefined && seats !== null && !isCount(seats, 0, 1000)) {
       throw new ValidationError('จำนวนที่นั่ง VIP ต้องเป็นจำนวนเต็ม 0 – 1,000');
     }
+  }
+  if (!TABLE_LAYOUTS.includes(payload.table_layout)) {
+    throw new ValidationError('รูปแบบผังโต๊ะไม่ถูกต้อง');
   }
 }
 
@@ -619,6 +624,9 @@ export async function updateBookingStatus(
 
   if (toStatus === 'rejected' && (!reason || reason.trim().length === 0)) {
     throw new ValidationError('จำเป็นต้องระบุเหตุผลเมื่อไม่อนุมัติคำขอ');
+  }
+  if (reason && reason.length > MAX_REASON) {
+    throw new ValidationError(`เหตุผลยาวเกินไป (ไม่เกิน ${MAX_REASON} ตัวอักษร)`);
   }
 
   const now = Math.floor(Date.now() / 1000);

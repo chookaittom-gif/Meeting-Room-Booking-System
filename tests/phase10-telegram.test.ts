@@ -204,11 +204,11 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     );
   const tgSends = () => calls.filter((c) => c.url.includes('api.telegram.org') && c.url.endsWith('/sendMessage'));
 
-  it('10.11 rejection sends the reason (escaped, truncated) and the admin name, without booker contacts', async () => {
+  it('10.11 rejection sends the reason (escaped, capped at 500 chars) and the admin name, without booker contacts', async () => {
     await save();
     const id = await createId();
     calls.length = 0;
-    expect((await setStatus(id, 'pending', 'rejected', 'ห้อง <ปิด> ' + 'ก'.repeat(5000))).status).toBe(200);
+    expect((await setStatus(id, 'pending', 'rejected', 'ห้อง <ปิด> ' + 'ก'.repeat(489))).status).toBe(200);
     expect(tgSends()).toHaveLength(1);
     const { text, reply_markup } = tgSends()[0].body;
     expect(text).toContain('REJECTED · ไม่อนุมัติคำขอจอง');
