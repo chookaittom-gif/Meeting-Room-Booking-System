@@ -9,7 +9,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const HEADERS = [
-  "รหัสจอง", "สถานะ", "ห้อง", "วันที่เริ่ม", "วันที่สิ้นสุด", "เวลา", "จำนวนวัน", "ชื่อกิจกรรม",
+  "รหัสจอง", "สถานะ", "ห้อง", "วันที่เริ่ม", "วันที่สิ้นสุด", "เวลา", "จำนวนวัน", "ชื่อกิจกรรม", "โครงการ",
   "หน่วยงาน", "ผู้ประสานงาน", "เบอร์โทร", "รายการอาหาร", "ค่าอาหาร (บาท)", "ค่าห้อง (บาท)", "ยอดรวม (บาท)",
 ];
 
@@ -40,6 +40,7 @@ export function bookingsToCsv(bookings: any[]): string {
       text(`${bangkok(b.starts_at).slice(11, 16)}-${bangkok(b.ends_at).slice(11, 16)}`),
       days,
       text(b.activity_name),
+      text(b.project_name),
       text(b.organization_name),
       text(b.coordinator_name),
       phone(b.coordinator_phone ?? ""),

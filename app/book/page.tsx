@@ -616,6 +616,7 @@ export default function BookingWizardPage() {
       request_key: formData.request_key,
       room_id: formData.room_id,
       activity_name: formData.activity_name,
+      project_name: formData.project_name.trim() || undefined,
       coordinator_name: formData.coordinator_name,
       coordinator_phone: formData.coordinator_phone,
       coordinator_line_id: formData.coordinator_line_id || undefined,
@@ -812,15 +813,29 @@ export default function BookingWizardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ชื่อกิจกรรม <span className="text-red-500">*</span>
+                  ชื่อกิจกรรม / หัวข้อการประชุม <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="เช่น การสัมมนาเชิงปฏิบัติการการใช้เทคโนโลยี AI"
+                  placeholder="เช่น อบรมการใช้งานระบบ AI"
                   value={formData.activity_name}
                   maxLength={200}
                   onChange={(e) => updateFormData({ activity_name: e.target.value })}
                   aria-required="true"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
+                />
+              </div>
+
+              <div className="sm:col-span-2 space-y-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  ชื่อโครงการ (ถ้ามี)
+                </label>
+                <input
+                  type="text"
+                  placeholder="เช่น โครงการพัฒนาศักยภาพบุคลากร"
+                  value={formData.project_name}
+                  maxLength={200}
+                  onChange={(e) => updateFormData({ project_name: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs"
                 />
               </div>
@@ -1853,6 +1868,9 @@ export default function BookingWizardPage() {
               <div className="p-5 rounded-2xl bg-[#faf7fd] border border-[#e6e2ea] space-y-2">
                 <span className="text-xs font-bold text-[#582c83]">ข้อมูลกิจกรรม</span>
                 <p className="text-sm font-bold text-[#1e1e24]">{formData.activity_name}</p>
+                {formData.project_name.trim() && (
+                  <p className="text-xs text-[#595963]">โครงการ: {formData.project_name}</p>
+                )}
                 <p className="text-xs text-[#595963]">ลักษณะงาน: {formData.meeting_type === "wedding" ? "จัดเลี้ยงและงานแต่งงาน" : formData.meeting_type === "internal" ? "หน่วยงานภายในมหาวิทยาลัย (ฟรี — อยู่ระหว่างการตรวจสอบ)" : "อบรมสัมมนาทั่วไป"}</p>
                 <p className="text-xs text-[#595963]">หน่วยงาน: <span className="font-semibold text-[#1e1e24]">{formData.organization_name}</span></p>
                 <p className="text-xs text-[#595963]">ผู้ประสานงาน: {formData.coordinator_name} (โทร {formData.coordinator_phone})</p>

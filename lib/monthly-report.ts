@@ -37,6 +37,7 @@ export interface ApprovedBookingDetail {
   booking_code: string;
   room_name: string;
   activity_name: string;
+  project_name?: string | null;
   coordinator_name: string;
   coordinator_phone: string;
   attendees_count: number;
@@ -198,6 +199,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
          b.booking_code,
          r.name AS room_name,
          b.activity_name,
+         b.project_name,
          b.coordinator_name,
          b.coordinator_phone,
          b.attendees_count,

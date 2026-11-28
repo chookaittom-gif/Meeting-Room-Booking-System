@@ -53,7 +53,7 @@ test("book: create booking via API succeeds with code", async ({ request }) => {
   expect(body.booking.status).toBe("pending");
 });
 
-test("book: create booking without project_name is accepted (column dropped)", async ({ request }) => {
+test("book: create booking without project_name is accepted (field optional)", async ({ request }) => {
   // Floor7 13:00-15:00 BKK — non-overlapping with the other smoke bookings.
   const base = bookingPayload();
   const withoutProject = {

@@ -230,6 +230,7 @@ export function pendingText(b: BookingWithDetails): string {
     `⏰ เวลา: ${esc(timeStr)}`,
     "",
     detailBlock([
+      ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
       `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
       `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
       `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
@@ -263,6 +264,7 @@ export function approvedText(b: BookingWithDetails): string {
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     "",
     detailBlock([
+      ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
       `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
       ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
       ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),

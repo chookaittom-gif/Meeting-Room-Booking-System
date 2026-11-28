@@ -19,6 +19,7 @@ export function applyAllMigrations(db: D1Database) {
     '0012_add_terms_acceptance.sql',
     '0013_add_status_lookup_attempts.sql',
     '0014_drop_project_name.sql',
+    '0015_readd_project_name_optional.sql',
   ];
   for (const f of files) {
     const fullPath = path.join(migrationsDir, f);

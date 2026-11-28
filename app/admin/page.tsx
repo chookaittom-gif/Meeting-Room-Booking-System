@@ -790,6 +790,9 @@ export default function AdminDashboardPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="md:col-span-2 space-y-2">
                     <h3 className="font-extrabold text-base sm:text-lg text-[#1e1e24]">{b.activity_name}</h3>
+                    {b.project_name && (
+                      <p className="text-xs text-[#595963] font-medium">โครงการ: {b.project_name}</p>
+                    )}
                     <div className="text-xs text-[#1e1e24] font-medium flex flex-wrap items-center gap-3 pt-1">
                       <span className="flex items-center gap-1.5 text-[#582c83] font-bold">
                         <Clock className="w-3.5 h-3.5 text-[#582c83]" />

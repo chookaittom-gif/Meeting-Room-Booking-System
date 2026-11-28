@@ -97,8 +97,15 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(text).not.toContain('วัน)');
       expect(text).not.toContain('ทุกวัน');
       expect(text).not.toContain('90,000');
-      // project_name column dropped (2026-11-28): no โครงการ line should ever appear
+      // project_name is optional: omitted => no โครงการ line
       expect(text).not.toContain('โครงการ:');
+    }
+  });
+
+  it('12.24b Telegram shows the project line when project_name is provided', () => {
+    const withProject = base({ project_name: 'โครงการพัฒนาศักยภาพบุคลากร' });
+    for (const text of [pendingText({ ...withProject, status: 'pending' }), approvedText(withProject)]) {
+      expect(text).toContain('โครงการ: โครงการพัฒนาศักยภาพบุคลากร');
     }
   });
 

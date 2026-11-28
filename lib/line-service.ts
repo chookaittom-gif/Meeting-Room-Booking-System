@@ -8,6 +8,7 @@ export interface BookingWithDetails {
   booking_code: string;
   room_id: string;
   activity_name: string;
+  project_name?: string | null;
   coordinator_name: string;
   coordinator_phone: string;
   coordinator_line_id?: string | null;
@@ -250,6 +251,7 @@ export async function getLineCredentials(): Promise<{ token?: string; groupId?: 
 /** Flex rows for organization + setup / snack times / special diets (no email, address or tax ID). */
 function lineExtraRows(booking: BookingWithDetails): object[] {
   const rows = [
+    ...(booking.project_name ? [{ label: "โครงการ", value: booking.project_name }] : []),
     ...(booking.organization_name ? [{ label: "หน่วยงาน", value: booking.organization_name }] : []),
     ...notificationExtras(booking),
   ];

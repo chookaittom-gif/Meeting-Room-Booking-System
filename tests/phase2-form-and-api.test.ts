@@ -194,14 +194,20 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
     expect(saved?.equipment_needed).toBe(equipmentData);
   });
 
-  it('2.11 should accept payloads without project_name and the column must be gone', async () => {
+  it('2.11 should treat project_name as optional (omitted => NULL column, no derive)', async () => {
     const res = await POST(createRequest(makePayload({ request_key: 'no-project-key-1' })));
     expect(res.status).toBe(200);
-
-    const col = await db.prepare("SELECT name FROM pragma_table_info('bookings') WHERE name = 'project_name'").first<any>();
-    expect(col).toBeNull();
-    const saved = await db.prepare('SELECT activity_name FROM bookings WHERE request_key = ?').bind('no-project-key-1').first<any>();
+    const saved = await db.prepare('SELECT activity_name, project_name FROM bookings WHERE request_key = ?').bind('no-project-key-1').first<any>();
     expect(saved?.activity_name).toBeTruthy();
+    expect(saved?.project_name).toBeNull();
+  });
+
+  it('2.12 should persist an optional project_name when provided', async () => {
+    const res = await POST(createRequest(makePayload({ request_key: 'with-project-key-1', project_name: 'โครงการพัฒนาศักยภาพบุคลากร', room_id: 'floor7' })));
+    expect(res.status).toBe(200);
+    const saved = await db.prepare('SELECT project_name, activity_name FROM bookings WHERE request_key = ?').bind('with-project-key-1').first<any>();
+    expect(saved?.project_name).toBe('โครงการพัฒนาศักยภาพบุคลากร');
+    expect(saved?.activity_name).not.toBe(saved?.project_name);
   });
 
   it('2.10 should format equipment items with quantities for notifications and summary', () => {
