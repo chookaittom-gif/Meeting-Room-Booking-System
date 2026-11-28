@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `e45249fd-9670-43bf-834c-debcc3688ad5` (commit `11572db`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 429a23e9-a3d2-428e-a88c-f8d6a450fbf0` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `30fc47a4-b9b8-4e6d-a004-f4993bf95895` (commit `d9bc758`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback e45249fd-9670-43bf-834c-debcc3688ad5` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,12 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+## 🆕 งานล่าสุด (วันที่ 29 พฤศจิกายน 2569)
+
+### CSV export เพิ่มคอลัมน์เวลาเข้าจัดเตรียม (`d9bc758`; deploy `30fc47a4-b9b8-4e6d-a004-f4993bf95895`; ไม่มี migration)
+
+- ตัดสินใจจาก grill-me (ต่อท้ายงานคอลัมน์ใบกำกับภาษี): CSV = เอกสารประสานงานนอกจอ เหมือนที่ "เวลาเสิร์ฟอาหารว่าง" เคยถูกเพิ่ม จึงเพิ่ม **"เข้าจัดเตรียม"** คอลัมน์เดียวแทรกหลัง "เวลา" — ใช้ `formatSetupTime()` เดิมจาก lib/booking-extras (เตรียมต่างวันกับวันจัดงาน = โชว์วันที่+เวลา, ไม่ได้ระบุ = เซลล์ว่าง กฎ มีค่า→โชว์); ไม่แก้อีก 2 ข้อที่ grill พิจารณา: จองหลายวันมีเวลาเตรียมเฉพาะวันแรก (by design) และป้ายฟอร์ม/หน้าโชว์ใช้คำ "เข้าจัดเตรียม/ซ้อม" สอดคล้องกันอยู่แล้ว (ข้อ "ป้ายไม่ตรง" แรกเริ่มเป็นการอ่านภาพผิด ถอน)
+- ตรวจ: test **247/247** (เพิ่มเคส setup-time alignment + เซลล์ว่างใน booking-csv.test.ts; แก้ assertion 18.7 ใน phase18 ให้รองรับคอลัมน์ใหม่), typecheck, build:worker ผ่าน; rollback `wrangler rollback e45249fd` ไม่ต้องรัน SQL
 
 ### CSV export เพิ่มคอลัมน์ใบกำกับภาษีสำหรับทีมบัญชี (`11572db`; deploy `e45249fd-9670-43bf-834c-debcc3688ad5`; ไม่มี migration)
 
