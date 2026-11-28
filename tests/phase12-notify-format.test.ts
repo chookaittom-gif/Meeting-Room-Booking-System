@@ -125,6 +125,18 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     }
   });
 
+  it('12.26b LINE flex shows the project row only when project_name is provided', () => {
+    const withProject = { ...base(), project_name: 'โครงการพัฒนาศักยภาพบุคลากร' };
+    for (const flex of [buildLinePendingFlexMessage({ ...withProject, status: 'pending' }), buildLineFlexMessage(withProject)]) {
+      // label and value are separate flex text nodes
+      expect(JSON.stringify(flex)).toContain('"โครงการ:"');
+      expect(JSON.stringify(flex)).toContain('โครงการพัฒนาศักยภาพบุคลากร');
+    }
+    for (const flex of [buildLinePendingFlexMessage(base({ status: 'pending' })), buildLineFlexMessage(base())]) {
+      expect(JSON.stringify(flex)).not.toContain('โครงการ:');
+    }
+  });
+
   it('12.27 LINE single-day flex has no multi-day text', () => {
     for (const flex of [buildLinePendingFlexMessage(base({ status: 'pending' })), buildLineFlexMessage(base())]) {
       const json = JSON.stringify(flex);
