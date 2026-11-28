@@ -155,7 +155,7 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
     const multi = lines.find((l) => l.includes('HYPERLINK'))!;
     expect(multi).toContain(`"'=HYPERLINK(""x"")"`);
     expect(multi).toContain('="0891234567"');
-    expect(multi).toContain(`${ymd(nine)},${ymd(nine + DAY)},"09:00-12:00",2,`);
+    expect(multi).toContain(`${ymd(nine)},${ymd(nine + DAY)},"09:00-12:00","",2,`);
     expect(multi).toContain(',18000,');
   });
 

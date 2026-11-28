@@ -28,6 +28,20 @@ describe('booking CSV export', () => {
     expect(row).not.toContain('เช้า 10:00');
   });
 
+  it('setup-time column aligns with its header; blank when the booking has none', () => {
+    const lines = bookingsToCsv([
+      // starts_at 0 = 07:00 Bangkok, so 1 hour earlier is 06:00 the same day (time-only cell)
+      { ...base, setup_starts_at: -3600 },
+    ]).trimEnd().split('\r\n');
+    expect(lines[0]).toContain('เข้าจัดเตรียม');
+    expect(lines[1]).toContain('06:00 น.');
+    expect(lines[0].split(',').length).toBe(lines[1].split(',').length);
+
+    const plain = bookingsToCsv([base]).trimEnd().split('\r\n');
+    expect(plain[1]).not.toContain('06:00');
+    expect(plain[0].split(',').length).toBe(plain[1].split(',').length);
+  });
+
   it('tax-invoice columns are filled only when requested; 13-digit tax ID survives Excel', () => {
     const withInvoice = bookingsToCsv([
       { ...base, invoice_requested: 1, invoice_name: 'บริษัท ทดสอบ', invoice_branch: '00001', invoice_tax_id: '0105536000311', invoice_address: 'ที่อยู่ทดสอบ' },
