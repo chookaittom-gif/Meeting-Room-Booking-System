@@ -322,10 +322,12 @@ export function calculateRoomFee(roomId: string, meetingType: MeetingType): {
 }
 
 // Generate random booking code e.g. BK-202610-A1B2
-export function generateBookingCode(): string {
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
+export function generateBookingCode(now: Date = new Date()): string {
+  // The month in the code must follow Bangkok time (ICT, UTC+7) so it matches
+  // the booking date users see, even when the server runs UTC (Workers).
+  const d = new Date(now.getTime() + 7 * 3600 * 1000);
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let rand = '';
   for (let i = 0; i < 4; i++) {
