@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `2aacb6fd-7a38-46a0-87f2-8d77601a1eac` (commit `ec9216c`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 9a9e2a7b-def2-40c5-b9b5-c7b4e2d80782`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `67f64a9d-2ddc-4999-a2b0-50c77aeb87cd` (commit `a605551`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 2aacb6fd-7a38-46a0-87f2-8d77601a1eac` **+ รัน rollback SQL** `migrations/rollback/0014_rollback_drop_project_name.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### ลบคอลัมน์ project_name ออกจาก D1 schema ทั้งระบบ (`a605551`; deploy `67f64a9d-2ddc-4999-a2b0-50c77aeb87cd`; **มี migration 0014**)
+
+- **เพราะ prod มี 0 การจอง** (ยืนยันด้วย D1 query ก่อนลบ) — ลบคอลัมน์ได้โดยไม่มีข้อมูลสูญเลย ปิดท้ายงานรวมช่องเมื่อเช้า (`ec9216c`) แบบสะอาดสุด: `migration 0014_drop_project_name.sql` (`ALTER TABLE bookings DROP COLUMN project_name`) + rollback recipe ใน `migrations/rollback/` (ADD COLUMN + backfill = activity_name)
+- โค้ดที่ลบครบ 9 จุด: types ×3 interfaces, booking-service (validate + derive + INSERT ×2), admin search columns, CSV (หัวไฟล์ "โครงการ" + คอลัมน์ค่า), Telegram บรรทัด 📁 โครงการ, admin list, report sheet subline, **top_project ของ /report เปลี่ยนมา GROUP BY activity_name** (หัวคอลัมน์ "กิจกรรมที่จองหลัก"), line-service interface
+- tests ล้าง 19 ไฟล์ + test ใหม่ 2 เคส: **2.11** (payload ไม่มี project_name ยังสร้างได้ + assert คอลัมน์หายจาก schema จริง) และ **12.24** เพิ่ม assertion Telegram ห้ามมีบรรทัด "โครงการ:" อีกตลอดไป; e2e smoke = **14 เคส**
+- **ลำดับ deploy ที่เลือก:** deploy worker ใหม่ก่อน → รัน `d1:migrate:remote` ทันที (หน้าต่างที่ create booking พังสั้นสุด ~วินาทีเดียว เพราะ INSERT ใหม่ไม่มี project_name แต่คอลัมน์เก่า NOT NULL ยังอยู่) — ต่างจาก migrate-first ที่จะพังตลอด 1-2 นาทีของ build
+- ตรวจ: test **240/240**, typecheck, build:worker, **e2e 14/14 ผ่าน (~1 นาที)**; prod หลัง deploy: `PRAGMA table_info(bookings)` ไม่มี project_name แล้ว (37 คอลัมน์), / /book /report /stats ทั้งหมด 200
+- หมายเหตุ: ตอนนี้ข้อมูลชื่อกิจกรรมอยู่ที่เดียวจริง ๆ — CSV export ไม่มีคอลัมน์โครงการแล้ว, ค้นหา admin ครอบคลุม activity/coordinator/code
 
 ### รวมช่อง "ชื่อโครงการ/กิจกรรมหลัก" เข้ากับ "ชื่อกิจกรรม" เหลือช่องเดียว (`ec9216c`; deploy `2aacb6fd-7a38-46a0-87f2-8d77601a1eac`; ไม่มี migration)
 
