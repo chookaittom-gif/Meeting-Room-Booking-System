@@ -36,7 +36,6 @@ export async function passwordFingerprint(passwordHash: string): Promise<string>
 
 /** The role an account has, from its database row. */
 export function roleOf(username: string, role?: string | null): 'superadmin' | 'admin' | 'staff' {
-  if (username === 'chookait') return 'superadmin';
   return role === 'superadmin' || role === 'staff' ? role : 'admin';
 }
 
@@ -63,7 +62,7 @@ async function getCryptoKey(secret: string): Promise<CryptoKey> {
 
 export async function createSessionToken(session: Omit<AdminSession, 'exp'>, secret?: string): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + 8 * 60 * 60; // 8 hours
-  const role = session.role || (session.username === 'chookait' ? 'superadmin' : 'admin');
+  const role = session.role || 'admin';
   const payload: AdminSession = { ...session, role, exp };
   const payloadBase64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
 
