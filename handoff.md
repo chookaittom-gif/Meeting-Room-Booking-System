@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `429a23e9-a3d2-428e-a88c-f8d6a450fbf0` (commit `b89308e`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 53762bbf-7f38-4590-ba0a-ad0067d7d132` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `e45249fd-9670-43bf-834c-debcc3688ad5` (commit `11572db`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 429a23e9-a3d2-428e-a88c-f8d6a450fbf0` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### CSV export เพิ่มคอลัมน์ใบกำกับภาษีสำหรับทีมบัญชี (`11572db`; deploy `e45249fd-9670-43bf-834c-debcc3688ad5`; ไม่มี migration)
+
+- ตัดสินใจจาก grill-me: **เพิ่มใบกำกับภาษี** (มี consumer ชัด = ทีมบัญชี, ผู้ดาวน์โหลดเห็นข้อมูลเดียวกันใน modal อยู่แล้ว ความเสี่ยง PII ไม่เพิ่ม) แต่**ไม่เพิ่มคอลัมน์อาหารแพ้** (ทีมจัดเลี้ยงดาวน์โหลด CSV ไม่ได้ตามดีไซน์ route.ts:27 — ดูบนเว็บ/LINE ซึ่งมีอยู่แล้ว) — ถ้าวันหน้าครัวต้องการไฟล์ ให้ทำ export แยกเฉพาะอาหาร ไม่ยัด PII ลงไฟล์เดียวกัน
+- 4 คอลัมน์ใหม่แทรกหลัง "เบอร์โทร": **ต้องการใบกำกับภาษี** (ใช่/ว่าง) · **ชื่อบนใบกำกับภาษี** (รวมสาขา `ชื่อ (สาขา)` แบบเดียวกับ admin modal) · **เลขผู้เสียภาษี** · **ที่อยู่บนใบกำกับภาษี** — ไม่ขอใบกำกับ = ทุกช่องว่าง (มีค่า→โชว์)
+- helper `phone()` ขยายเป็น `digits()` — cell เลขล้วน (เบอร์โทร + เลขภาษี 13 หลัก) ใช้ `="..."` กัน Excel เปลี่ยนเป็น scientific notation; DB เก็บ tax_id เลขล้วนอยู่แล้ว (booking-service.ts:258)
+- ตรวจ: test **246/246** (เพิ่มเคส invoice ครบ/ไม่ขอ/เลข 13 หลักรอด Excel + alignment), typecheck, build:worker ผ่าน; rollback `wrangler rollback 429a23e9` ไม่ต้องรัน SQL
 
 ### ผู้จองเห็นรายการอาหารย้อนหลังบน /status + CSV มีคอลัมน์เวลาเสิร์ฟ (`b89308e`; deploy `429a23e9-a3d2-428e-a88c-f8d6a450fbf0`; ไม่มี migration)
 
