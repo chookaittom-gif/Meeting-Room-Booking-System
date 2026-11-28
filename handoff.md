@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `67f64a9d-2ddc-4999-a2b0-50c77aeb87cd` (commit `a605551`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 2aacb6fd-7a38-46a0-87f2-8d77601a1eac` **+ รัน rollback SQL** `migrations/rollback/0014_rollback_drop_project_name.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `53762bbf-7f38-4590-ba0a-ad0067d7d132` (commit `f98006f`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 67f64a9d-2ddc-4999-a2b0-50c77aeb87cd` **+ รัน rollback SQL** `migrations/rollback/0015_rollback_readd_project_name_optional.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### เพิ่มช่อง "ชื่อโครงการ (ถ้ามี)" กลับเป็น optional แสดงผลตรงกันทุกช่องทาง (`f98006f`; deploy `53762bbf-7f38-4590-ba0a-ad0067d7d132`; **มี migration 0015**)
+
+- สเปคจากผู้ใช้: **ชื่อกิจกรรม / หัวข้อการประชุม** (จำเป็น, placeholder "เช่น อบรมการใช้งานระบบ AI") + **ชื่อโครงการ (ถ้ามี)** (ไม่บังคับ, placeholder "เช่น โครงการพัฒนาศักยภาพบุคลากร") — ย้อนการลบของเช้า (`a605551`) แต่เป็น nullable ไม่ใช่ NOT NULL
+- **migration 0015**: `ALTER TABLE bookings ADD COLUMN project_name TEXT` (nullable) — เข้ากันได้กับโค้ดเก่า จึง** migrate ก่อน deploy = หน้าต่างพังศูนย์วินาที** (ต่างจากครั้งลบคอลัมน์ที่ต้อง deploy ก่อน)
+- **กฎแสดงผลเดียวทุกจุด: "มีค่า → โชว์, ว่าง → ซ่อน"** — ครั้งแรกที่ **LINE flex card โชว์โครงการ** (แถวเดียวใน `lineExtraRows` ครอบทั้ง pending + approved card), Telegram ×2 จุด, admin list, /report แถวรายจอง, ขั้น 5, CSV (ค่าว่างได้); admin search ครอบคลุม project_name อีกครั้ง
+- tests 242/242 (ใหม่: 2.11 optional→NULL, 2.12 กรอกแล้วเก็บจริงไม่ derive, 12.24b Telegram โชว์เมื่อมีค่า), typecheck, build:worker, **e2e 14/14**; prod ยืนยัน `PRAGMA` พบคอลัมน์ + chunk /book มี label ใหม่ทั้งคู่ (HTTP 200)
+- skills: ติดตั้ง `ponytail` (DietrichGebert) แบบ scoped ที่ `.agents/skills/ponytail` + symlink ใน `.zcode/skills` — ใช้โหมด lazy-senior ทำงานนี้
 
 ### ลบคอลัมน์ project_name ออกจาก D1 schema ทั้งระบบ (`a605551`; deploy `67f64a9d-2ddc-4999-a2b0-50c77aeb87cd`; **มี migration 0014**)
 
