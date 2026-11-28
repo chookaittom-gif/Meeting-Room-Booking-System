@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `9a9e2a7b-def2-40c5-b9b5-c7b4e2d80782` (commit `8f3f373`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback bc82722c-ca01-4df6-8f65-45fbfec2af87`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `2aacb6fd-7a38-46a0-87f2-8d77601a1eac` (commit `ec9216c`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 9a9e2a7b-def2-40c5-b9b5-c7b4e2d80782`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 28 พฤศจิกายน 2569)
+
+### รวมช่อง "ชื่อโครงการ/กิจกรรมหลัก" เข้ากับ "ชื่อกิจกรรม" เหลือช่องเดียว (`ec9216c`; deploy `2aacb6fd-7a38-46a0-87f2-8d77601a1eac`; ไม่มี migration)
+
+- ฟอร์ม /book ขั้น 1 เหลือช่องเดียว (ชื่อกิจกรรม) — ลบช่องชื่อโครงการ + validation ทั้ง client/server ออก; server เติม `project_name = activity_name` อัตโนมัติเมื่อไม่ส่งหรือค่าว่าง (`validateBookingPayload` ใน `lib/booking-service.ts`) → คอลัมน์ `bookings.project_name` ยัง NOT NULL, CSV export และ top_project ใน /report ทำงานต่อได้ทันที ไม่ต้อง migration (คอลัมน์ถูกเก็บไว้ — วันหน้าจะเปิดช่องแยกโครงการหลักกลับมาได้เสมอ)
+- ซ่อนบรรทัด "โครงการ:" ที่ซ้ำกับชื่อกิจกรรมในหน้า admin (แสดงเฉพาะเมื่อค่าต่าง — เงื่อนไขเดียวกับที่ `MonthlyReportSheet` ทำอยู่แล้ว) และ Telegram alert ใช้เงื่อนไขเดียวกัน; เปลี่ยนหัวตาราง /report "โครงการที่จองหลัก" → "กิจกรรมที่จองหลัก" (ค่า top_project ตอนนี้ = ชื่อกิจกรรมที่พบบ่อยสุดของเดือนนั้น)
+- เพิ่ม test: unit 2.11 (payload ไม่ส่ง/ส่งค่าว่าง → ตรวจจาก DB ว่า project_name = activity_name) + เคส e2e smoke ใหม่ (API ไม่ส่ง project_name ได้ 200 — suite รวม 14 เคส, ยังไม่รัน `test:e2e` ในรอบนี้)
+- ตรวจ: test **240/240** ผ่าน, typecheck สะอาด, build:worker สำเร็จ; หลัง deploy ยืนยัน prod chunk ของ `/book` ไม่มี label "ชื่อโครงการ/กิจกรรมหลัก" และ placeholder เก่าแล้ว (HTTP 200)
 
 ### ปิดช่องโหว่ deps + สิทธิ์ยึดฐานข้อมูลเป็นตัวตัดสินเดียว (`53a97ef`; deploy `bc82722c-ca01-4df6-8f65-45fbfec2af87`; ไม่มี migration)
 
