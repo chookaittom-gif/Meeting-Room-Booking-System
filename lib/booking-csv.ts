@@ -1,4 +1,5 @@
 import { groupFoodTotal } from "@/lib/day-menu";
+import { formatSnackTimes } from "@/lib/booking-extras";
 import { bookingGrandTotal, formatCateringText } from "@/lib/line-service";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -10,7 +11,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const HEADERS = [
   "รหัสจอง", "สถานะ", "ห้อง", "วันที่เริ่ม", "วันที่สิ้นสุด", "เวลา", "จำนวนวัน", "ชื่อกิจกรรม", "โครงการ",
-  "หน่วยงาน", "ผู้ประสานงาน", "เบอร์โทร", "รายการอาหาร", "ค่าอาหาร (บาท)", "ค่าห้อง (บาท)", "ยอดรวม (บาท)",
+  "หน่วยงาน", "ผู้ประสานงาน", "เบอร์โทร", "รายการอาหาร", "เวลาเสิร์ฟอาหารว่าง", "ค่าอาหาร (บาท)", "ค่าห้อง (บาท)", "ยอดรวม (บาท)",
 ];
 
 /** Quoted text cell. A leading = + - @ would run as a formula in Excel, so it gets an apostrophe. */
@@ -45,6 +46,7 @@ export function bookingsToCsv(bookings: any[]): string {
       text(b.coordinator_name),
       phone(b.coordinator_phone ?? ""),
       text(formatCateringText(b)),
+      text(formatSnackTimes(b)),
       groupFoodTotal(b),
       (b.room_fee_thb ?? 0) * days,
       bookingGrandTotal(b),

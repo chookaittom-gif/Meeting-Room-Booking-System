@@ -1,6 +1,6 @@
 import type { BookingRecord } from './types';
 import { baseBookingCode } from './types';
-import { attachGroupMenus } from './line-service';
+import { attachGroupMenus, formatCateringText, type DayMenu } from './line-service';
 import { formatSnackTimes } from './booking-extras';
 import { hashClientKey, releaseAttempt, takeAttempt } from './rate-limit';
 
@@ -22,6 +22,7 @@ export interface PublicBookingStatus {
   ends_at: number;
   setup_starts_at: number | null;
   snack_times: string | null; // pre-formatted; extra_details (diet/allergy) is never exposed here
+  catering_items: string | null; // pre-formatted item list; null when the booking has no food order
   days_total: number;
   room_fee_total_thb: number;
   food_total_thb: number;
@@ -77,7 +78,7 @@ export async function lookupBookingStatus(
   await releaseAttempt(db, perCode);
 
   const days = row.days_total && row.days_total > 1 ? row.days_total : 1;
-  const grouped: { id: string; days_total?: number; booking_group_id?: string | null; group_food_total_thb?: number } = { ...row };
+  const grouped: { id: string; days_total?: number; booking_group_id?: string | null; group_food_total_thb?: number; day_menus?: DayMenu[] } = { ...row };
   try {
     await attachGroupMenus(db, grouped);
   } catch {
@@ -85,6 +86,18 @@ export async function lookupBookingStatus(
   }
   const foodTotal = grouped.group_food_total_thb ?? row.total_price_thb * days;
   const roomFeeTotal = (row.room_fee_thb ?? 0) * days;
+
+  // Day-1 items always fetched: multi-day with identical menus falls back to the items path in formatCateringText
+  const day1Items = (
+    await db
+      .prepare('SELECT item_name, quantity FROM booking_items WHERE booking_id = ?')
+      .bind(row.id)
+      .all<{ item_name: string; quantity: number }>()
+  ).results ?? [];
+  const cateringItems =
+    foodTotal > 0
+      ? formatCateringText({ items: day1Items, day_menus: grouped.day_menus, days_total: days })
+      : null;
 
   let rejectReason: string | null = null;
   if (row.status === 'rejected') {
@@ -106,6 +119,7 @@ export async function lookupBookingStatus(
       ends_at: row.ends_at,
       setup_starts_at: row.setup_starts_at ?? null,
       snack_times: formatSnackTimes(row),
+      catering_items: cateringItems,
       days_total: days,
       room_fee_total_thb: roomFeeTotal,
       food_total_thb: foodTotal,

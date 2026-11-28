@@ -178,4 +178,14 @@ describe('Phase 17: public booking status lookup', () => {
     expect(results.some((r) => r.key.startsWith('ip:') && !r.key.includes('203.0.113.77'))).toBe(true);
     expect(results.some((r) => r.key === `code:${b.booking_code}`)).toBe(true);
   });
+
+  it('17.10 shows the food item list; a booking without food returns null', async () => {
+    const withFood = await make();
+    const a = ((await (await lookup({ code: withFood.booking_code, phone_last4: LAST4 })).json()) as any).booking;
+    expect(a.catering_items).toMatch(/\(2 ชุด\)/);
+
+    const noFood = await make({ items: [], starts_at: nine + 86400 * 3, ends_at: nine + 86400 * 3 + 3 * H });
+    const b = ((await (await lookup({ code: noFood.booking_code, phone_last4: LAST4 })).json()) as any).booking;
+    expect(b.catering_items).toBeNull();
+  });
 });
