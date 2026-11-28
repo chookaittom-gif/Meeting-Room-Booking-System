@@ -37,7 +37,6 @@ export interface ApprovedBookingDetail {
   booking_code: string;
   room_name: string;
   activity_name: string;
-  project_name: string;
   coordinator_name: string;
   coordinator_phone: string;
   attendees_count: number;
@@ -104,10 +103,10 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
       `SELECT b.room_id,
               COUNT(DISTINCT COALESCE(b.booking_group_id, b.id)) AS cnt,
               SUM(b.ends_at - b.starts_at) AS secs,
-              (SELECT b2.project_name FROM bookings b2
+              (SELECT b2.activity_name FROM bookings b2
                WHERE b2.room_id = b.room_id AND b2.status = 'approved'
                  AND b2.starts_at >= ? AND b2.starts_at < ?
-               GROUP BY b2.project_name ORDER BY COUNT(*) DESC LIMIT 1) AS top_project
+               GROUP BY b2.activity_name ORDER BY COUNT(*) DESC LIMIT 1) AS top_project
        FROM bookings b
        WHERE b.status = 'approved' AND b.starts_at >= ? AND b.starts_at < ?
        GROUP BY b.room_id`
@@ -199,7 +198,6 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
          b.booking_code,
          r.name AS room_name,
          b.activity_name,
-         b.project_name,
          b.coordinator_name,
          b.coordinator_phone,
          b.attendees_count,

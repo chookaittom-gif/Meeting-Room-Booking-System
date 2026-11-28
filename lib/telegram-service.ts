@@ -230,7 +230,6 @@ export function pendingText(b: BookingWithDetails): string {
     `⏰ เวลา: ${esc(timeStr)}`,
     "",
     detailBlock([
-      ...(b.project_name && b.project_name !== b.activity_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
       `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
       `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
       `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,

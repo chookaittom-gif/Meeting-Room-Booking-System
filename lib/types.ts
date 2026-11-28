@@ -147,7 +147,6 @@ export interface CreateBookingPayload {
   request_key: string;
   room_id: string;
   activity_name: string;
-  project_name?: string;
   coordinator_name: string;
   coordinator_phone: string;
   coordinator_line_id?: string;
@@ -213,7 +212,6 @@ export interface BookingRecord {
   booking_code: string;
   room_id: string;
   activity_name: string;
-  project_name: string;
   coordinator_name: string;
   coordinator_phone: string;
   coordinator_line_id: string | null;

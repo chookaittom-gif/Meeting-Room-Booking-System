@@ -148,7 +148,6 @@ describe('Phase 11: Staff (Catering / Read-Only) Role & Permissions', () => {
       request_key: 'req-catering-test-1',
       room_id: 'floor7',
       activity_name: 'อบรมเชิงปฏิบัติการพร้อมอาหารกลางวัน',
-      project_name: 'โครงการศูนย์อาหาร',
       coordinator_name: 'อาจารย์สุดา',
       coordinator_phone: '0812345678',
       meeting_type: 'seminar',

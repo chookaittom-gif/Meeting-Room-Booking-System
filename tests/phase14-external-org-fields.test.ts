@@ -37,7 +37,6 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'สัมมนาเครือข่าย',
-    project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงาน',
     coordinator_phone: '0891234567',
     organization_name: 'สำนักงานสาธารณสุขจังหวัดลำปาง', accept_terms: true,

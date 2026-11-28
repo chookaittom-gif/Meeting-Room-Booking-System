@@ -19,10 +19,10 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     const insert = (id: string, setup: number | null) =>
       db.prepare(`
         INSERT INTO bookings (
-          id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone,
+          id, request_key, booking_code, room_id, activity_name, coordinator_name, coordinator_phone,
           meeting_type, attendees_count, staff_count, table_layout,
           starts_at, ends_at, setup_starts_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
-        ) VALUES (?, ?, ?, 'floor7', 'a', 'p', 'c', '0812345678', 'seminar', 10, 0, 'classroom', ?, ?, ?, 'approved', 0, 0, 0, 1730000000, 1730000000)
+        ) VALUES (?, ?, ?, 'floor7', 'a', 'c', '0812345678', 'seminar', 10, 0, 'classroom', ?, ?, ?, 'approved', 0, 0, 0, 1730000000, 1730000000)
       `).bind(id, `rk_${id}`, `BK-${id}`, startsAt + (id === 's2' ? 86400 : 0), endsAt + (id === 's2' ? 86400 : 0), setup).run();
     await insert('s1', startsAt - 2 * 3600);
     await insert('s2', null);
@@ -38,13 +38,13 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     await db.prepare(`
       INSERT INTO bookings (
         id, request_key, booking_code, room_id,
-        activity_name, project_name, coordinator_name, coordinator_phone,
+        activity_name, coordinator_name, coordinator_phone,
         meeting_type, attendees_count, staff_count, table_layout,
         starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb,
         created_at, updated_at
       ) VALUES (
         'b1', 'rk_1', 'BK-001', 'floor7',
-        'สัมมนาการสอน', 'โครงการพัฒนาครู', 'ดร.สมชาย', '0812345678',
+        'สัมมนาการสอน', 'ดร.สมชาย', '0812345678',
         'seminar', 50, 2, 'classroom',
         ?, ?, 'approved', 10000, 30000, 15000,
         1730000000, 1730000000
@@ -62,13 +62,13 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     await db.prepare(`
       INSERT INTO bookings (
         id, request_key, booking_code, room_id,
-        activity_name, project_name, coordinator_name, coordinator_phone,
+        activity_name, coordinator_name, coordinator_phone,
         meeting_type, attendees_count, staff_count, table_layout,
         starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb,
         created_at, updated_at
       ) VALUES (
         'b2', 'rk_2', 'BK-002', 'floor2',
-        'งานเลี้ยงอบรม', 'โครงการบริการวิชาการ', 'อ.สุดา', '0898765432',
+        'งานเลี้ยงอบรม', 'อ.สุดา', '0898765432',
         'small_group', 20, 1, 'ushape',
         ?, ?, 'approved', 3000, 10000, 5000,
         1730000000, 1730000000
@@ -85,13 +85,13 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     await db.prepare(`
       INSERT INTO bookings (
         id, request_key, booking_code, room_id,
-        activity_name, project_name, coordinator_name, coordinator_phone,
+        activity_name, coordinator_name, coordinator_phone,
         meeting_type, attendees_count, staff_count, table_layout,
         starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb,
         created_at, updated_at
       ) VALUES (
         'b3', 'rk_3', 'BK-003', 'floor7',
-        'งานรออนุมัติ', 'โครงการพิเศษ', 'นายทดสอบ', '0800000000',
+        'งานรออนุมัติ', 'นายทดสอบ', '0800000000',
         'seminar', 100, 5, 'theater',
         ?, ?, 'pending', 20000, 30000, 15000,
         1730000000, 1730000000
@@ -109,13 +109,13 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     await db.prepare(`
       INSERT INTO bookings (
         id, request_key, booking_code, room_id,
-        activity_name, project_name, coordinator_name, coordinator_phone,
+        activity_name, coordinator_name, coordinator_phone,
         meeting_type, attendees_count, staff_count, table_layout,
         starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb,
         created_at, updated_at
       ) VALUES (
         'b4', 'rk_4', 'BK-004', 'floor2',
-        'งานยกเลิก', 'โครงการยกเลิก', 'นายยกเลิก', '0811111111',
+        'งานยกเลิก', 'นายยกเลิก', '0811111111',
         'seminar', 30, 1, 'classroom',
         ?, ?, 'cancelled', 4500, 10000, 5000,
         1730000000, 1730000000
@@ -177,13 +177,13 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     await db.prepare(`
       INSERT INTO bookings (
         id, request_key, booking_code, room_id,
-        activity_name, project_name, coordinator_name, coordinator_phone,
+        activity_name, coordinator_name, coordinator_phone,
         meeting_type, attendees_count, staff_count, table_layout,
         starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb,
         created_at, updated_at
       ) VALUES (
         'b_int', 'rk_int', 'BK-INT', 'floor7',
-        'ประชุมสภาอาจารย์', 'กิจกรรมภายใน', 'ดร.สมชาย', '0812345678',
+        'ประชุมสภาอาจารย์', 'ดร.สมชาย', '0812345678',
         'internal', 40, 2, 'classroom',
         ?, ?, 'approved', 0, 0, 0,
         1730000000, 1730000000

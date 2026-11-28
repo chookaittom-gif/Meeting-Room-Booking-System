@@ -34,7 +34,6 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'อบรม',
-    project_name: 'โครงการ',
     coordinator_name: 'สุดา',
     coordinator_phone: '0891234567',
     meeting_type: 'seminar',
@@ -56,9 +55,9 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
       const start = nine - (i + 10) * DAY;
       await db
         .prepare(
-          `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name,
+          `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, coordinator_name,
              coordinator_phone, meeting_type, attendees_count, table_layout, starts_at, ends_at, status, created_at, updated_at)
-           VALUES (?, ?, ?, 'floor2', 'เก่า', 'โครงการ', 'ผู้จอง', '0800000000', 'seminar', 10, 'classroom', ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, 'floor2', 'เก่า', 'ผู้จอง', '0800000000', 'seminar', 10, 'classroom', ?, ?, ?, ?, ?)`
         )
         .bind(id, id, `CODE-${id}`, start, start + H, status, 1000 + i, 1000 + i)
         .run();

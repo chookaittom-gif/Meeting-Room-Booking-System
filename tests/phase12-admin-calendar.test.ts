@@ -22,7 +22,6 @@ describe('Phase 12: admin list and public calendar with multi-day bookings', () 
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'อบรมหลายวัน',
-    project_name: 'โครงการ',
     coordinator_name: 'สุดา',
     coordinator_phone: '0891234567',
     meeting_type: 'seminar',

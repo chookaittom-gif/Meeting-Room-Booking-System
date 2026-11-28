@@ -36,11 +36,11 @@ describe('Phase 8: Public Booking Statistics (aggregate, no auth, no PII)', () =
       .prepare(
         `INSERT INTO bookings (
            id, request_key, booking_code, room_id,
-           activity_name, project_name, coordinator_name, coordinator_phone,
+           activity_name, coordinator_name, coordinator_phone,
            meeting_type, attendees_count, staff_count, table_layout,
            vvip_seats, vip_seats, starts_at, ends_at, status, total_price_thb,
            created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         row.id,
@@ -48,7 +48,6 @@ describe('Phase 8: Public Booking Statistics (aggregate, no auth, no PII)', () =
         `BK-TEST-${row.id.toUpperCase()}`,
         row.room_id,
         'กิจกรรมทดสอบสถิติ',
-        'โครงการทดสอบ',
         'อาจารย์สุดา รักเรียน',
         '0891234567',
         'seminar',

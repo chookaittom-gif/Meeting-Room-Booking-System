@@ -32,9 +32,9 @@ function buildWhere(params: URLSearchParams, withStatus: boolean) {
   const search = params.get("search")?.trim();
   if (search) {
     // instr, not LIKE: D1 rejects LIKE patterns over 50 bytes (about 16 Thai characters).
-    const columns = ["b.activity_name", "b.project_name", "b.coordinator_name", "b.booking_code"];
+    const columns = ["b.activity_name", "b.coordinator_name", "b.booking_code"];
     sql += ` AND (${columns.map((c) => `instr(lower(${c}), lower(?)) > 0`).join(" OR ")})`;
-    bindings.push(search, search, search, search);
+    bindings.push(search, search, search);
   }
   // Date of room use: a multi-day group matches when any of its days is in the range.
   const from = bangkokDayStart(params.get("from"));

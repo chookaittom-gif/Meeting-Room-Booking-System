@@ -29,7 +29,6 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
       request_key: crypto.randomUUID(),
       room_id: 'floor2',
       activity_name: 'อบรมเชิงปฏิบัติการพัฒนาทักษะดิจิทัล',
-      project_name: 'โครงการยกระดับการศึกษา ศูนย์การศึกษาลำปาง',
       coordinator_name: 'อาจารย์สุดา รักเรียน',
       organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
       coordinator_phone: '0891234567',
@@ -195,17 +194,14 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
     expect(saved?.equipment_needed).toBe(equipmentData);
   });
 
-  it('2.11 should derive project_name from activity_name when omitted or blank', async () => {
-    const res = await POST(createRequest(makePayload({ request_key: 'no-project-key-1', project_name: undefined })));
+  it('2.11 should accept payloads without project_name and the column must be gone', async () => {
+    const res = await POST(createRequest(makePayload({ request_key: 'no-project-key-1' })));
     expect(res.status).toBe(200);
-    const saved = await db.prepare('SELECT activity_name, project_name FROM bookings WHERE request_key = ?').bind('no-project-key-1').first<any>();
-    expect(saved?.project_name).toBe(saved?.activity_name);
 
-    const blank = makePayload({ request_key: 'blank-project-key-1', project_name: '   ', room_id: 'floor7' });
-    const res2 = await POST(createRequest(blank));
-    expect(res2.status).toBe(200);
-    const saved2 = await db.prepare('SELECT project_name FROM bookings WHERE request_key = ?').bind('blank-project-key-1').first<any>();
-    expect(saved2?.project_name).toBe(blank.activity_name);
+    const col = await db.prepare("SELECT name FROM pragma_table_info('bookings') WHERE name = 'project_name'").first<any>();
+    expect(col).toBeNull();
+    const saved = await db.prepare('SELECT activity_name FROM bookings WHERE request_key = ?').bind('no-project-key-1').first<any>();
+    expect(saved?.activity_name).toBeTruthy();
   });
 
   it('2.10 should format equipment items with quantities for notifications and summary', () => {

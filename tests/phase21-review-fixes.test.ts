@@ -43,11 +43,11 @@ const seedBooking = async (db: D1Database, row: SeedRow) => {
     .prepare(
       `INSERT INTO bookings (
          id, request_key, booking_code, room_id,
-         activity_name, project_name, coordinator_name, coordinator_phone,
+         activity_name, coordinator_name, coordinator_phone,
          meeting_type, attendees_count, staff_count, table_layout,
          vvip_seats, vip_seats, starts_at, ends_at, status, total_price_thb,
          created_at, updated_at, booking_group_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       row.id,
@@ -55,7 +55,6 @@ const seedBooking = async (db: D1Database, row: SeedRow) => {
       `BK-TEST-${row.id.toUpperCase()}`,
       row.roomId,
       'กิจกรรมทดสอบ',
-      'โครงการทดสอบ',
       'ผู้ประสานงานทดสอบ',
       '0891234567',
       'seminar',
@@ -139,7 +138,6 @@ describe('Phase 21: review fixes', () => {
       request_key: 'rk_shape',
       room_id: 'floor2',
       activity_name: 'ทดสอบผังโต๊ะ',
-      project_name: 'โครงการทดสอบ',
       coordinator_name: 'ผู้ประสานงาน',
       coordinator_phone: '0812345678',
       meeting_type: 'seminar',

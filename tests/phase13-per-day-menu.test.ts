@@ -31,7 +31,6 @@ describe('Phase 13: per-day food menus on multi-day bookings', () => {
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'อบรมหลายวัน',
-    project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงาน',
     organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
     coordinator_phone: '0891234567',

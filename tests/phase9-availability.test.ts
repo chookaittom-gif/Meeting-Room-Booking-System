@@ -28,7 +28,6 @@ describe('Phase 9: overlap details and availability', () => {
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'กิจกรรมลับห้ามเปิดเผย',
-    project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงานลับ',
     organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
     coordinator_phone: '0891234567',

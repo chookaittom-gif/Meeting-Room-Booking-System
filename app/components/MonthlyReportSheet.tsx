@@ -351,11 +351,6 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   <td style={tdStyle}>{b.room_name}</td>
                   <td style={tdStyle}>
                     <div className="font-bold">{b.activity_name}</div>
-                    {b.project_name && b.project_name !== b.activity_name && (
-                      <div style={{ color: "#555" }}>
-                        โครงการ: {b.project_name}
-                      </div>
-                    )}
                     <div style={{ color: "#666" }}>
                       รหัส: {baseBookingCode(b.booking_code)}{b.days_total > 1 ? ` (วันที่ ${b.day_index}/${b.days_total})` : ""}
                     </div>

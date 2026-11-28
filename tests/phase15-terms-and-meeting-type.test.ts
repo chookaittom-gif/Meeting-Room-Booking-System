@@ -26,7 +26,6 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'สัมมนาเครือข่าย',
-    project_name: 'โครงการ',
     coordinator_name: 'ผู้ประสานงาน',
     coordinator_phone: '0891234567',
     organization_name: 'หน่วยงานทดสอบ',

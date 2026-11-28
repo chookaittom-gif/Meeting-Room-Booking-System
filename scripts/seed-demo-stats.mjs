@@ -41,7 +41,7 @@ for (const [y, m, approved, pending, rejected, cancelled] of months) {
     const starts = Math.floor(Date.UTC(y, m - 1, day, hourUtc, 0, 0) / 1000);
     const ends = starts + hours * 3600;
     const attendees = 20 + (n * 7) % 200;
-    const stmt = `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone, meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats, starts_at, ends_at, status, total_price_thb, created_at, updated_at) VALUES ('${id}', '${id}_rk', 'BK-DEMO-${String(n).padStart(3, "0")}', '${room}', 'กิจกรรมตัวอย่างสำหรับสถิติ (Demo)', 'โครงการตัวอย่าง (Demo)', 'DEMO-STATS', '0000000000', 'seminar', ${attendees}, 2, 'theater', 0, 0, ${starts}, ${ends}, '${status}', 0, ${starts - 5 * 86400}, ${starts - 5 * 86400});`;
+    const stmt = `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, coordinator_name, coordinator_phone, meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats, starts_at, ends_at, status, total_price_thb, created_at, updated_at) VALUES ('${id}', '${id}_rk', 'BK-DEMO-${String(n).padStart(3, "0")}', '${room}', 'กิจกรรมตัวอย่างสำหรับสถิติ (Demo)', 'DEMO-STATS', '0000000000', 'seminar', ${attendees}, 2, 'theater', 0, 0, ${starts}, ${ends}, '${status}', 0, ${starts - 5 * 86400}, ${starts - 5 * 86400});`;
     stmts.push(stmt);
     // attach catering items to most approved bookings
     if (status === "approved" && n % 2 === 0) {

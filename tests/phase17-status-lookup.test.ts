@@ -35,7 +35,6 @@ describe('Phase 17: public booking status lookup', () => {
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'สัมมนาเครือข่าย',
-    project_name: 'โครงการลับ',
     coordinator_name: 'ชื่อลับ นามสกุลลับ',
     coordinator_phone: PHONE,
     coordinator_email: 'secret@example.go.th',
@@ -93,7 +92,7 @@ describe('Phase 17: public booking status lookup', () => {
     expect(data.booking.food_total_thb).toBe(b.total_price_thb);
     expect(data.booking.grand_total_thb).toBe(15000 + b.total_price_thb);
     const raw = JSON.stringify(data);
-    for (const secret of ['ชื่อลับ', PHONE, 'secret@example', 'secret-line', 'หน่วยงานลับ', 'ที่อยู่ลับ', TAX_ID, 'โครงการลับ']) {
+    for (const secret of ['ชื่อลับ', PHONE, 'secret@example', 'secret-line', 'หน่วยงานลับ', 'ที่อยู่ลับ', TAX_ID]) {
       expect(raw).not.toContain(secret);
     }
   });

@@ -24,7 +24,6 @@ const payload = (o: Record<string, unknown> = {}): CreateBookingPayload =>
     request_key: crypto.randomUUID(),
     room_id: 'floor2',
     activity_name: 'อบรม',
-    project_name: 'โครงการ',
     coordinator_name: 'สุดา',
     coordinator_phone: '0891234567',
     meeting_type: 'seminar',
@@ -73,9 +72,9 @@ describe('Phase 19: review fixes (calendar, multi-day setup, validation, atomic 
       const start = nine - (i + 40) * DAY;
       await db
         .prepare(
-          `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name,
+          `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, coordinator_name,
              coordinator_phone, meeting_type, attendees_count, table_layout, starts_at, ends_at, status, created_at, updated_at)
-           VALUES (?, ?, ?, 'floor2', 'เก่า', 'p', 'c', '0800000000', 'seminar', 10, 'classroom', ?, ?, 'cancelled', 1, 1)`
+           VALUES (?, ?, ?, 'floor2', 'เก่า', 'c', '0800000000', 'seminar', 10, 'classroom', ?, ?, 'cancelled', 1, 1)`
         )
         .bind(`o${i}`, `o${i}`, `O${i}`, start, start + H)
         .run();
@@ -113,7 +112,6 @@ describe('Phase 19: review fixes (calendar, multi-day setup, validation, atomic 
       { ends_at: 'later' },
       { activity_name: 42 },
       { activity_name: 'x'.repeat(201) },
-      { project_name: 'x'.repeat(201) },
       { coordinator_name: 'x'.repeat(201) },
       { coordinator_phone: 891234567 },
       { coordinator_line_id: 'x'.repeat(101) },

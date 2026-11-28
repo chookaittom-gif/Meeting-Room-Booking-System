@@ -49,7 +49,6 @@ function validateShape(payload: CreateBookingPayload) {
   const text: [unknown, string, number][] = [
     [payload.request_key, 'request_key', 100],
     [payload.activity_name, 'ชื่อกิจกรรม', 200],
-    [payload.project_name, 'ชื่อโครงการ', 200],
     [payload.coordinator_name, 'ชื่อผู้ประสานงาน', 200],
     [payload.coordinator_phone, 'เบอร์โทรศัพท์', 20],
     [payload.coordinator_line_id, 'LINE ID', 100],
@@ -102,9 +101,6 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
   if (!payload.activity_name?.trim()) {
     throw new ValidationError('จำเป็นต้องระบุชื่อกิจกรรม');
   }
-  // The form merged project_name into activity_name (2026-11): derive it when missing
-  // so the DB column, report rollup and CSV stay populated.
-  payload.project_name = payload.project_name?.trim() || payload.activity_name;
   if (!payload.coordinator_name?.trim()) {
     throw new ValidationError('จำเป็นต้องระบุชื่อผู้ประสานงาน');
   }
@@ -374,13 +370,13 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
   const insertBookingQuery = `
     INSERT INTO bookings (
       id, request_key, booking_code, room_id,
-      activity_name, project_name, coordinator_name, coordinator_phone, coordinator_line_id,
+      activity_name, coordinator_name, coordinator_phone, coordinator_line_id,
       meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
       equipment_needed,
       starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
       ${EXTRA_COLUMNS}
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
     WHERE NOT EXISTS (
       SELECT 1 FROM bookings
       WHERE room_id = ?
@@ -397,7 +393,6 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     bookingCode,
     payload.room_id,
     payload.activity_name,
-    payload.project_name,
     payload.coordinator_name,
     payload.coordinator_phone.replace(/[-\s]/g, ''),
     payload.coordinator_line_id || null,
@@ -511,14 +506,14 @@ async function createMultiDayBooking(
   const insertSql = `
     INSERT INTO bookings (
       id, request_key, booking_code, room_id,
-      activity_name, project_name, coordinator_name, coordinator_phone, coordinator_line_id,
+      activity_name, coordinator_name, coordinator_phone, coordinator_line_id,
       meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
       equipment_needed,
       starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
       booking_group_id, day_index, days_total,
       ${EXTRA_COLUMNS}
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
     WHERE NOT EXISTS (
       SELECT 1 FROM bookings
       WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
@@ -537,7 +532,6 @@ async function createMultiDayBooking(
       i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
       payload.room_id,
       payload.activity_name,
-      payload.project_name,
       payload.coordinator_name,
       payload.coordinator_phone.replace(/[-\s]/g, ''),
       payload.coordinator_line_id || null,

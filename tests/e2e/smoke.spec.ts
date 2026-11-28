@@ -15,7 +15,6 @@ function bookingPayload() {
     request_key: crypto.randomUUID(),
     room_id: "floor2",
     activity_name: "E2E Smoke Test อบรมพัฒนาทักษะดิจิทัล",
-    project_name: "โครงการทดสอบระบบ E2E",
     coordinator_name: "ผู้ประสานงานทดสอบ E2E",
     organization_name: "หน่วยงานทดสอบ E2E",
     accept_terms: true,
@@ -54,16 +53,15 @@ test("book: create booking via API succeeds with code", async ({ request }) => {
   expect(body.booking.status).toBe("pending");
 });
 
-test("book: create booking without project_name is accepted (merged into activity)", async ({ request }) => {
+test("book: create booking without project_name is accepted (column dropped)", async ({ request }) => {
   // Floor7 13:00-15:00 BKK — non-overlapping with the other smoke bookings.
   const base = bookingPayload();
-  const withoutProject: Record<string, unknown> = {
+  const withoutProject = {
     ...base,
     room_id: "floor7",
     starts_at: base.starts_at + 4 * 3600,
     ends_at: base.starts_at + 6 * 3600,
   };
-  delete withoutProject.project_name;
   const res = await request.post("/api/bookings", { data: withoutProject });
   expect(res.status()).toBe(200);
   expect(((await res.json()) as any).success).toBe(true);

@@ -18,7 +18,6 @@ const base = (o: Partial<BookingWithDetails> = {}): BookingWithDetails => ({
   booking_code: 'BK-203003-ABCD',
   room_id: 'floor7',
   activity_name: 'อบรมหลายวัน',
-  project_name: 'โครงการ',
   coordinator_name: 'สุดา',
   coordinator_phone: '0891234567',
   meeting_type: 'seminar',
@@ -98,6 +97,8 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(text).not.toContain('วัน)');
       expect(text).not.toContain('ทุกวัน');
       expect(text).not.toContain('90,000');
+      // project_name column dropped (2026-11-28): no โครงการ line should ever appear
+      expect(text).not.toContain('โครงการ:');
     }
   });
 

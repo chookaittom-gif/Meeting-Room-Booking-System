@@ -21,11 +21,11 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     for (let i = 0; i < days; i++) {
       await db.prepare(`
         INSERT INTO bookings (
-          id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone,
+          id, request_key, booking_code, room_id, activity_name, coordinator_name, coordinator_phone,
           meeting_type, attendees_count, staff_count, table_layout, starts_at, ends_at, status,
           total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
           booking_group_id, day_index, days_total
-        ) VALUES (?, ?, ?, 'floor7', 'อบรม', 'โครงการ', 'สุดา', '0891234567',
+        ) VALUES (?, ?, ?, 'floor7', 'อบรม', 'สุดา', '0891234567',
           'seminar', 50, 2, 'classroom', ?, ?, ?, 0, 30000, ?, 1, 1, ?, ?, ?)
       `).bind(
         `${code}-${i}`, `${code}-rk-${i}`, i === 0 ? code : `${code}-D${i + 1}`,
@@ -58,10 +58,10 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     // one 200h approved booking in a month with 168h capacity (21 weekdays x 8h)
     await db.prepare(`
       INSERT INTO bookings (
-        id, request_key, booking_code, room_id, activity_name, project_name, coordinator_name, coordinator_phone,
+        id, request_key, booking_code, room_id, activity_name, coordinator_name, coordinator_phone,
         meeting_type, attendees_count, staff_count, table_layout, starts_at, ends_at, status,
         total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
-      ) VALUES ('big', 'rk-big', 'BIG', 'floor7', 'งานยาว', 'โครงการ', 'สุดา', '0891234567',
+      ) VALUES ('big', 'rk-big', 'BIG', 'floor7', 'งานยาว', 'สุดา', '0891234567',
         'seminar', 50, 2, 'classroom', ?, ?, 'approved', 0, 0, 0, 1, 1)
     `).bind(day1, day1 + 200 * H).run();
     const r = await getMonthlyReport(db, '2030-03');
