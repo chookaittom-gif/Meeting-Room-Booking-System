@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "workers-best-practices": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "skillPath": "skills/workers-best-practices/SKILL.md",
+      "computedHash": "ee598d259279cedfb3ad5969f6418d79b14a0ff4532d8e64c3af2f9bda6e4abf"
+    },
+    "workers-development": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "skillPath": "skills/workers-development/SKILL.md",
+      "computedHash": "c61a97b346d11a424ee581ae9873338714edaab7c8ebe12366c4dcd340f73ff2"
+    },
+    "wrangler": {
+      "source": "cloudflare/skills",
+      "sourceType": "github",
+      "skillPath": "skills/wrangler/SKILL.md",
+      "computedHash": "fe86e9d59d65dd1b314587a57ac1800783a2ece0e30fbfdde9523a66c266f414"
+    }
+  }
+}
