@@ -102,9 +102,9 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
   if (!payload.activity_name?.trim()) {
     throw new ValidationError('จำเป็นต้องระบุชื่อกิจกรรม');
   }
-  if (!payload.project_name?.trim()) {
-    throw new ValidationError('จำเป็นต้องระบุชื่อโครงการ/กิจกรรมหลัก');
-  }
+  // The form merged project_name into activity_name (2026-11): derive it when missing
+  // so the DB column, report rollup and CSV stay populated.
+  payload.project_name = payload.project_name?.trim() || payload.activity_name;
   if (!payload.coordinator_name?.trim()) {
     throw new ValidationError('จำเป็นต้องระบุชื่อผู้ประสานงาน');
   }

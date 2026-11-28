@@ -54,6 +54,21 @@ test("book: create booking via API succeeds with code", async ({ request }) => {
   expect(body.booking.status).toBe("pending");
 });
 
+test("book: create booking without project_name is accepted (merged into activity)", async ({ request }) => {
+  // Floor7 13:00-15:00 BKK — non-overlapping with the other smoke bookings.
+  const base = bookingPayload();
+  const withoutProject: Record<string, unknown> = {
+    ...base,
+    room_id: "floor7",
+    starts_at: base.starts_at + 4 * 3600,
+    ends_at: base.starts_at + 6 * 3600,
+  };
+  delete withoutProject.project_name;
+  const res = await request.post("/api/bookings", { data: withoutProject });
+  expect(res.status()).toBe(200);
+  expect(((await res.json()) as any).success).toBe(true);
+});
+
 test("book: invalid payload rejected without creating data", async ({ request }) => {
   const res = await request.post("/api/bookings", { data: { invalid: true } });
   expect([400, 422]).toContain(res.status());

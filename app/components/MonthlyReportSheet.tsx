@@ -133,7 +133,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                 <th style={{ ...tdStyle, width: "19%" }}>จำนวนครั้ง<br />(ครั้ง)</th>
                 <th style={{ ...tdStyle, width: "19%" }}>ชั่วโมงรวม<br />(ชม.)</th>
                 <th style={{ ...tdStyle, width: "17%" }}>อัตราการใช้<br />(%)</th>
-                <th style={{ ...tdStyle, width: "23%" }}>โครงการที่จองหลัก</th>
+                <th style={{ ...tdStyle, width: "23%" }}>กิจกรรมที่จองหลัก</th>
               </tr>
             </thead>
             <tbody>

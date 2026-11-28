@@ -22,7 +22,6 @@ export interface BookingFormData {
   request_key: string;
   // Step 1
   activity_name: string;
-  project_name: string;
   coordinator_name: string;
   coordinator_phone: string;
   coordinator_line_id: string;
@@ -101,7 +100,6 @@ export function getDefaultFormData(): BookingFormData {
   return {
     request_key: reqKey,
     activity_name: "",
-    project_name: "",
     coordinator_name: "",
     coordinator_phone: "",
     coordinator_line_id: "",

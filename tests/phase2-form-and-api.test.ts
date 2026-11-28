@@ -195,6 +195,19 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
     expect(saved?.equipment_needed).toBe(equipmentData);
   });
 
+  it('2.11 should derive project_name from activity_name when omitted or blank', async () => {
+    const res = await POST(createRequest(makePayload({ request_key: 'no-project-key-1', project_name: undefined })));
+    expect(res.status).toBe(200);
+    const saved = await db.prepare('SELECT activity_name, project_name FROM bookings WHERE request_key = ?').bind('no-project-key-1').first<any>();
+    expect(saved?.project_name).toBe(saved?.activity_name);
+
+    const blank = makePayload({ request_key: 'blank-project-key-1', project_name: '   ', room_id: 'floor7' });
+    const res2 = await POST(createRequest(blank));
+    expect(res2.status).toBe(200);
+    const saved2 = await db.prepare('SELECT project_name FROM bookings WHERE request_key = ?').bind('blank-project-key-1').first<any>();
+    expect(saved2?.project_name).toBe(blank.activity_name);
+  });
+
   it('2.10 should format equipment items with quantities for notifications and summary', () => {
     const formatted = formatEquipmentItems(
       ['projector', 'microphone', 'sound_system', 'wifi'],
