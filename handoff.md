@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `30fc47a4-b9b8-4e6d-a004-f4993bf95895` (commit `d9bc758`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback e45249fd-9670-43bf-834c-debcc3688ad5` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `7939d859-7af6-4c4c-a8ac-9eb6d7ecdb54` (commit `514419d`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 30fc47a4-b9b8-4e6d-a004-f4993bf95895` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 29 พฤศจิกายน 2569)
+
+### ตรวจแสดงผลมือถือ+คอมครบ prod + แก้ hit area ลิงก์ /status (`514419d`; deploy `7939d859-7af6-4c4c-a8ac-9eb6d7ecdb54`; ไม่มี migration)
+
+- Audit playwright-cli บน prod: 7 หน้า public+admin (`/`, `/book`, `/stats`, `/report`, `/status`, `/admin`, `/admin/login`) × 7 ความกว้าง (320/360/375/430/768/1280/1920) — **horizontal overflow = 0 ทุกจุด** (html+body), console error/warning = 0 ทุกหน้า, ภาพจริง 10 ใบถูกต้อง (เก็บไว้ `.playwright-audit/` untracked)
+- จุดเดียวต่ำกว่าเกณฑ์ 44px: ลิงก์ "กลับหน้าหลัก" ในย่อหน้าช่วยเหลือของ `/status` (app/status/page.tsx:221) สูง 18px — แก้ด้วย pseudo-element hit-area idiom เดียวกับ 554300d (`before:-inset-3.5`) effective 46px ไม่ขยับ layout
+- ช่องว่างเดิม "admin ไม่เคยถูกตรวจบนจอเล็ก" ปิดแล้ว: รัน local worker (preview + e2e-admin seed) สแกน `/admin` + `/admin/login` ที่ 320/375 — overflow 0, console 0, touch ผ่าน (toggle 28px มี pseudo `-inset-2.5` คลุมเป็น 48px แล้ว); ผู้ใช้เลือกขอบเขตผ่าน grill-me (แก้ลิงก์ + ตรวจ admin mobile)
+- ตรวจ: test **247/247**, typecheck, build:worker ผ่าน; ยืนยัน fix บน prod จริงด้วย elementFromPoint (คลิก y+13px เจอลิงก์); rollback `wrangler rollback 30fc47a4` ไม่ต้องรัน SQL
 
 ### CSV export เพิ่มคอลัมน์เวลาเข้าจัดเตรียม (`d9bc758`; deploy `30fc47a4-b9b8-4e6d-a004-f4993bf95895`; ไม่มี migration)
 
