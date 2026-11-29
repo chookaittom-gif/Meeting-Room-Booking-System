@@ -218,7 +218,7 @@ export default function BookingStatusPage() {
 
       <p className="text-xs text-[#595963] text-center">
         หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิง ·{" "}
-        <Link href="/" className="underline text-[#582c83] font-semibold">กลับหน้าหลัก</Link>
+        <Link href="/" className="underline text-[#582c83] font-semibold relative before:absolute before:-inset-3.5 before:content-['']">กลับหน้าหลัก</Link>
       </p>
     </div>
   );
