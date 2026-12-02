@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `2da1f6e1-2803-4e22-a48d-4b04a27aea99` (commit `74733e4`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 5032d077-ff9b-472f-a83c-fedd0eff7095` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `5c1da81a-2fe1-4a93-9223-b4c9a2043226` (commit `47568a1`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 2da1f6e1-2803-4e22-a48d-4b04a27aea99` — งานนี้มี migration `migrations/0016_add_room_2205.sql` ซึ่งมีไฟล์ rollback `migrations/rollback/0016_rollback_add_room_2205.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,18 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### เพิ่มห้องประชุม 2205 และความจุแยกตามรูปแบบการจัดโต๊ะ (`47568a1`; deploy `5c1da81a-2fe1-4a93-9223-b4c9a2043226`; มี migration `0016_add_room_2205.sql`)
+
+- **Database & Shared Room Catalog (`migrations/0016_add_room_2205.sql`, `lib/types.ts`, `lib/line-service.ts`)**:
+  - เพิ่มห้อง `room2205` ("ห้องประชุม 2205", ความจุสูงสุด 120 คน) ใน D1 (รัน migration บน remote `meeting_db` แล้ว; มี rollback ที่ `migrations/rollback/0016_rollback_add_room_2205.sql`) และเพิ่มชื่อห้องใน `ROOM_NAMES` (`ห้องประชุม 2205 (อาคาร 2)`)
+  - เพิ่ม `RoomId`, `RoomInfo`, `ROOM_CATALOG`, `ROOM_LIST`, `isRoomId`, `getRoomName`, `getRoomShortLabel`, `getRoomCapacity`, `getLayoutCapacity` ใน `lib/types.ts` พร้อมค่าบำรุงห้อง `ROOM_FEE_CATALOG.room2205` (อบรมสัมมนา/กลุ่มย่อย 8,000 บาท มัดจำ 4,000 บาท; จัดเลี้ยง/งานแต่ง 10,000 บาท มัดจำ 5,000 บาท; ประชุมภายใน 0 บาท)
+- **Booking Wizard & Per-Layout Capacities (`app/book/page.tsx`, `app/book/success/page.tsx`)**:
+  - ดึงรายการห้อง ความจุ และชื่อห้องจาก `ROOM_LIST` / helper กลาง รองรับ `?room=room2205` และแนะนำห้องสำรองเมื่อเวลาชนโดยเรียงตามความจุที่รองรับได้
+  - แสดงความจุสูงสุดของแต่ละผังโต๊ะ (`Theater/Classroom/Cluster/U-Shape/Boardroom`) และแสดงคำเตือนสีเหลืองแบบไม่บล็อก (soft non-blocking warning) เมื่อจำนวนผู้เข้าร่วมเกินความจุผังที่เลือก
+- **Homepage & Supporting UI (`app/page.tsx`, `app/components/PublicCalendar.tsx`, `app/admin/page.tsx`, `app/status/page.tsx`, `app/components/Footer.tsx`, `app/components/MonthlyReportSheet.tsx`)**:
+  - เพิ่มแท็บ/ตัวกรอง/ข้อมูลห้องประชุม 2205 (พร้อมรูป `/images/meeting-room.jpg` และการตัดบรรทัด `flex-wrap` บนมือถือ), เพิ่ม `Boardroom (40)` ให้หอประชุมชั้น 2, แสดงชื่อห้องและสรุปห้องในรายงานรายเดือนแบบไดนามิกจาก `report.rooms`
+- **ตรวจ**: `npm test` **30 ไฟล์ / 248 เทสต์ผ่านทั้งหมด** (อัปเดต `tests/sqlite-d1-adapter.ts` และ `tests/phase1-security-and-atomic.test.ts`), `npm run typecheck`, `npm run build:worker` ผ่านครบทั้งหมด
 
 ### ย้ายช่องระบุจำนวนบัญชี/รหัส Wi-Fi มาแสดงแทรกใต้แถว Wi-Fi แบบเต็มความกว้างใน `/book` (`74733e4`; deploy `2da1f6e1-2803-4e22-a48d-4b04a27aea99`; ไม่มี migration)
 
