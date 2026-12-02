@@ -859,42 +859,6 @@ export default function BookingWizardPage() {
                 />
               </div>
 
-              <div className="sm:col-span-2 space-y-2">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24] block">
-                  ประเภทหน่วยงานผู้ขอใช้สถานที่ <span className="text-red-500">*</span>
-                </label>
-                <div role="radiogroup" aria-label="ประเภทหน่วยงานผู้ขอใช้สถานที่" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={!isInternal}
-                    onClick={() => updateFormData({ meeting_type: formData.meeting_type === "wedding" ? "wedding" : "seminar" })}
-                    className={`text-left p-3.5 rounded-xl border transition-all touch-target ${
-                      !isInternal
-                        ? "border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/20"
-                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
-                    }`}
-                  >
-                    <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายนอก / บุคคลทั่วไป</p>
-                    <p className="text-xs text-[#595963] mt-0.5">คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)</p>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={isInternal}
-                    onClick={() => updateFormData({ meeting_type: "internal", wants_invoice: false })}
-                    className={`text-left p-3.5 rounded-xl border transition-all touch-target ${
-                      isInternal
-                        ? "border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/20"
-                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
-                    }`}
-                  >
-                    <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</p>
-                    <p className="text-xs text-[#595963] mt-0.5">ยกเว้นค่าห้อง/เงินประกัน (ต้องใช้อีเมล @dusit.ac.th)</p>
-                  </button>
-                </div>
-              </div>
-
               <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   ชื่อหน่วยงาน/องค์กร <span className="text-red-500">*</span>
@@ -977,11 +941,83 @@ export default function BookingWizardPage() {
                 )}
               </div>
 
-              {!isInternal && (
-                <div className="space-y-1.5">
-                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    ลักษณะการประชุม <span className="text-red-500">*</span>
-                  </label>
+              <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] space-y-2">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24] block">
+                  ประเภทหน่วยงานผู้ขอใช้สถานที่ <span className="text-red-500">*</span>
+                </label>
+                <div role="radiogroup" aria-label="ประเภทหน่วยงานผู้ขอใช้สถานที่" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isInternal}
+                    onClick={() => updateFormData({ meeting_type: formData.meeting_type === "wedding" ? "wedding" : "seminar" })}
+                    className={`flex items-start gap-3 text-left p-3.5 rounded-xl border transition-all touch-target ${
+                      !isInternal
+                        ? "border-2 border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/15"
+                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        !isInternal ? "border-[#582c83]" : "border-[#8c8c96]"
+                      }`}
+                    >
+                      {!isInternal && <span className="w-2 h-2 rounded-full bg-[#582c83]" />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายนอก / บุคคลทั่วไป</p>
+                      <p className="text-xs text-[#595963] mt-0.5">คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isInternal}
+                    onClick={() => updateFormData({ meeting_type: "internal", wants_invoice: false })}
+                    className={`flex items-start gap-3 text-left p-3.5 rounded-xl border transition-all touch-target ${
+                      isInternal
+                        ? "border-2 border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/15"
+                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        isInternal ? "border-[#582c83]" : "border-[#8c8c96]"
+                      }`}
+                    >
+                      {isInternal && <span className="w-2 h-2 rounded-full bg-[#582c83]" />}
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</p>
+                      <p className="text-xs text-[#595963] mt-0.5">เฉพาะบุคลากรที่มีอีเมล @dusit.ac.th (ยกเว้นค่าห้องและเงินประกัน)</p>
+                    </div>
+                  </button>
+                </div>
+                {isInternal && (
+                  <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    {!isSduEmail(formData.coordinator_email.trim())
+                      ? "กรุณากรอกอีเมล @dusit.ac.th หรือ *.dusit.ac.th ในช่องอีเมลด้านบน (หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ)"
+                      : "หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ"}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  ลักษณะการประชุม <span className="text-red-500">*</span>
+                </label>
+                {isInternal ? (
+                  <select
+                    value="internal"
+                    disabled
+                    aria-label="ลักษณะการประชุม"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#f7f5fa] text-[#595963] text-sm touch-target font-medium cursor-not-allowed"
+                  >
+                    <option value="internal">ประชุมภายในองค์กร (ยกเว้นค่าห้อง)</option>
+                  </select>
+                ) : (
                   <select
                     value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
                     onChange={(e) => updateFormData({ meeting_type: e.target.value as MeetingType })}
@@ -991,10 +1027,10 @@ export default function BookingWizardPage() {
                     <option value="seminar">อบรมสัมมนาทั่วไป</option>
                     <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
                   </select>
-                </div>
-              )}
+                )}
+              </div>
 
-              <div className={`space-y-1.5 ${isInternal ? "sm:col-span-2" : ""}`}>
+              <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   ห้องประชุมที่ต้องการจอง <span className="text-red-500">*</span>
                 </label>
@@ -1010,11 +1046,6 @@ export default function BookingWizardPage() {
                     </option>
                   ))}
                 </select>
-                {isInternal && (
-                  <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                    หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ
-                  </p>
-                )}
               </div>
 
               {/* อัตราค่าบริการรายวันและเงินประกัน */}
