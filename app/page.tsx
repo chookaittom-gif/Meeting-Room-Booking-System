@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { PublicCalendar } from "./components/PublicCalendar";
+import type { RoomId } from "@/lib/types";
 import {
   CalendarDays,
   ArrowRight,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 
 interface RoomDetail {
-  id: "floor2" | "floor7";
+  id: RoomId;
   floorLabel: string;
   title: string;
   capacity: string;
@@ -34,7 +35,7 @@ interface RoomDetail {
   imageAlt: string;
 }
 
-const ROOM_DATA: Record<"floor2" | "floor7", RoomDetail> = {
+const ROOM_DATA: Record<RoomId, RoomDetail> = {
   floor2: {
     id: "floor2",
     floorLabel: "ชั้น 2",
@@ -49,7 +50,7 @@ const ROOM_DATA: Record<"floor2" | "floor7", RoomDetail> = {
       "ระบบปรับอากาศควบคุมอุณหภูมิแยกส่วน",
       "บริการจุดลงทะเบียนและรับรองหน้าห้อง",
     ],
-    layouts: ["Theater (250)", "Classroom (150)", "U-Shape (50)", "Cluster (80)"],
+    layouts: ["Theater (250)", "Classroom (150)", "U-Shape (50)", "Cluster (80)", "Boardroom (40)"],
     imageSrc: "/images/room-floor2.jpg",
     imageAlt: "ภาพบรรยากาศหอประชุมชั้น 2 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
@@ -71,10 +72,28 @@ const ROOM_DATA: Record<"floor2" | "floor7", RoomDetail> = {
     imageSrc: "/images/room-floor7.jpg",
     imageAlt: "ภาพบรรยากาศห้องประชุมชั้น 7 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
+  room2205: {
+    id: "room2205",
+    floorLabel: "ชั้น 2",
+    title: "ห้องประชุม 2205",
+    capacity: "ความจุสูงสุด 120 คน",
+    badgeColor: "bg-emerald-50 text-emerald-900 border-emerald-300",
+    tagColor: "text-emerald-800",
+    description: "ห้องประชุมและอบรมขนาดกลาง อาคาร 2 พร้อมโสตทัศนูปกรณ์ครบครัน เหมาะสำหรับการประชุมกลุ่มย่อย สัมมนา และกิจกรรมฝึกอบรม",
+    features: [
+      "โปรเจกเตอร์ความละเอียดสูงพร้อมจอรับภาพ",
+      "ระบบเครื่องเสียงและไมโครโฟนไร้สาย",
+      "ระบบปรับอากาศควบคุมอุณหภูมิเย็นสบาย",
+      "เครือข่ายอินเทอร์เน็ต Wi-Fi ความเร็วสูง",
+    ],
+    layouts: ["Theater (120)", "Classroom (80)", "Cluster (60)", "U-Shape (30)", "Boardroom (30)"],
+    imageSrc: "/images/meeting-room.jpg",
+    imageAlt: "ภาพบรรยากาศห้องประชุม 2205 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+  },
 };
 
 export default function HomePage() {
-  const [activeRoom, setActiveRoom] = useState<"floor2" | "floor7">("floor7");
+  const [activeRoom, setActiveRoom] = useState<RoomId>("floor7");
   const currentRoom = ROOM_DATA[activeRoom];
 
   // Current Thai formatted date
@@ -94,7 +113,7 @@ export default function HomePage() {
         {/* ── Bento 1: Interactive Room Showcase (8 Cols) ───────────── */}
         <div className="lg:col-span-8 card overflow-hidden flex flex-col justify-between">
           {/* Room Banner Preview */}
-          <div className="relative w-full overflow-hidden" style={{ aspectRatio: "16 / 7" }}>
+          <div className="relative w-full overflow-hidden min-h-[220px] sm:min-h-0 sm:aspect-[16/7]">
             <Image
               key={currentRoom.id}
               src={currentRoom.imageSrc}
@@ -126,29 +145,27 @@ export default function HomePage() {
 
             {/* Room Tabs Switcher Floating at bottom of image */}
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 p-1 bg-black/50 backdrop-blur-md rounded-xl border border-white/20">
-                <button
-                  type="button"
-                  onClick={() => setActiveRoom("floor7")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target ${
-                    activeRoom === "floor7"
-                      ? "bg-white text-[#18181b] shadow-sm"
-                      : "text-white/80 hover:text-white"
-                  }`}
-                >
-                  ห้องประชุมชั้น 7 (450 คน)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveRoom("floor2")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target ${
-                    activeRoom === "floor2"
-                      ? "bg-white text-[#18181b] shadow-sm"
-                      : "text-white/80 hover:text-white"
-                  }`}
-                >
-                  หอประชุมชั้น 2 (250 คน)
-                </button>
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-black/50 backdrop-blur-md rounded-xl border border-white/20 max-w-full">
+                {(
+                  [
+                    { id: "floor7", label: "ห้องประชุมชั้น 7 (450 คน)" },
+                    { id: "floor2", label: "หอประชุมชั้น 2 (250 คน)" },
+                    { id: "room2205", label: "ห้องประชุม 2205 (120 คน)" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveRoom(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target ${
+                      activeRoom === tab.id
+                        ? "bg-white text-[#18181b] shadow-sm"
+                        : "text-white/80 hover:text-white"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -241,11 +258,12 @@ export default function HomePage() {
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 flex flex-col gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#582c83]">
                   <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>2 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
+                  <span>3 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
                   <li>• ชั้น 2: สัมมนา อบรม กิจกรรมพิธีการ 250 ท่าน</li>
                   <li>• ชั้น 7: ประชุมวิชาการขนาดใหญ่ 450 ท่าน</li>
+                  <li>• ห้อง 2205: ประชุม อบรม ขนาดกลาง 120 ท่าน</li>
                 </ul>
               </div>
 

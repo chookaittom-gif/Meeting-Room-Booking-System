@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { formatSetupTime } from "@/lib/booking-extras";
+import { getRoomName } from "@/lib/types";
 
 const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> = {
   pending: {
@@ -179,7 +180,7 @@ export default function BookingStatusPage() {
 
           <div className="text-xs sm:text-sm text-[#595963] space-y-1.5 font-medium">
             <p><strong className="text-[#1e1e24]">กิจกรรม:</strong> {result.activity_name}</p>
-            <p><strong className="text-[#1e1e24]">ห้อง:</strong> {result.room_id === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2"}</p>
+            <p><strong className="text-[#1e1e24]">ห้อง:</strong> {getRoomName(result.room_id)}</p>
             <p>
               <strong className="text-[#1e1e24]">วัน-เวลา:</strong>{" "}
               <span className="text-[#582c83] font-semibold">

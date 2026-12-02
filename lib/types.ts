@@ -11,6 +11,49 @@ export interface Room {
   created_at: number;
 }
 
+export type RoomId = 'floor2' | 'floor7' | 'room2205';
+
+export interface RoomInfo {
+  id: RoomId;
+  name: string;
+  shortLabel: string;
+  capacity: number;
+  layoutCapacities: Record<TableLayout, number>;
+}
+
+export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
+  floor2: {
+    id: 'floor2',
+    name: 'หอประชุมชั้น 2',
+    shortLabel: 'ช.2',
+    capacity: 250,
+    layoutCapacities: { theater: 250, classroom: 150, cluster: 80, ushape: 50, boardroom: 40 },
+  },
+  floor7: {
+    id: 'floor7',
+    name: 'ห้องประชุมชั้น 7',
+    shortLabel: 'ช.7',
+    capacity: 450,
+    layoutCapacities: { theater: 450, classroom: 250, cluster: 150, ushape: 80, boardroom: 50 },
+  },
+  room2205: {
+    id: 'room2205',
+    name: 'ห้องประชุม 2205',
+    shortLabel: '2205',
+    capacity: 120,
+    layoutCapacities: { theater: 120, classroom: 80, cluster: 60, ushape: 30, boardroom: 30 },
+  },
+};
+
+export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.room2205];
+export function isRoomId(id: string): id is RoomId { return id in ROOM_CATALOG; }
+export function getRoomName(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.name ?? roomId; }
+export function getRoomShortLabel(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.shortLabel ?? roomId; }
+export function getRoomCapacity(roomId: string): number { return ROOM_CATALOG[roomId as RoomId]?.capacity ?? 250; }
+export function getLayoutCapacity(roomId: string, layout: TableLayout): number | undefined {
+  return ROOM_CATALOG[roomId as RoomId]?.layoutCapacities[layout];
+}
+
 export interface FoodItemCatalog {
   code: string;
   name: string;
@@ -124,6 +167,12 @@ export const ROOM_FEE_CATALOG: Record<string, Record<MeetingType, RoomFeeInfo>> 
     seminar: { dailyRate: 30000, deposit: 15000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     small_group: { dailyRate: 30000, deposit: 15000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     wedding: { dailyRate: 35000, deposit: 17500, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+  },
+  room2205: {
+    seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 10000, deposit: 5000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
     internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
 };

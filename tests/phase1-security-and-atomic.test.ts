@@ -29,11 +29,13 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
   // -------------------------------------------------------------
   it('1.1 should run migration and seed rooms and admins', async () => {
     const rooms = await db.prepare('SELECT * FROM rooms ORDER BY id ASC').all();
-    expect(rooms.results).toHaveLength(2);
+    expect(rooms.results).toHaveLength(3);
     expect(rooms.results[0].id).toBe('floor2');
     expect(rooms.results[0].capacity_max).toBe(250);
     expect(rooms.results[1].id).toBe('floor7');
     expect(rooms.results[1].capacity_max).toBe(450);
+    expect(rooms.results[2].id).toBe('room2205');
+    expect(rooms.results[2].capacity_max).toBe(120);
 
     const admins = await db.prepare('SELECT username, display_name FROM admins ORDER BY username ASC').all();
     expect(admins.results).toHaveLength(3);
@@ -275,6 +277,32 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(result.booking.staff_count).toBe(30);
   });
 
+  it('4.6.1 should accept 120 attendees and reject 121 attendees for room2205', async () => {
+    await expect(
+      createBookingAtomic(
+        db,
+        makeValidPayload({
+          request_key: 'room2205-over-cap',
+          room_id: 'room2205',
+          attendees_count: 121,
+          staff_count: 0,
+        })
+      )
+    ).rejects.toThrow(ValidationError);
+
+    const ok = await createBookingAtomic(
+      db,
+      makeValidPayload({
+        request_key: 'room2205-max-cap',
+        room_id: 'room2205',
+        attendees_count: 120,
+        staff_count: 10,
+      })
+    );
+    expect(ok.booking.room_id).toBe('room2205');
+    expect(ok.booking.attendees_count).toBe(120);
+  });
+
   it('4.7 should reject bookings outside 06:00 – 19:00 but allow overtime past 16:30', async () => {
     // 05:00 Bangkok = 22:00 UTC (starts before 06:00)
     const earlyDate = new Date();
@@ -451,6 +479,28 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       categoryLabel: 'จัดเลี้ยงและงานแต่งงาน',
     });
     expect(calculateRoomFee('floor7', 'internal')).toEqual({
+      roomFee: 0,
+      deposit: 0,
+      categoryLabel: 'ประชุมภายในองค์กร',
+    });
+
+    // Room 2205
+    expect(calculateRoomFee('room2205', 'seminar')).toEqual({
+      roomFee: 8000,
+      deposit: 4000,
+      categoryLabel: 'อบรมสัมมนาทั่วไป',
+    });
+    expect(calculateRoomFee('room2205', 'small_group')).toEqual({
+      roomFee: 8000,
+      deposit: 4000,
+      categoryLabel: 'อบรมสัมมนาทั่วไป',
+    });
+    expect(calculateRoomFee('room2205', 'wedding')).toEqual({
+      roomFee: 10000,
+      deposit: 5000,
+      categoryLabel: 'จัดเลี้ยงและงานแต่งงาน',
+    });
+    expect(calculateRoomFee('room2205', 'internal')).toEqual({
       roomFee: 0,
       deposit: 0,
       categoryLabel: 'ประชุมภายในองค์กร',

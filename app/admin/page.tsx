@@ -685,6 +685,7 @@ export default function AdminDashboardPage() {
             <option value="all">ทุกห้อง</option>
             <option value="floor2">หอประชุมชั้น 2</option>
             <option value="floor7">ห้องประชุมชั้น 7</option>
+            <option value="room2205">ห้องประชุม 2205</option>
           </select>
         </div>
       </div>

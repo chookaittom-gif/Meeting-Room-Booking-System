@@ -18,8 +18,8 @@ export function Footer() {
             </p>
           </div>
         </div>
-        <div className="text-xs text-[#52525b] font-semibold px-3 py-1.5 rounded-lg border border-[#e4e2ea] bg-[#f8f8fc] whitespace-nowrap">
-          หอประชุมชั้น 2 · ห้องประชุมชั้น 7
+        <div className="text-xs text-[#52525b] font-semibold px-3 py-1.5 rounded-lg border border-[#e4e2ea] bg-[#f8f8fc] text-center sm:whitespace-nowrap">
+          หอประชุมชั้น 2 · ห้องประชุมชั้น 7 · ห้องประชุม 2205
         </div>
       </div>
     </footer>

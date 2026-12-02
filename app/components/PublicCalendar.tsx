@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { PublicCalendarEvent, BookingStatus, baseBookingCode } from "@/lib/types";
+import { PublicCalendarEvent, BookingStatus, baseBookingCode, getRoomShortLabel } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
 import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
 
@@ -187,6 +187,7 @@ export function PublicCalendar() {
             { id: "all", label: "ทั้งหมด" },
             { id: "floor2", label: "หอประชุมชั้น 2" },
             { id: "floor7", label: "ห้องประชุมชั้น 7" },
+            { id: "room2205", label: "ห้องประชุม 2205" },
           ].map((rf) => (
             <button
               key={rf.id}
@@ -293,7 +294,7 @@ export function PublicCalendar() {
                           className={`w-full text-left p-1 rounded-md border text-xs leading-tight block truncate font-medium transition-opacity hover:opacity-80 active:scale-95 ${cfg.bg} ${cfg.text} ${cfg.border}`}
                           title={`${ev.room_name} (${formatThaiTime(ev.starts_at)} - ${formatThaiTime(ev.ends_at)}): ${ev.activity_name}`}
                         >
-                          <span className="font-bold text-[#582c83]">[{ev.room_id === "floor7" ? "ช.7" : "ช.2"}]</span>{" "}
+                          <span className="font-bold text-[#582c83]">[{getRoomShortLabel(ev.room_id)}]</span>{" "}
                           {formatThaiTime(ev.starts_at)} {ev.activity_name}
                         </button>
                       );

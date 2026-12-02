@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Home } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { formatSetupTime } from "@/lib/booking-extras";
+import { getRoomName } from "@/lib/types";
 
 export default function BookingSuccessPage() {
   const [booking, setBooking] = useState<any>(null);
@@ -63,7 +64,7 @@ export default function BookingSuccessPage() {
             {booking.organization_name && (
               <p><strong className="text-[#1e1e24]">หน่วยงาน:</strong> {booking.organization_name}</p>
             )}
-            <p><strong className="text-[#1e1e24]">ห้อง:</strong> {booking.room_id === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2"}</p>
+            <p><strong className="text-[#1e1e24]">ห้อง:</strong> {getRoomName(booking.room_id)}</p>
             {booking.starts_at && (
               <p><strong className="text-[#1e1e24]">วัน-เวลา:</strong> <span className="text-[#582c83] font-semibold">
                 {formatThaiEpochDate(booking.starts_at)}

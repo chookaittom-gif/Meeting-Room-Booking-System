@@ -107,7 +107,9 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
             <li>จำนวนวันเปิดให้บริการในเดือนนี้ (วันทำการ): {report.operational_days} วัน</li>
             <li>
               จำนวนห้องประชุมทั้งหมดที่อยู่ในการดูแล: {report.total_rooms} ห้อง
-              (หอประชุมชั้น 2 จำนวน 1 ห้อง และห้องประชุมชั้น 7 จำนวน 1 ห้อง)
+              {report.rooms.length > 0 && (
+                <> ({report.rooms.map((r) => `${r.room_name} จำนวน 1 ห้อง`).join(" · ")})</>
+              )}
             </li>
             <li>จำนวนการจองและเข้าใช้งานรวม (อนุมัติ): {fmt(report.total_bookings)} ครั้ง</li>
             <li>จำนวนชั่วโมงการใช้งานรวมทั้งหมด: {fmt(report.total_hours)} ชั่วโมง</li>

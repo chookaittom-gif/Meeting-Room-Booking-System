@@ -7,7 +7,7 @@ import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItem
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity } from "@/lib/types";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -145,7 +145,7 @@ export default function BookingWizardPage() {
   // Prefill room from ?room= query (e.g. /book?room=floor7 from homepage CTA)
   useEffect(() => {
     const room = new URLSearchParams(window.location.search).get("room");
-    if (room === "floor2" || room === "floor7") updateFormData({ room_id: room });
+    if (room && isRoomId(room)) updateFormData({ room_id: room });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -157,9 +157,8 @@ export default function BookingWizardPage() {
     );
   }
 
-  // Room capacities: floor2 = 250, floor7 = 450
-  const maxCapacity = formData.room_id === "floor7" ? 450 : 250;
-  const roomName = formData.room_id === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2";
+  const maxCapacity = getRoomCapacity(formData.room_id);
+  const roomName = getRoomName(formData.room_id);
   const roomFeeInfo = getRoomFee(formData.room_id, formData.meeting_type);
   const roomDailyFee = roomFeeInfo?.dailyRate ?? 0;
   const roomDeposit = roomFeeInfo?.deposit ?? 0;
@@ -484,21 +483,27 @@ export default function BookingWizardPage() {
     }
     const start = holdStartEpoch(formData.booking_date); // setup time holds the room too
     const end = toEpochSeconds(formData.booking_date, formData.end_time);
-    const otherId = formData.room_id === "floor7" ? "floor2" : "floor7";
-    const [busy, otherBusy] = await Promise.all([
+    // Availability is only fetched for the event day, so skip suggestions when setup starts on an earlier day
+    const earlierSetup = !!formData.setup_time && formData.setup_days_before > 0;
+    const otherCandidates = [...ROOM_LIST]
+      .filter((r) => r.id !== formData.room_id && formData.attendees_count <= r.capacity)
+      .sort((a, b) => a.capacity - b.capacity);
+    const [busy, ...otherBusies] = await Promise.all([
       fetchBusy(formData.room_id, formData.booking_date),
-      fetchBusy(otherId, formData.booking_date),
+      ...(earlierSetup ? [] : otherCandidates.map((r) => fetchBusy(r.id, formData.booking_date))),
     ]);
     const conflicts = known ?? (busy ? findConflicts(busy, start, end) : []);
     if (conflicts.length === 0) return false;
-    const otherCapacity = otherId === "floor7" ? 450 : 250;
-    // Availability is only fetched for the event day, so skip suggestions when setup starts on an earlier day
-    const earlierSetup = !!formData.setup_time && formData.setup_days_before > 0;
-    const otherFree = !earlierSetup && !!otherBusy && findConflicts(otherBusy, start, end).length === 0 && formData.attendees_count <= otherCapacity;
+    const freeRoom = earlierSetup
+      ? null
+      : otherCandidates.find((_, idx) => {
+          const otherBusy = otherBusies[idx];
+          return !!otherBusy && findConflicts(otherBusy, start, end).length === 0;
+        }) ?? null;
     setClash({
       conflicts,
       slots: busy && !earlierSetup ? suggestSlots(busy, start, end, formData.booking_date) : [],
-      otherRoomId: otherFree ? otherId : null,
+      otherRoomId: freeRoom ? freeRoom.id : null,
     });
     return true;
   };
@@ -793,7 +798,7 @@ export default function BookingWizardPage() {
                     }}
                     className="inline-flex items-center px-4 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100 font-bold text-xs touch-target transition-colors"
                   >
-                    เวลาเดิมใน{clash.otherRoomId === "floor7" ? "ห้องประชุมชั้น 7" : "หอประชุมชั้น 2"}
+                    เวลาเดิมใน{getRoomName(clash.otherRoomId)}
                   </button>
                 )}
               </div>
@@ -951,8 +956,11 @@ export default function BookingWizardPage() {
                   aria-required="true"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                 >
-                  <option value="floor2">หอประชุมชั้น 2 (ความจุสูงสุด 250 คน)</option>
-                  <option value="floor7">ห้องประชุมชั้น 7 (ความจุสูงสุด 450 คน)</option>
+                  {ROOM_LIST.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} (ความจุสูงสุด {r.capacity} คน)
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1349,30 +1357,68 @@ export default function BookingWizardPage() {
                 รูปแบบโต๊ะและเก้าอี้ <span className="text-red-500">*</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {TABLE_LAYOUT_OPTIONS.map((item) => (
-                  <label
-                    key={item.id}
-                    className={`flex flex-col p-4 rounded-2xl border cursor-pointer transition-colors ${
-                      formData.table_layout === item.id
-                        ? "border-[#582c83] bg-[#f5f0fa] ring-2 ring-[#582c83] shadow-xs"
-                        : "border-[#e6e2ea] bg-white hover:bg-[#faf7fd]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
-                      <input
-                        type="radio"
-                        name="table_layout"
-                        value={item.id}
-                        checked={formData.table_layout === item.id}
-                        onChange={() => updateFormData({ table_layout: item.id as TableLayout })}
-                        className="text-[#582c83] focus:ring-[#582c83]"
-                      />
-                    </div>
-                    <p className="text-xs text-[#595963] mt-2">{item.desc}</p>
-                  </label>
-                ))}
+                {TABLE_LAYOUT_OPTIONS.map((item) => {
+                  const cap = getLayoutCapacity(formData.room_id, item.id);
+                  const overCap = cap !== undefined && formData.attendees_count > cap;
+                  const selected = formData.table_layout === item.id;
+                  return (
+                    <label
+                      key={item.id}
+                      className={`flex flex-col p-4 rounded-2xl border cursor-pointer transition-colors min-h-[44px] ${
+                        selected
+                          ? "border-[#582c83] bg-[#f5f0fa] ring-2 ring-[#582c83] shadow-xs"
+                          : overCap
+                            ? "border-amber-200 bg-amber-50/40 hover:bg-amber-50/70"
+                            : "border-[#e6e2ea] bg-white hover:bg-[#faf7fd]"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
+                        <input
+                          type="radio"
+                          name="table_layout"
+                          value={item.id}
+                          checked={selected}
+                          onChange={() => updateFormData({ table_layout: item.id as TableLayout })}
+                          className="mt-0.5 shrink-0 text-[#582c83] focus:ring-[#582c83]"
+                        />
+                      </div>
+                      {cap !== undefined && (
+                        <div className="mt-1.5">
+                          <span
+                            className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                              overCap
+                                ? "bg-amber-100 text-amber-900 border-amber-300"
+                                : "bg-[#f5f0fa] text-[#582c83] border-[#582c83]/15"
+                            }`}
+                          >
+                            รองรับสูงสุด {cap} คน
+                          </span>
+                        </div>
+                      )}
+                      <p className="text-xs text-[#595963] mt-2">{item.desc}</p>
+                      {overCap && (
+                        <p className="text-xs font-medium text-amber-800 mt-2 flex items-start gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>ผู้เข้าร่วม {formData.attendees_count} คน เกินความจุผังนี้ (ยังเลือกจองได้)</span>
+                        </p>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
+              {(() => {
+                const selectedCap = getLayoutCapacity(formData.room_id, formData.table_layout);
+                if (selectedCap === undefined || formData.attendees_count <= selectedCap) return null;
+                return (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      หมายเหตุ: จำนวนผู้เข้าร่วม ({formData.attendees_count} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#e6e2ea]">
