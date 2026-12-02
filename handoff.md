@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `4e5384a0-62b7-492b-ba24-a24295cf9876` (commit `f6f5e1f`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 22a62865-6af8-4638-9543-59109a937a77` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `19ff6397-e175-4d1e-9b21-99df1cced412` (commit `6600581`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 4e5384a0-62b7-492b-ba24-a24295cf9876` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### จัดกลุ่มปุ่มประเภทหน่วยงานคู่กับส่วนห้องประชุมและเพิ่ม Radio Indicator (`6600581`; deploy `19ff6397-e175-4d1e-9b21-99df1cced412`; ไม่มี migration)
+
+- **การปรับเลย์เอาต์หน้า 1 (`app/book/page.tsx`)**:
+  - คั่นเส้นแบ่งกลุ่มข้อมูลติดต่อด้านบน (ชื่อหน่วยงาน, ผู้ประสานงาน, เบอร์โทร, LINE ID, อีเมล) กับกลุ่ม **ประเภทหน่วยงานผู้ขอใช้สถานที่ + ลักษณะการประชุม + ห้องประชุม + อัตราค่าบริการ + ใบเสร็จ** ด้านล่าง เพื่อให้อยู่ในระยะสายตาเดียวกันเวลากดสลับ
+  - เพิ่มวงกลม Radio indicator (`●/○`) บนการ์ด `หน่วยงานภายนอก / บุคคลทั่วไป` และ `หน่วยงานภายใน ม.สวนดุสิต` พร้อมเน้นข้อความ "เฉพาะบุคลากรที่มีอีเมล @dusit.ac.th"
+  - คงช่อง `ลักษณะการประชุม` เป็น select แบบ disabled (`ประชุมภายในองค์กร (ยกเว้นค่าห้อง)`) เมื่อเลือกภายใน เพื่อไม่ให้ช่อง `ห้องประชุม` ยืดกระตุกข้ามคอลัมน์ และแสดงคำเตือนสีเหลืองให้กรอก `@dusit.ac.th` ด้านบนหากยังไม่ได้กรอกหรือโดเมนไม่ตรง
+- **ตรวจ**: `npm test` **30 ไฟล์ / 249 เทสต์ผ่านทั้งหมด**, `npm run typecheck`, `npm run build:worker` และ `npm run deploy` ผ่านครบทั้งหมด
 
 ### แยกประเภทหน่วยงานและบังคับอีเมล `@dusit.ac.th` / `*.dusit.ac.th` สำหรับหน่วยงานภายใน (`f6f5e1f`; deploy `4e5384a0-62b7-492b-ba24-a24295cf9876`; ไม่มี migration)
 
