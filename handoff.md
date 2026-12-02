@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `95162fff-50e3-4f59-bb4f-15ff4c0a1ca8` (commit `c3bfb03`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 5c1da81a-2fe1-4a93-9223-b4c9a2043226` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `22a62865-6af8-4638-9543-59109a937a77` (commit `27304c2`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 95162fff-50e3-4f59-bb4f-15ff4c0a1ca8` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### ปรับตัวกรองปฏิทินหน้าแรกเป็น Native Select บนมือถือ (`27304c2`; deploy `22a62865-6af8-4638-9543-59109a937a77`; ไม่มี migration)
+
+- **การแก้ไข (`app/components/PublicCalendar.tsx`)**:
+  - ดึงชุดตัวเลือกกลาง `ROOM_FILTER_OPTIONS` และ `STATUS_FILTER_OPTIONS` เพื่อใช้ร่วมกันโดยไม่ซ้ำซ้อนและคง logic/ค่า/ป้ายภาษาไทยเดิมทั้งหมด
+  - มือถือ (`< 640px`, `sm:hidden`): แสดง native `<select>` 2 ช่องเรียงเป็นระเบียบ (กรองตามห้อง และ สถานะ) พร้อม `<label htmlFor>` จาก `useId()`, `min-h-[44px]`, `border-[#e4e2ea]`, `rounded-xl`, `bg-white`, `focus:ring-[#582c83]`
+  - แท็บเล็ต/เดสก์ท็อป (`>= 640px`, `hidden sm:flex`): คงปุ่ม filter chips ทั้งห้องและสถานะไว้เหมือนเดิม
+- **ตรวจ**: `npm test` **30 ไฟล์ / 248 เทสต์ผ่านทั้งหมด**, `npm run typecheck`, `npm run build:worker` ผ่านครบ; Playwright ตรวจบน local (`320px`, `375px`, `640px`, `1280px`) — select สูง `44px`, `overflow = false`, การสลับที่ breakpoint `640px` และ filter API query ทำงานถูกต้อง
 
 ### ย้ายแถบปุ่มเลือก 3 ห้องหน้าแรกไว้ใต้แบนเนอร์บนมือถือ (`c3bfb03`; deploy `95162fff-50e3-4f59-bb4f-15ff4c0a1ca8`; ไม่มี migration)
 
