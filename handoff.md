@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `5c1da81a-2fe1-4a93-9223-b4c9a2043226` (commit `47568a1`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 2da1f6e1-2803-4e22-a48d-4b04a27aea99` — งานนี้มี migration `migrations/0016_add_room_2205.sql` ซึ่งมีไฟล์ rollback `migrations/rollback/0016_rollback_add_room_2205.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `95162fff-50e3-4f59-bb4f-15ff4c0a1ca8` (commit `c3bfb03`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 5c1da81a-2fe1-4a93-9223-b4c9a2043226` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### ย้ายแถบปุ่มเลือก 3 ห้องหน้าแรกไว้ใต้แบนเนอร์บนมือถือ (`c3bfb03`; deploy `95162fff-50e3-4f59-bb4f-15ff4c0a1ca8`; ไม่มี migration)
+
+- **ผลตรวจจากการทำ `/grill-me` + Playwright (`app/page.tsx`)**:
+  - ยืนยันตัวเลขความจุผังโต๊ะทั้ง 3 ห้องตรงตามจริงแล้ว (2205: 120/80/60/30/30, ชั้น 2: 250/150/80/50/40, ชั้น 7: 450/250/150/80/50) และหน้า `/book` ขั้น 2 ผ่านการตรวจ Playwright จริงทั้งคอม (1280px) และมือถือ (375px, 320px) โดยไม่มี overflow
+  - พบจุดซ้อนทับบนหน้าแรก `/` ในจอมือถือ (375px/320px): แถบปุ่มเลือก 3 ห้องซ้อนเป็น 3 แถวสูง 154px บนรูปแบนเนอร์ 220px จนบังรูปห้องและชน badge ด้านบน
+- **การแก้ไข (`app/page.tsx`)**:
+  - ปรับคอนเทนเนอร์รูปห้องเป็น `aspect-[16/9] sm:aspect-[16/7]` และย้ายแถบปุ่มเลือก 3 ห้องให้อยู่ใต้รูปบนมือถือ (`< sm`, ใช้ `grow shrink-0 sm:grow-0` เพื่อให้แต่ละปุ่มตัดบรรทัดเต็มความกว้างโดยไม่ซ้อนทับกัน) ส่วนคอม (`sm+`) ยังลอยล่างรูปเหมือนเดิม
+- **ตรวจ**: `npm test` **30 ไฟล์ / 248 เทสต์ผ่านทั้งหมด**, `npm run typecheck`, `npm run build:worker` ผ่านครบ; Playwright ตรวจบน Live Production (`1280px`, `375px`, `320px`) ทั้ง `/` และ `/book` ขั้น 2 — `overflow = false`, `overlaps = false`, `console/page errors = 0`
 
 ### เพิ่มห้องประชุม 2205 และความจุแยกตามรูปแบบการจัดโต๊ะ (`47568a1`; deploy `5c1da81a-2fe1-4a93-9223-b4c9a2043226`; มี migration `0016_add_room_2205.sql`)
 
