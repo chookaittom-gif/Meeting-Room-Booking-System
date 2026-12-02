@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `7939d859-7af6-4c4c-a8ac-9eb6d7ecdb54` (commit `514419d`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 30fc47a4-b9b8-4e6d-a004-f4993bf95895` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `5032d077-ff9b-472f-a83c-fedd0eff7095` (commit `e468ed5`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 7939d859-7af6-4c4c-a8ac-9eb6d7ecdb54` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,19 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 29 พฤศจิกายน 2569)
+## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### เพิ่มช่องระบุจำนวนบัญชี/รหัส Wi-Fi แบบ Progressive Disclosure ใน `/book` (`e468ed5`; deploy `5032d077-ff9b-472f-a83c-fedd0eff7095`; ไม่มี migration)
+
+- **สเปกจาก grill-me**: ฝั่ง IT ออกรหัส Guest Wi-Fi รายบุคคลและยอดขอมักต่างจากจำนวนผู้เข้าร่วม+เจ้าหน้าที่ จึงเพิ่มช่องกรอกแยกเฉพาะเมื่อติ๊กเลือก `Wi-Fi อินเทอร์เน็ต` (ซ่อนและเคลียร์ค่า `equipment_quantities.wifi` ทันทีเมื่อเอาติ๊กออก)
+- **UI & Validation (`app/book/page.tsx`)**:
+  - ช่องตัวเลขตรง (`#wifi-account-count`, `min=1`, ปล่อยว่าง + บังคับกรอกใน `validateStep(2)` อย่างน้อย 1 บัญชี) พร้อมข้อความช่วย `ระบุเฉพาะผู้ที่ไม่มีบัญชี Wi-Fi มหาวิทยาลัย (เช่น แขกภายนอก/วิทยากร)`
+  - ปุ่มกดลัด 1 คลิก (`min-h-[44px]`): `ใช้เท่าจำนวนคนทั้งหมด (N คน)` คำนวณสดจาก `attendees_count + staff_count`
+  - คำเตือนสีเหลือง (soft warning, ไม่บล็อกการส่ง) เมื่อขอเกินจำนวนผู้เข้าร่วมและเจ้าหน้าที่รวม เพื่อรองรับกรณี 1 คนใช้หลายอุปกรณ์
+- **Formatting & Downstream (`lib/booking-store.ts`)**: เพิ่ม `unit?: string` บน `EquipmentOption` (ตั้ง `wifi` เป็น `unit: "บัญชี"`) และอัปเดต `formatEquipmentItems` ให้แสดง `Wi-Fi (X บัญชี)` เมื่อมีจำนวน `>= 1` (หากไม่มีจำนวนยังคงเป็น `Wi-Fi` เพื่อรองรับข้อมูลเดิม)
+- **ตรวจ**: `npm test` **247/247** (เพิ่ม assertion `formatEquipmentItems(['wifi'], { wifi: 15 })` และ `{ wifi: 0 }` ใน `tests/phase2-form-and-api.test.ts`), `npm run typecheck`, `npm run build:worker` ผ่านครบทั้งหมด
+
+## 📋 ประวัติงานก่อนหน้า (วันที่ 29 พฤศจิกายน 2569)
 
 ### ตรวจแสดงผลมือถือ+คอมครบ prod + แก้ hit area ลิงก์ /status (`514419d`; deploy `7939d859-7af6-4c4c-a8ac-9eb6d7ecdb54`; ไม่มี migration)
 
