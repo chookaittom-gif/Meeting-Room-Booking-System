@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { PublicCalendarEvent, BookingStatus, baseBookingCode, getRoomShortLabel } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
 import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
@@ -11,6 +11,21 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: st
   rejected: { label: "ไม่อนุมัติ", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500" },
   cancelled: { label: "ยกเลิก", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400" },
 };
+
+const ROOM_FILTER_OPTIONS = [
+  { id: "all", label: "ทั้งหมด" },
+  { id: "floor2", label: "หอประชุมชั้น 2" },
+  { id: "floor7", label: "ห้องประชุมชั้น 7" },
+  { id: "room2205", label: "ห้องประชุม 2205" },
+] as const;
+
+const STATUS_FILTER_OPTIONS = [
+  { id: "all", label: "ทุกสถานะ", active: "", dot: "" },
+  { id: "pending", label: "รอการอนุมัติ", active: "bg-amber-500", dot: "bg-amber-500" },
+  { id: "approved", label: "อนุมัติแล้ว", active: "bg-emerald-600", dot: "bg-emerald-500" },
+  { id: "rejected", label: "ไม่อนุมัติ", active: "bg-rose-600", dot: "bg-rose-500" },
+  { id: "cancelled", label: "ยกเลิก", active: "bg-gray-500", dot: "bg-gray-400" },
+] as const;
 
 function formatThaiDate(epochSec: number): string {
   const d = new Date(epochSec * 1000);
@@ -31,6 +46,8 @@ function formatThaiTime(epochSec: number): string {
 }
 
 export function PublicCalendar() {
+  const roomSelectId = useId();
+  const statusSelectId = useId();
   const [events, setEvents] = useState<PublicCalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"month" | "list">("month");
@@ -178,53 +195,91 @@ export function PublicCalendar() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[#e4e2ea] text-xs">
-          <span className="font-bold text-[#18181b] flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-            กรองตามห้อง:
-          </span>
-          {[
-            { id: "all", label: "ทั้งหมด" },
-            { id: "floor2", label: "หอประชุมชั้น 2" },
-            { id: "floor7", label: "ห้องประชุมชั้น 7" },
-            { id: "room2205", label: "ห้องประชุม 2205" },
-          ].map((rf) => (
-            <button
-              key={rf.id}
-              onClick={() => setRoomFilter(rf.id)}
-              className={`px-3 py-1.5 rounded-lg font-semibold transition-colors touch-target ${
-                roomFilter === rf.id
-                  ? "bg-[#582c83] text-white"
-                  : "bg-[#f5f0fa] text-[#52525b] hover:bg-[#ede6f5]"
-              }`}
-            >
-              {rf.label}
-            </button>
-          ))}
+        <div className="pt-4 border-t border-[#e4e2ea] text-xs">
+          {/* Mobile (< 640px): native select dropdowns */}
+          <div className="grid grid-cols-1 gap-3 sm:hidden">
+            <div className="min-w-0 space-y-1.5">
+              <label
+                htmlFor={roomSelectId}
+                className="font-bold text-[#18181b] flex items-center gap-1"
+              >
+                <Filter className="w-3.5 h-3.5 text-[#582c83] shrink-0" aria-hidden="true" />
+                กรองตามห้อง:
+              </label>
+              <select
+                id={roomSelectId}
+                value={roomFilter}
+                onChange={(e) => setRoomFilter(e.target.value)}
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#e4e2ea] bg-white text-xs font-semibold text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+              >
+                {ROOM_FILTER_OPTIONS.map((rf) => (
+                  <option key={rf.id} value={rf.id}>
+                    {rf.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <span className="font-bold text-[#18181b] ml-2">สถานะ:</span>
-          {[
-            { id: "all", label: "ทุกสถานะ", active: "", dot: "" },
-            { id: "pending", label: "รอการอนุมัติ", active: "bg-amber-500", dot: "bg-amber-500" },
-            { id: "approved", label: "อนุมัติแล้ว", active: "bg-emerald-600", dot: "bg-emerald-500" },
-            { id: "rejected", label: "ไม่อนุมัติ", active: "bg-rose-600", dot: "bg-rose-500" },
-            { id: "cancelled", label: "ยกเลิก", active: "bg-gray-500", dot: "bg-gray-400" },
-          ].map((sf) => (
-            <button
-              key={sf.id}
-              onClick={() => setStatusFilter(sf.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors touch-target ${
-                statusFilter === sf.id
-                  ? sf.id === "all"
+            <div className="min-w-0 space-y-1.5">
+              <label
+                htmlFor={statusSelectId}
+                className="block font-bold text-[#18181b]"
+              >
+                สถานะ:
+              </label>
+              <select
+                id={statusSelectId}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[#e4e2ea] bg-white text-xs font-semibold text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+              >
+                {STATUS_FILTER_OPTIONS.map((sf) => (
+                  <option key={sf.id} value={sf.id}>
+                    {sf.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Tablet / Desktop (>= 640px): filter chips */}
+          <div className="hidden sm:flex flex-wrap items-center gap-2">
+            <span className="font-bold text-[#18181b] flex items-center gap-1">
+              <Filter className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
+              กรองตามห้อง:
+            </span>
+            {ROOM_FILTER_OPTIONS.map((rf) => (
+              <button
+                key={rf.id}
+                onClick={() => setRoomFilter(rf.id)}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors touch-target ${
+                  roomFilter === rf.id
                     ? "bg-[#582c83] text-white"
-                    : `${sf.active} text-white shadow-xs`
-                  : "bg-[#f5f0fa] text-[#52525b] hover:bg-[#ede6f5]"
-              }`}
-            >
-              {sf.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${statusFilter === sf.id ? "bg-white" : sf.dot}`} aria-hidden="true" />}
-              {sf.label}
-            </button>
-          ))}
+                    : "bg-[#f5f0fa] text-[#52525b] hover:bg-[#ede6f5]"
+                }`}
+              >
+                {rf.label}
+              </button>
+            ))}
+
+            <span className="font-bold text-[#18181b] ml-2">สถานะ:</span>
+            {STATUS_FILTER_OPTIONS.map((sf) => (
+              <button
+                key={sf.id}
+                onClick={() => setStatusFilter(sf.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors touch-target ${
+                  statusFilter === sf.id
+                    ? sf.id === "all"
+                      ? "bg-[#582c83] text-white"
+                      : `${sf.active} text-white shadow-xs`
+                    : "bg-[#f5f0fa] text-[#52525b] hover:bg-[#ede6f5]"
+                }`}
+              >
+                {sf.dot && <span className={`w-2 h-2 rounded-full shrink-0 ${statusFilter === sf.id ? "bg-white" : sf.dot}`} aria-hidden="true" />}
+                {sf.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
