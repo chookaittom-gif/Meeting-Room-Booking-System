@@ -112,40 +112,42 @@ export default function HomePage() {
 
         {/* ── Bento 1: Interactive Room Showcase (8 Cols) ───────────── */}
         <div className="lg:col-span-8 card overflow-hidden flex flex-col justify-between">
-          {/* Room Banner Preview */}
-          <div className="relative w-full overflow-hidden min-h-[220px] sm:min-h-0 sm:aspect-[16/7]">
-            <Image
-              key={currentRoom.id}
-              src={currentRoom.imageSrc}
-              alt={currentRoom.imageAlt}
-              fill
-              className="object-cover object-center"
-              priority
-              sizes="(max-width: 1024px) 100vw, 680px"
-            />
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background: "linear-gradient(to top, rgba(24,24,27,0.45) 0%, transparent 60%)",
-              }}
-              aria-hidden="true"
-            />
+          {/* Room Banner Preview + Switcher (below image on mobile so tabs never cover photo/badges) */}
+          <div className="relative">
+            <div className="relative w-full overflow-hidden aspect-[16/9] sm:aspect-[16/7]">
+              <Image
+                key={currentRoom.id}
+                src={currentRoom.imageSrc}
+                alt={currentRoom.imageAlt}
+                fill
+                className="object-cover object-center"
+                priority
+                sizes="(max-width: 1024px) 100vw, 680px"
+              />
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: "linear-gradient(to top, rgba(24,24,27,0.45) 0%, transparent 60%)",
+                }}
+                aria-hidden="true"
+              />
 
-            {/* Top Bar on Image: Location Badge & Status */}
-            <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 text-[#582c83] text-xs font-bold rounded-full shadow-sm border border-white/60">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-                สวนดุสิต ศูนย์การศึกษาลำปาง
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 text-emerald-700 text-xs font-bold rounded-full shadow-sm border border-white/60">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-                เปิดรับจองออนไลน์
-              </span>
+              {/* Top Bar on Image: Location Badge & Status */}
+              <div className="absolute top-3 left-3 right-3 sm:top-3.5 sm:left-3.5 sm:right-3.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 text-[#582c83] text-xs font-bold rounded-full shadow-sm border border-white/60">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  สวนดุสิต ศูนย์การศึกษาลำปาง
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 text-emerald-700 text-xs font-bold rounded-full shadow-sm border border-white/60">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
+                  เปิดรับจองออนไลน์
+                </span>
+              </div>
             </div>
 
-            {/* Room Tabs Switcher Floating at bottom of image */}
-            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-black/50 backdrop-blur-md rounded-xl border border-white/20 max-w-full">
+            {/* Room Tabs Switcher: stacked cleanly under image on mobile, floating at bottom of image on sm+ */}
+            <div className="px-3 py-2.5 bg-[#f8f8fc] border-b border-[#e4e2ea] sm:p-0 sm:bg-transparent sm:border-0 sm:absolute sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#efecf4] sm:bg-black/50 sm:backdrop-blur-md rounded-xl border border-[#e4e2ea] sm:border-white/20 w-full sm:w-auto max-w-full">
                 {(
                   [
                     { id: "floor7", label: "ห้องประชุมชั้น 7 (450 คน)" },
@@ -157,10 +159,10 @@ export default function HomePage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveRoom(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target ${
+                    className={`grow shrink-0 sm:grow-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target text-center whitespace-nowrap ${
                       activeRoom === tab.id
-                        ? "bg-white text-[#18181b] shadow-sm"
-                        : "text-white/80 hover:text-white"
+                        ? "bg-white text-[#582c83] sm:text-[#18181b] shadow-sm"
+                        : "text-[#52525b] hover:text-[#18181b] sm:text-white/80 sm:hover:text-white"
                     }`}
                   >
                     {tab.label}
