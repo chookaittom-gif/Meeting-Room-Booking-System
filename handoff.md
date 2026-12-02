@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `22a62865-6af8-4638-9543-59109a937a77` (commit `27304c2`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 95162fff-50e3-4f59-bb4f-15ff4c0a1ca8` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `4e5384a0-62b7-492b-ba24-a24295cf9876` (commit `f6f5e1f`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 22a62865-6af8-4638-9543-59109a937a77` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,16 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### แยกประเภทหน่วยงานและบังคับอีเมล `@dusit.ac.th` / `*.dusit.ac.th` สำหรับหน่วยงานภายใน (`f6f5e1f`; deploy `4e5384a0-62b7-492b-ba24-a24295cf9876`; ไม่มี migration)
+
+- **Validation ฝั่งกลาง (`lib/types.ts`, `lib/booking-service.ts`)**:
+  - เพิ่ม helper `isSduEmail(email)` ตรวจรูปแบบอีเมลและบังคับโดเมนเป็น `dusit.ac.th` หรือ subdomain ภายใต้ `.dusit.ac.th` (กันโดเมนปลอมอย่าง `@notdusit.ac.th` / `@gmail.com`)
+  - ปรับ `validateOrgAndExtraFields` ให้ปฏิเสธ (`ValidationError` / HTTP 400) หาก `meeting_type === 'internal'` แต่ไม่ได้กรอกอีเมลหรือไม่ใช่อีเมลของ ม.สวนดุสิต
+- **หน้าแบบฟอร์มจอง (`app/book/page.tsx`)**:
+  - แยกปุ่มเลือก **"ประเภทหน่วยงานผู้ขอใช้สถานที่"** (`หน่วยงานภายนอก / บุคคลทั่วไป` เป็นค่าเริ่มต้น vs `หน่วยงานภายใน ม.สวนดุสิต`) ออกจาก dropdown `ลักษณะการประชุม` (แสดงเฉพาะ `อบรมสัมมนาทั่วไป` และ `จัดเลี้ยงและงานแต่งงาน` เมื่อเลือกภายนอก)
+  - เมื่อเลือก `หน่วยงานภายใน ม.สวนดุสิต`: ตั้ง `meeting_type = 'internal'`, ปรับช่องอีเมลเป็นบังคับกรอก (`*`) พร้อมคำแนะนำและตรวจ `isSduEmail` ใน `validateStep(1)`, ปรับ placeholder ชื่อหน่วยงาน และคงคำเตือนสีเหลืองเรื่องการตรวจสอบโดยเจ้าหน้าที่
+- **ตรวจ**: `npm test` **30 ไฟล์ / 249 เทสต์ผ่านทั้งหมด** (อัปเดต fixture `internal` ใน `tests/phase1-security-and-atomic.test.ts`, `tests/phase15-terms-and-meeting-type.test.ts` และเพิ่มเคส `14.1`, `14.10` ใน `tests/phase14-external-org-fields.test.ts`), `npm run typecheck`, `npm run build:worker` และ `npm run deploy` ผ่านครบทั้งหมด
 
 ### ปรับตัวกรองปฏิทินหน้าแรกเป็น Native Select บนมือถือ (`27304c2`; deploy `22a62865-6af8-4638-9543-59109a937a77`; ไม่มี migration)
 
