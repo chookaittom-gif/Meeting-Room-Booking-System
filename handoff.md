@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `5032d077-ff9b-472f-a83c-fedd0eff7095` (commit `e468ed5`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 7939d859-7af6-4c4c-a8ac-9eb6d7ecdb54` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `2da1f6e1-2803-4e22-a48d-4b04a27aea99` (commit `74733e4`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 5032d077-ff9b-472f-a83c-fedd0eff7095` — งานนี้ไม่มี migration จึง rollback ได้ทันที **ไม่ต้องรัน rollback SQL**; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
+
+### ย้ายช่องระบุจำนวนบัญชี/รหัส Wi-Fi มาแสดงแทรกใต้แถว Wi-Fi แบบเต็มความกว้างใน `/book` (`74733e4`; deploy `2da1f6e1-2803-4e22-a48d-4b04a27aea99`; ไม่มี migration)
+
+- **Layout & Responsive Ordering (`app/book/page.tsx`)**: ย้ายกล่องกรอกจำนวนบัญชี/รหัส Wi-Fi จากด้านล่างของกริดอุปกรณ์ทั้งหมดเข้ามาอยู่ใน `<React.Fragment>` ของรายการ `wifi` โดยตรง
+  - **Desktop (`sm:grid-cols-2`)**: `wifi` (index 4) จับคู่กับ `podium` (index 5) ในแถวที่ 3 (`order: 0`), กล่องกรอก Wi-Fi ใช้ `sm:col-span-2 sm:order-1` กางเต็ม 2 คอลัมน์ใต้แถวที่ 3 ทันทีโดยไม่เกิดช่องว่าง และรายการ index 6–9 ใช้ `sm:order-2` ไหลลงด้านล่างอย่างเป็นระเบียบ
+  - **Mobile (`< sm`, 1 คอลัมน์)**: ไม่มี `order` จึงเรียงตาม DOM ให้กล่องกรอกอยู่ใต้การ์ด `wifi` ทันที และลำดับ Tab ไหลจาก checkbox เข้าช่อง `#wifi-account-count` ตามธรรมชาติ
+- **Visual & A11y Polish**: เพิ่มแถบซ้าย `border-l-4 border-l-[#582c83]` เชื่อมสายตากับการ์ด Wi-Fi ที่เลือก และปรับปุ่มกดลัดเป็น `w-full sm:w-auto` (`min-h-[44px]`, ไม่มี horizontal overflow บนจอ 375px); พฤติกรรม validation, เคลียร์ค่าเมื่อเอาติ๊กออก, ปุ่มกดลัด และ soft warning คงเดิมทั้งหมด
+- **ตรวจ**: `npm test` **247/247**, `npm run typecheck`, `npm run build:worker` ผ่านครบทั้งหมด
 
 ### เพิ่มช่องระบุจำนวนบัญชี/รหัส Wi-Fi แบบ Progressive Disclosure ใน `/book` (`e468ed5`; deploy `5032d077-ff9b-472f-a83c-fedd0eff7095`; ไม่มี migration)
 
