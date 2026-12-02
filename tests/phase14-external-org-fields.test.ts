@@ -4,7 +4,7 @@ import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter'
 import { setTestDatabase } from '../lib/db';
 import { POST } from '../app/api/bookings/route';
 import { createBookingAtomic, BookingConflictError, ValidationError } from '../lib/booking-service';
-import { CreateBookingPayload, isValidThaiTaxId, isValidEmail } from '../lib/types';
+import { CreateBookingPayload, isValidThaiTaxId, isValidEmail, isSduEmail } from '../lib/types';
 import { pendingText, approvedText } from '../lib/telegram-service';
 import { buildLinePendingFlexMessage, buildLineFlexMessage } from '../lib/line-service';
 
@@ -61,6 +61,12 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     expect(isValidThaiTaxId('123')).toBe(false);
     expect(isValidEmail('a@b.co')).toBe(true);
     expect(isValidEmail('not-an-email')).toBe(false);
+    expect(isSduEmail('staff@dusit.ac.th')).toBe(true);
+    expect(isSduEmail('staff@lampang.dusit.ac.th')).toBe(true);
+    expect(isSduEmail('USER@LIVE.DUSIT.AC.TH')).toBe(true);
+    expect(isSduEmail('user@gmail.com')).toBe(false);
+    expect(isSduEmail('user@notdusit.ac.th')).toBe(false);
+    expect(isSduEmail('')).toBe(false);
   });
 
   it('14.2 stores organization, email, invoice, setup time and extra details', async () => {
@@ -215,5 +221,20 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
       expect(text).not.toContain('secret@example.com');
       expect(text).not.toContain('99 ถนนลับ');
     }
+  });
+
+  it('14.10 internal bookings require @dusit.ac.th or *.dusit.ac.th email', async () => {
+    for (const badEmail of [undefined, '', 'user@gmail.com', 'user@notdusit.ac.th']) {
+      const res = await post(payload({ meeting_type: 'internal', coordinator_email: badEmail }));
+      expect(res.status).toBe(400);
+    }
+    const okRoot = await post(payload({ meeting_type: 'internal', coordinator_email: 'staff@dusit.ac.th' }));
+    expect(okRoot.status).toBe(200);
+    const okSub = await post(payload({
+      room_id: 'floor7',
+      meeting_type: 'internal',
+      coordinator_email: 'officer@lampang.dusit.ac.th',
+    }));
+    expect(okSub.status).toBe(200);
   });
 });

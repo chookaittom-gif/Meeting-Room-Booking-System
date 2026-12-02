@@ -7,7 +7,7 @@ import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItem
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isSduEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity } from "@/lib/types";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -341,6 +341,10 @@ export default function BookingWizardPage() {
       }
       if (formData.coordinator_email.trim() && !isValidEmail(formData.coordinator_email.trim())) {
         setErrorMsg("รูปแบบอีเมลไม่ถูกต้อง");
+        return false;
+      }
+      if (isInternal && !isSduEmail(formData.coordinator_email.trim())) {
+        setErrorMsg("การจองในนามหน่วยงานภายในมหาวิทยาลัย ต้องกรอกอีเมล @dusit.ac.th หรือ *.dusit.ac.th");
         return false;
       }
       if (wantsInvoice) {
@@ -855,6 +859,42 @@ export default function BookingWizardPage() {
                 />
               </div>
 
+              <div className="sm:col-span-2 space-y-2">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24] block">
+                  ประเภทหน่วยงานผู้ขอใช้สถานที่ <span className="text-red-500">*</span>
+                </label>
+                <div role="radiogroup" aria-label="ประเภทหน่วยงานผู้ขอใช้สถานที่" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isInternal}
+                    onClick={() => updateFormData({ meeting_type: formData.meeting_type === "wedding" ? "wedding" : "seminar" })}
+                    className={`text-left p-3.5 rounded-xl border transition-all touch-target ${
+                      !isInternal
+                        ? "border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/20"
+                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
+                    }`}
+                  >
+                    <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายนอก / บุคคลทั่วไป</p>
+                    <p className="text-xs text-[#595963] mt-0.5">คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)</p>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isInternal}
+                    onClick={() => updateFormData({ meeting_type: "internal", wants_invoice: false })}
+                    className={`text-left p-3.5 rounded-xl border transition-all touch-target ${
+                      isInternal
+                        ? "border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/20"
+                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
+                    }`}
+                  >
+                    <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</p>
+                    <p className="text-xs text-[#595963] mt-0.5">ยกเว้นค่าห้อง/เงินประกัน (ต้องใช้อีเมล @dusit.ac.th)</p>
+                  </button>
+                </div>
+              </div>
+
               <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   ชื่อหน่วยงาน/องค์กร <span className="text-red-500">*</span>
@@ -862,7 +902,7 @@ export default function BookingWizardPage() {
                 <input
                   type="text"
                   maxLength={200}
-                  placeholder="เช่น คณะพยาบาลศาสตร์ หรือ สำนักงานสาธารณสุขจังหวัดลำปาง"
+                  placeholder={isInternal ? "เช่น ศูนย์การศึกษาลำปาง / คณะพยาบาลศาสตร์" : "เช่น สำนักงานสาธารณสุขจังหวัดลำปาง หรือ บริษัท ..."}
                   value={formData.organization_name}
                   onChange={(e) => updateFormData({ organization_name: e.target.value })}
                   aria-required="true"
@@ -913,40 +953,48 @@ export default function BookingWizardPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">อีเมล (ถ้ามี)</label>
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  {isInternal ? (
+                    <>อีเมลมหาวิทยาลัย (@dusit.ac.th) <span className="text-red-500">*</span></>
+                  ) : (
+                    "อีเมล (ถ้ามี)"
+                  )}
+                </label>
                 <input
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder="name@example.com"
+                  placeholder={isInternal ? "name@dusit.ac.th" : "name@example.com"}
                   value={formData.coordinator_email}
                   onChange={(e) => updateFormData({ coordinator_email: e.target.value })}
+                  aria-required={isInternal}
                   className={INPUT_CLS}
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ลักษณะการประชุม <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
-                  onChange={(e) => updateFormData({ meeting_type: e.target.value as MeetingType })}
-                  aria-required="true"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
-                >
-                  <option value="seminar">อบรมสัมมนาทั่วไป</option>
-                  <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
-                  <option value="internal">หน่วยงานภายในมหาวิทยาลัย (ฟรี — ต้องผ่านการตรวจสอบ)</option>
-                </select>
-                {formData.meeting_type === "internal" && (
-                  <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                    หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ
+                {isInternal && (
+                  <p className="text-xs text-[#595963]">
+                    ต้องใช้อีเมล @dusit.ac.th หรือ *.dusit.ac.th เพื่อยืนยันสิทธิ์ภายใน
                   </p>
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              {!isInternal && (
+                <div className="space-y-1.5">
+                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    ลักษณะการประชุม <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
+                    onChange={(e) => updateFormData({ meeting_type: e.target.value as MeetingType })}
+                    aria-required="true"
+                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
+                  >
+                    <option value="seminar">อบรมสัมมนาทั่วไป</option>
+                    <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
+                  </select>
+                </div>
+              )}
+
+              <div className={`space-y-1.5 ${isInternal ? "sm:col-span-2" : ""}`}>
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   ห้องประชุมที่ต้องการจอง <span className="text-red-500">*</span>
                 </label>
@@ -962,6 +1010,11 @@ export default function BookingWizardPage() {
                     </option>
                   ))}
                 </select>
+                {isInternal && (
+                  <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ
+                  </p>
+                )}
               </div>
 
               {/* อัตราค่าบริการรายวันและเงินประกัน */}

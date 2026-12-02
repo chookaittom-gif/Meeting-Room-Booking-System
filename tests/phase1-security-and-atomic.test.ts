@@ -529,6 +529,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     const payload = makeValidPayload({
       room_id: 'floor7',
       meeting_type: 'internal',
+      coordinator_email: 'staff@dusit.ac.th',
     });
 
     const { booking } = await createBookingAtomic(db, payload);

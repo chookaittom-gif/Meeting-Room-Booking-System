@@ -29,6 +29,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
     coordinator_name: 'ผู้ประสานงาน',
     coordinator_phone: '0891234567',
     organization_name: 'หน่วยงานทดสอบ',
+    coordinator_email: 'staff@dusit.ac.th',
     accept_terms: true,
     meeting_type: 'internal',
     attendees_count: 50,

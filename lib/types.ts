@@ -256,6 +256,12 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
 }
 
+export function isSduEmail(email: string): boolean {
+  if (!isValidEmail(email)) return false;
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  return domain === 'dusit.ac.th' || domain.endsWith('.dusit.ac.th');
+}
+
 export interface BookingRecord {
   id: string;
   request_key: string;
