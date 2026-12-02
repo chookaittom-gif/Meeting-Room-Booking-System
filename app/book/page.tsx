@@ -420,6 +420,16 @@ export default function BookingWizardPage() {
         setErrorMsg(`จำนวนผู้เข้าร่วม (${formData.attendees_count} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
       }
+      const isWifiChecked = (formData.equipment_items || []).some(
+        (x) => x === "wifi" || x === "Wi-Fi อินเทอร์เน็ต" || x === "Wi-Fi" || x.startsWith("Wi-Fi")
+      );
+      if (isWifiChecked) {
+        const wifiQty = formData.equipment_quantities?.wifi;
+        if (typeof wifiQty !== "number" || !Number.isInteger(wifiQty) || wifiQty < 1) {
+          setErrorMsg("กรุณาระบุจำนวนบัญชี/รหัส Wi-Fi ที่ต้องการ (อย่างน้อย 1 บัญชี)");
+          return false;
+        }
+      }
     }
 
     if (step === 3 || step === 4) {
@@ -1415,6 +1425,15 @@ export default function BookingWizardPage() {
                     const updated = checked
                       ? [...current.filter((x) => x !== item.id && x !== item.label && x !== item.name && !x.startsWith(item.name)), item.id]
                       : current.filter((x) => x !== item.id && x !== item.label && x !== item.name && !x.startsWith(item.name));
+                    if (!checked && item.id === "wifi") {
+                      const nextQuantities = { ...(formData.equipment_quantities || {}) };
+                      delete nextQuantities.wifi;
+                      updateFormData({
+                        equipment_items: updated,
+                        equipment_quantities: nextQuantities,
+                      });
+                      return;
+                    }
                     updateFormData({ equipment_items: updated });
                   };
 
@@ -1512,6 +1531,90 @@ export default function BookingWizardPage() {
                   );
                 })}
               </div>
+
+              {(() => {
+                const isWifiChecked = (formData.equipment_items || []).some(
+                  (x) => x === "wifi" || x === "Wi-Fi อินเทอร์เน็ต" || x === "Wi-Fi" || x.startsWith("Wi-Fi")
+                );
+                if (!isWifiChecked) return null;
+
+                const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+                const wifiQty = formData.equipment_quantities?.wifi;
+                const isWifiOverPeople =
+                  typeof wifiQty === "number" &&
+                  wifiQty >= 1 &&
+                  totalPeople > 0 &&
+                  wifiQty > totalPeople;
+
+                return (
+                  <div className="p-4 rounded-xl border border-[#d8c7eb] bg-[#faf7fd] space-y-2.5">
+                    <div className="space-y-0.5">
+                      <label htmlFor="wifi-account-count" className="block text-xs sm:text-sm font-bold text-[#1e1e24]">
+                        จำนวนบัญชี/รหัส Wi-Fi ที่ต้องการ (บัญชี) <span className="text-red-500">*</span>
+                      </label>
+                      <p className="text-xs text-[#595963]">
+                        ระบุเฉพาะผู้ที่ไม่มีบัญชี Wi-Fi มหาวิทยาลัย (เช่น แขกภายนอก/วิทยากร)
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                      <input
+                        id="wifi-account-count"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        step={1}
+                        required
+                        placeholder="ระบุจำนวนบัญชี เช่น 15"
+                        value={typeof wifiQty === "number" && wifiQty >= 1 ? wifiQty : ""}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const nextQuantities = { ...(formData.equipment_quantities || {}) };
+                          if (raw === "") {
+                            delete nextQuantities.wifi;
+                            updateFormData({ equipment_quantities: nextQuantities });
+                            return;
+                          }
+                          const parsed = parseInt(raw, 10);
+                          if (!isNaN(parsed) && parsed >= 1) {
+                            nextQuantities.wifi = parsed;
+                            updateFormData({ equipment_quantities: nextQuantities });
+                            setErrorMsg("");
+                          }
+                        }}
+                        className="w-full sm:w-48 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#1e1e24] font-semibold placeholder:font-normal placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm shadow-2xs"
+                      />
+
+                      <button
+                        type="button"
+                        disabled={totalPeople <= 0}
+                        onClick={() => {
+                          if (totalPeople <= 0) return;
+                          updateFormData({
+                            equipment_quantities: {
+                              ...(formData.equipment_quantities || {}),
+                              wifi: totalPeople,
+                            },
+                          });
+                          setErrorMsg("");
+                        }}
+                        className="min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#582c83] hover:bg-[#f5f0fa] disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-semibold transition-colors cursor-pointer touch-target shrink-0"
+                      >
+                        ใช้เท่าจำนวนคนทั้งหมด ({totalPeople} คน)
+                      </button>
+                    </div>
+
+                    {isWifiOverPeople && (
+                      <div
+                        role="status"
+                        className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium"
+                      >
+                        จำนวนบัญชีที่ขอ ({wifiQty} บัญชี) มากกว่าจำนวนผู้เข้าร่วมและเจ้าหน้าที่รวม ({totalPeople} คน) — กรุณาตรวจสอบอีกครั้ง (หาก 1 คนใช้หลายอุปกรณ์ สามารถดำเนินการต่อได้)
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Other Equipment */}
               <div className="space-y-1.5 pt-1">

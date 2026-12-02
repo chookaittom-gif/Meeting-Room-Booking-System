@@ -217,6 +217,10 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
     );
     expect(formatted).toEqual(['โปรเจ็คเตอร์ (5)', 'ไมโครโฟน (2)', 'เครื่องเสียง', 'Wi-Fi']);
 
+    // Wi-Fi with account quantity
+    expect(formatEquipmentItems(['wifi'], { wifi: 15 })).toEqual(['Wi-Fi (15 บัญชี)']);
+    expect(formatEquipmentItems(['wifi'], { wifi: 0 })).toEqual(['Wi-Fi']);
+
     // Default quantity when missing or 0
     const formattedDefaults = formatEquipmentItems(['computer'], {});
     expect(formattedDefaults).toEqual(['คอมพิวเตอร์ (1)']);

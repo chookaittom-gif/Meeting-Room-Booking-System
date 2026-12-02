@@ -219,6 +219,7 @@ export interface EquipmentOption {
   name: string;
   label: string;
   hasQty: boolean;
+  unit?: string;
 }
 
 export const EQUIPMENT_OPTIONS: EquipmentOption[] = [
@@ -226,7 +227,7 @@ export const EQUIPMENT_OPTIONS: EquipmentOption[] = [
   { id: "microphone", name: "ไมโครโฟน", label: "ไมโครโฟน (Microphone)", hasQty: true },
   { id: "sound_system", name: "เครื่องเสียง", label: "เครื่องเสียง (Sound System)", hasQty: false },
   { id: "computer", name: "คอมพิวเตอร์", label: "คอมพิวเตอร์ (Computer)", hasQty: true },
-  { id: "wifi", name: "Wi-Fi", label: "Wi-Fi อินเทอร์เน็ต", hasQty: false },
+  { id: "wifi", name: "Wi-Fi", label: "Wi-Fi อินเทอร์เน็ต", hasQty: false, unit: "บัญชี" },
   // Ceremony equipment
   { id: "podium", name: "แท่นบรรยาย", label: "แท่นบรรยาย (Podium)", hasQty: false },
   { id: "stage", name: "เวที", label: "เวที (Stage)", hasQty: false },
@@ -247,6 +248,12 @@ export function formatEquipmentItems(
     if (opt.hasQty) {
       const qty = Math.max(1, quantities?.[opt.id] ?? 1);
       return `${opt.name} (${qty})`;
+    }
+    if (opt.unit) {
+      const rawQty = quantities?.[opt.id];
+      if (typeof rawQty === "number" && Number.isFinite(rawQty) && rawQty >= 1) {
+        return `${opt.name} (${Math.floor(rawQty)} ${opt.unit})`;
+      }
     }
     return opt.name;
   });
