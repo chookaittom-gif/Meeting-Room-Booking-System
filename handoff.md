@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `6baf98bc-eb44-4b12-b4a1-929916c9640e` (commit `b94c3b4`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 19ff6397-e175-4d1e-9b21-99df1cced412` + `migrations/rollback/0017_rollback_update_room_2205_and_floor2.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `813780cc-c4a8-4d5b-a93d-5a86913b5e0f` (commit `d9796af`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 6baf98bc-eb44-4b12-b4a1-929916c9640e` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 3 ธันวาคม 2569)
+
+### เปลี่ยนภาพห้องประชุมขนาดกลาง (`public/images/room-floor2.jpg`) แทนที่ภาพเดิม (`d9796af`; deploy `813780cc-c4a8-4d5b-a93d-5a86913b5e0f`; ไม่มี migration)
+
+- **รูปภาพห้องประชุมชั้น 2 (`public/images/room-floor2.jpg`)**:
+  - แทนที่ไฟล์ภาพ `public/images/room-floor2.jpg` ด้วยภาพเวอร์ชันปรับปรุงใหม่ขนาด `1024x576` (JPEG, `283,719` bytes) โดยคงชื่อไฟล์และ path เดิมใน `app/page.tsx` และไม่แก้ไขต้นฉบับ `Pic/ชั้น 2.png`
+- **ตรวจ**: `npm test` (**30 ไฟล์ / 249 เทสต์ผ่านทั้งหมด**), `npm run typecheck`, `npm run build:worker` และ `npm run deploy` ผ่านครบทั้งหมด
 
 ### ปรับความจุห้อง 2205 เป็น 40 ที่นั่ง แยกรูปภาพ 3 ห้อง และเปลี่ยนชื่อ `floor2` เป็นห้องประชุมชั้น 2 (`b94c3b4`; deploy `6baf98bc-eb44-4b12-b4a1-929916c9640e`; มี migration `0017_update_room_2205_and_floor2.sql`)
 
