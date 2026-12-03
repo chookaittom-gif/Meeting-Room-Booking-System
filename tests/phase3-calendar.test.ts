@@ -53,7 +53,7 @@ describe('Phase 3: Public Calendar & Event Filtering Verification', () => {
     const event = data.events[0];
     expect(event.activity_name).toBe('ประชุมเครือข่ายวิจัยล้านนา');
     expect(event.room_id).toBe('floor2');
-    expect(event.room_name).toBe('หอประชุมชั้น 2');
+    expect(event.room_name).toBe('ห้องประชุมชั้น 2');
     expect(event.status).toBe('pending');
 
     // Strict PII checks: ensure NO coordinator PII is exposed!

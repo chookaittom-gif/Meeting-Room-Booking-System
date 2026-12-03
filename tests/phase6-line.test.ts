@@ -84,7 +84,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(flexMsg.contents.header.contents[0].contents[0].color).toBe('#cba052'); // Gold accent
 
     const jsonStr = JSON.stringify(flexMsg);
-    expect(jsonStr).toContain('หอประชุมชั้น 2');
+    expect(jsonStr).toContain('ห้องประชุมชั้น 2');
     expect(jsonStr).toContain('การประชุมวิชาการระดับชาติ');
     expect(jsonStr).toContain('BK-202610-TEST');
     expect(jsonStr).toContain('อาจารย์สุดารัตน์');

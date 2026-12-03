@@ -24,7 +24,7 @@ export interface RoomInfo {
 export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
   floor2: {
     id: 'floor2',
-    name: 'หอประชุมชั้น 2',
+    name: 'ห้องประชุมชั้น 2',
     shortLabel: 'ช.2',
     capacity: 250,
     layoutCapacities: { theater: 250, classroom: 150, cluster: 80, ushape: 50, boardroom: 40 },
@@ -40,8 +40,8 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     id: 'room2205',
     name: 'ห้องประชุม 2205',
     shortLabel: '2205',
-    capacity: 120,
-    layoutCapacities: { theater: 120, classroom: 80, cluster: 60, ushape: 30, boardroom: 30 },
+    capacity: 40,
+    layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20 },
   },
 };
 
@@ -172,7 +172,7 @@ export const ROOM_FEE_CATALOG: Record<string, Record<MeetingType, RoomFeeInfo>> 
   room2205: {
     seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    wedding: { dailyRate: 10000, deposit: 5000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
     internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
 };

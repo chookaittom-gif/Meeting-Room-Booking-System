@@ -35,7 +35,7 @@ function bookingPayload() {
 test("home: page loads with calendar rooms", async ({ page }) => {
   const res = await page.goto("/");
   expect(res?.status()).toBe(200);
-  await expect(page.getByText("หอประชุมชั้น 2").first()).toBeVisible();
+  await expect(page.getByText("ห้องประชุมชั้น 2").first()).toBeVisible();
 });
 
 test("book: form page renders", async ({ page }) => {
@@ -132,7 +132,7 @@ test("report: monthly report renders", async ({ page }) => {
 test("mobile 375: home and book have no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/");
-  await expect(page.getByText("หอประชุมชั้น 2").first()).toBeVisible();
+  await expect(page.getByText("ห้องประชุมชั้น 2").first()).toBeVisible();
   const homeOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );

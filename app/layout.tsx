@@ -9,7 +9,7 @@ import { CalendarDays, LogIn, BarChart3, ShieldCheck, Search } from "lucide-reac
 
 export const metadata: Metadata = {
   title: "ระบบจองห้องประชุม | มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
-  description: "ระบบบริการจองหอประชุมชั้น 2 และห้องประชุมชั้น 7 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+  description: "ระบบบริการจองห้องประชุมชั้น 2 ห้องประชุมชั้น 7 และห้องประชุม 2205 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16 32x32", type: "image/x-icon" },

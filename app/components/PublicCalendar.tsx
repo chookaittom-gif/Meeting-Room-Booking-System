@@ -14,7 +14,7 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: st
 
 const ROOM_FILTER_OPTIONS = [
   { id: "all", label: "ทั้งหมด" },
-  { id: "floor2", label: "หอประชุมชั้น 2" },
+  { id: "floor2", label: "ห้องประชุมชั้น 2" },
   { id: "floor7", label: "ห้องประชุมชั้น 7" },
   { id: "room2205", label: "ห้องประชุม 2205" },
 ] as const;

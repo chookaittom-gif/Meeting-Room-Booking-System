@@ -39,11 +39,11 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
   floor2: {
     id: "floor2",
     floorLabel: "ชั้น 2",
-    title: "หอประชุมชั้น 2",
+    title: "ห้องประชุมชั้น 2",
     capacity: "ความจุสูงสุด 250 คน",
     badgeColor: "bg-[#f5f0fa] text-[#582c83] border-[#582c83]/20",
     tagColor: "text-[#582c83]",
-    description: "พื้นที่หอประชุมอเนกประสงค์ ปรับเปลี่ยนรูปแบบได้ตามความต้องการ รองรับงานประชุม สัมมนา และกิจกรรมพิธีการ",
+    description: "พื้นที่ห้องประชุมอเนกประสงค์ ปรับเปลี่ยนรูปแบบได้ตามความต้องการ รองรับงานประชุม สัมมนา และกิจกรรมพิธีการ",
     features: [
       "ระบบเครื่องเสียงและไมโครโฟนไร้สาย",
       "โปรเจกเตอร์ความละเอียดสูงพร้อมจอรับภาพ",
@@ -52,7 +52,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     ],
     layouts: ["Theater (250)", "Classroom (150)", "U-Shape (50)", "Cluster (80)", "Boardroom (40)"],
     imageSrc: "/images/room-floor2.jpg",
-    imageAlt: "ภาพบรรยากาศหอประชุมชั้น 2 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+    imageAlt: "ภาพบรรยากาศห้องประชุมชั้น 2 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   floor7: {
     id: "floor7",
@@ -76,18 +76,18 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "room2205",
     floorLabel: "ชั้น 2",
     title: "ห้องประชุม 2205",
-    capacity: "ความจุสูงสุด 120 คน",
+    capacity: "ความจุสูงสุด 40 คน",
     badgeColor: "bg-emerald-50 text-emerald-900 border-emerald-300",
     tagColor: "text-emerald-800",
-    description: "ห้องประชุมและอบรมขนาดกลาง อาคาร 2 พร้อมโสตทัศนูปกรณ์ครบครัน เหมาะสำหรับการประชุมกลุ่มย่อย สัมมนา และกิจกรรมฝึกอบรม",
+    description: "ห้องประชุมขนาดเล็ก อาคาร 2 พร้อมโสตทัศนูปกรณ์ครบครัน เหมาะสำหรับการประชุม หารือ และงานกลุ่มขนาดย่อม",
     features: [
       "โปรเจกเตอร์ความละเอียดสูงพร้อมจอรับภาพ",
       "ระบบเครื่องเสียงและไมโครโฟนไร้สาย",
       "ระบบปรับอากาศควบคุมอุณหภูมิเย็นสบาย",
       "เครือข่ายอินเทอร์เน็ต Wi-Fi ความเร็วสูง",
     ],
-    layouts: ["Theater (120)", "Classroom (80)", "Cluster (60)", "U-Shape (30)", "Boardroom (30)"],
-    imageSrc: "/images/meeting-room.jpg",
+    layouts: ["Theater (40)", "Classroom (30)", "Cluster (24)", "U-Shape (20)", "Boardroom (20)"],
+    imageSrc: "/images/room-2205.jpg",
     imageAlt: "ภาพบรรยากาศห้องประชุม 2205 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
 };
@@ -112,24 +112,17 @@ export default function HomePage() {
 
         {/* ── Bento 1: Interactive Room Showcase (8 Cols) ───────────── */}
         <div className="lg:col-span-8 card overflow-hidden flex flex-col justify-between">
-          {/* Room Banner Preview + Switcher (below image on mobile so tabs never cover photo/badges) */}
+          {/* Room Banner Preview + Switcher (below image so tabs never cover photo/banners) */}
           <div className="relative">
-            <div className="relative w-full overflow-hidden aspect-[16/9] sm:aspect-[16/7]">
+            <div className="relative w-full overflow-hidden aspect-[16/9] bg-[#f8f8fc]">
               <Image
                 key={currentRoom.id}
                 src={currentRoom.imageSrc}
                 alt={currentRoom.imageAlt}
                 fill
-                className="object-cover object-center"
+                className="object-contain object-center"
                 priority
                 sizes="(max-width: 1024px) 100vw, 680px"
-              />
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: "linear-gradient(to top, rgba(24,24,27,0.45) 0%, transparent 60%)",
-                }}
-                aria-hidden="true"
               />
 
               {/* Top Bar on Image: Location Badge & Status */}
@@ -145,14 +138,14 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Room Tabs Switcher: stacked cleanly under image on mobile, floating at bottom of image on sm+ */}
-            <div className="px-3 py-2.5 bg-[#f8f8fc] border-b border-[#e4e2ea] sm:p-0 sm:bg-transparent sm:border-0 sm:absolute sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#efecf4] sm:bg-black/50 sm:backdrop-blur-md rounded-xl border border-[#e4e2ea] sm:border-white/20 w-full sm:w-auto max-w-full">
+            {/* Room Tabs Switcher: stacked cleanly under image on all screen sizes */}
+            <div className="px-3 py-2.5 bg-[#f8f8fc] border-b border-[#e4e2ea] flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#efecf4] rounded-xl border border-[#e4e2ea] w-full sm:w-auto max-w-full">
                 {(
                   [
                     { id: "floor7", label: "ห้องประชุมชั้น 7 (450 คน)" },
-                    { id: "floor2", label: "หอประชุมชั้น 2 (250 คน)" },
-                    { id: "room2205", label: "ห้องประชุม 2205 (120 คน)" },
+                    { id: "floor2", label: "ห้องประชุมชั้น 2 (250 คน)" },
+                    { id: "room2205", label: "ห้องประชุม 2205 (40 คน)" },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -161,8 +154,8 @@ export default function HomePage() {
                     onClick={() => setActiveRoom(tab.id)}
                     className={`grow shrink-0 sm:grow-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target text-center whitespace-nowrap ${
                       activeRoom === tab.id
-                        ? "bg-white text-[#582c83] sm:text-[#18181b] shadow-sm"
-                        : "text-[#52525b] hover:text-[#18181b] sm:text-white/80 sm:hover:text-white"
+                        ? "bg-white text-[#582c83] shadow-sm"
+                        : "text-[#52525b] hover:text-[#18181b]"
                     }`}
                   >
                     {tab.label}
@@ -265,7 +258,7 @@ export default function HomePage() {
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
                   <li>• ชั้น 2: สัมมนา อบรม กิจกรรมพิธีการ 250 ท่าน</li>
                   <li>• ชั้น 7: ประชุมวิชาการขนาดใหญ่ 450 ท่าน</li>
-                  <li>• ห้อง 2205: ประชุม อบรม ขนาดกลาง 120 ท่าน</li>
+                  <li>• ห้อง 2205: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
                 </ul>
               </div>
 
