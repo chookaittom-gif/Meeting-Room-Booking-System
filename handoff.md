@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `19ff6397-e175-4d1e-9b21-99df1cced412` (commit `6600581`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 4e5384a0-62b7-492b-ba24-a24295cf9876` — ไม่มี migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `6baf98bc-eb44-4b12-b4a1-929916c9640e` (commit `b94c3b4`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 19ff6397-e175-4d1e-9b21-99df1cced412` + `migrations/rollback/0017_rollback_update_room_2205_and_floor2.sql`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,18 @@
   - Binding: `DB`
 
 ---
+
+## 🆕 งานล่าสุด (วันที่ 3 ธันวาคม 2569)
+
+### ปรับความจุห้อง 2205 เป็น 40 ที่นั่ง แยกรูปภาพ 3 ห้อง และเปลี่ยนชื่อ `floor2` เป็นห้องประชุมชั้น 2 (`b94c3b4`; deploy `6baf98bc-eb44-4b12-b4a1-929916c9640e`; มี migration `0017_update_room_2205_and_floor2.sql`)
+
+- **Database & Shared Room Config (`migrations/0017_update_room_2205_and_floor2.sql`, `lib/types.ts`, `lib/line-service.ts`)**:
+  - อัปเดต `rooms.capacity_max = 40` สำหรับ `room2205` และเปลี่ยนชื่อ `floor2` เป็น `'ห้องประชุมชั้น 2'` ทั้งใน D1 (รัน migration บน remote `meeting_db` แล้ว; มี rollback ที่ `migrations/rollback/0017_rollback_update_room_2205_and_floor2.sql`) และ `ROOM_CATALOG` / `ROOM_NAMES`
+  - ปรับความจุแยกตามผังโต๊ะของ `room2205` (`theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20`) และปรับค่าบำรุงห้อง `ROOM_FEE_CATALOG.room2205.wedding` เป็น `8,000` บาท (มัดจำ `4,000` บาท)
+- **รูปภาพและ UI หน้าเว็บ (`public/images/room-floor7.jpg`, `room-floor2.jpg`, `room-2205.jpg`, `app/page.tsx`, `app/admin/page.tsx`, `app/components/PublicCalendar.tsx`, `app/components/Footer.tsx`, `app/layout.tsx`)**:
+  - แยกรูปห้องทั้ง 3 ห้องออกจากไฟล์เดิม และปรับกรอบภาพหน้าแรกเป็น `aspect-[16/9] bg-[#f8f8fc]` ใช้ `object-contain object-center` ตัด gradient ด้านล่างออก และวางแถบปุ่มเลือกห้องไว้ใต้ภาพบนทุกขนาดหน้าจอเพื่อไม่ให้บังข้อความในภาพ
+  - เปลี่ยนคำว่า `หอประชุมชั้น 2` เป็น `ห้องประชุมชั้น 2` ครอบคลุมหน้าแรก, ปฏิทิน, แอดมิน, ฟุตเตอร์, metadata และ E2E test (`tests/e2e/smoke.spec.ts`)
+- **ตรวจ**: `npm run d1:migrate:local`, `npm test` (**30 ไฟล์ / 249 เทสต์ผ่านทั้งหมด**), `npm run typecheck`, `npm run build:worker`, `npm run d1:migrate:remote` และ `npm run deploy` ผ่านครบทั้งหมด
 
 ## 🆕 งานล่าสุด (วันที่ 2 ธันวาคม 2569)
 
