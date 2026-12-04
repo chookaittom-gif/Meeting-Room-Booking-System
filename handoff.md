@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `fa99c63d-6b45-474b-850a-fca0138bb2aa` (commit `45206b5`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback a2232a30-62bf-4e81-8990-311acfb95c8a` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `3b1a40b1-7255-4401-9f1e-3a1842b996d4` (commit `a75803b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback fa99c63d-6b45-474b-850a-fca0138bb2aa` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 4 ธันวาคม 2569)
+
+### จองหลายวันไม่เกินเพดาน D1 Free 50 query/request (`a75803b`; deploy `3b1a40b1-7255-4401-9f1e-3a1842b996d4`; ไม่มี migration)
+
+- **ปัญหา (วัดจริง)**: จอง 5 วัน เมนูต่างกันวันละ 4 รายการ + แจ้ง LINE/Telegram ใช้ **67 statement** (นับทุก statement ใน batch) เกิน 50
+- **`lib/booking-service.ts`**: `insertItemsIf` insert `booking_items` แบบหลายแถวต่อ statement (13 แถว x 7 คอลัมน์ ไม่เกิน 100 bound parameters ของ D1); `findBusy` เช็กทุกวันใน query เดียว
+- **`lib/line-service.ts`**: `attachGroupMenus` โหลดวัน+รายการอาหารด้วย LEFT JOIN เดียว (เดิม 1 + จำนวนวัน) — ใช้ทั้ง route, LINE, Telegram
+- **ผล**: path เดียวกันเหลือ **30 statement**; เทสต์กันถอย `tests/phase23-query-budget.test.ts`
+- **ตรวจ**: `npm test` (**32 ไฟล์ / 258 เทสต์ผ่าน**), `npm run typecheck`, `npm run build:worker`, `npm run deploy` ผ่าน; D1 production รับ syntax `SELECT * FROM (VALUES ...)` และ `i.rowid` (read-only, `rows_written: 0`)
 
 ### แก้บั๊กที่ค้างจาก code review: รหัสจองชนกัน, input ผิดชนิดคืน 400 (`45206b5`; deploy `fa99c63d-6b45-474b-850a-fca0138bb2aa`; ไม่มี migration)
 
