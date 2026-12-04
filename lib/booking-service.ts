@@ -368,16 +368,33 @@ export function generateBookingCode(now: Date = new Date()): string {
   const d = new Date(now.getTime() + 7 * 3600 * 1000);
   const year = d.getUTCFullYear();
   const month = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let rand = '';
-  for (let i = 0; i < 4; i++) {
-    rand += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 chars: 256 % 32 == 0, no modulo bias
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => chars[b % chars.length]).join('');
   return `BK-${year}${month}-${rand}`;
+}
+
+const MAX_CODE_ATTEMPTS = 5;
+
+/**
+ * booking_code is UNIQUE but has only 4 random characters per month, so a write can hit an
+ * existing code. The batch is one transaction (nothing was written), so retry with a new code.
+ */
+async function withFreshBookingCode<T>(write: (bookingCode: string) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write(generateBookingCode());
+    } catch (err) {
+      const message = String((err as Error)?.message ?? err);
+      if (attempt >= MAX_CODE_ATTEMPTS || !/UNIQUE constraint failed: bookings\.booking_code/.test(message)) throw err;
+    }
+  }
 }
 
 export async function createBookingAtomic(db: D1Database, payload: CreateBookingPayload): Promise<{ booking: BookingRecord; isExisting: boolean }> {
   // 1. Fetch room
+  if (typeof payload?.room_id !== 'string' || !payload.room_id) {
+    throw new ValidationError('กรุณาเลือกห้องประชุม');
+  }
   const room = await db.prepare('SELECT id, name, capacity_max FROM rooms WHERE id = ?').bind(payload.room_id).first<{ id: string; name: string; capacity_max: number }>();
   if (!room) {
     throw new ValidationError(`ไม่พบห้องประชุมรหัส: ${payload.room_id}`);
@@ -400,7 +417,6 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
   const { total, detailedItems } = calculateTotalPrice(payload.items || []);
   const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
   const bookingId = crypto.randomUUID();
-  const bookingCode = generateBookingCode();
   const now = Math.floor(Date.now() / 1000);
   const occupiedFrom = payload.setup_starts_at || payload.starts_at;
 
@@ -426,54 +442,56 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     ON CONFLICT(request_key) DO NOTHING;
   `;
 
-  const insertBookingStmt = db.prepare(insertBookingQuery).bind(
-    bookingId,
-    payload.request_key,
-    bookingCode,
-    payload.room_id,
-    payload.activity_name,
-    payload.project_name || null,
-    payload.coordinator_name,
-    payload.coordinator_phone.replace(/[-\s]/g, ''),
-    payload.coordinator_line_id || null,
-    payload.meeting_type,
-    payload.attendees_count,
-    payload.staff_count,
-    payload.table_layout,
-    payload.vvip_seats || 0,
-    payload.vip_seats || 0,
-    payload.equipment_needed || null,
-    payload.starts_at,
-    payload.ends_at,
-    total,
-    roomFee,
-    deposit,
-    now,
-    now,
-    ...extraColumnValues(payload),
-    // WHERE NOT EXISTS params:
-    payload.room_id,
-    payload.ends_at,   // existing occupied-from < new ends_at
-    occupiedFrom       // existing ends_at > new occupied-from (setup time or start)
-  );
-
   // Booking, items, history and notification are written in one transaction
   const bookingExists = 'EXISTS (SELECT 1 FROM bookings WHERE id = ?)';
   const historyId = crypto.randomUUID();
-  const [res] = await db.batch([
-    insertBookingStmt,
-    ...detailedItems.map((item) =>
-      insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: bookingId, ...item }, bookingExists, [bookingId])
-    ),
-    insertIf(db, 'booking_status_history', {
-      id: historyId, booking_id: bookingId, from_status: null, to_status: 'pending',
-      changed_by: null, reason: 'สร้างคำขอจองใหม่', changed_at: now,
-    }, bookingExists, [bookingId]),
-    insertIf(db, 'notifications', {
-      id: crypto.randomUUID(), booking_id: bookingId, event_type: 'pending', history_id: historyId,
-      recipient_type: 'admin', is_read: 0, created_at: now,
-    }, bookingExists, [bookingId]),
-  ]);
+  const [res] = await withFreshBookingCode((bookingCode) => {
+    const insertBookingStmt = db.prepare(insertBookingQuery).bind(
+      bookingId,
+      payload.request_key,
+      bookingCode,
+      payload.room_id,
+      payload.activity_name,
+      payload.project_name || null,
+      payload.coordinator_name,
+      payload.coordinator_phone.replace(/[-\s]/g, ''),
+      payload.coordinator_line_id || null,
+      payload.meeting_type,
+      payload.attendees_count,
+      payload.staff_count,
+      payload.table_layout,
+      payload.vvip_seats || 0,
+      payload.vip_seats || 0,
+      payload.equipment_needed || null,
+      payload.starts_at,
+      payload.ends_at,
+      total,
+      roomFee,
+      deposit,
+      now,
+      now,
+      ...extraColumnValues(payload),
+      // WHERE NOT EXISTS params:
+      payload.room_id,
+      payload.ends_at,   // existing occupied-from < new ends_at
+      occupiedFrom       // existing ends_at > new occupied-from (setup time or start)
+    );
+
+    return db.batch([
+      insertBookingStmt,
+      ...detailedItems.map((item) =>
+        insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: bookingId, ...item }, bookingExists, [bookingId])
+      ),
+      insertIf(db, 'booking_status_history', {
+        id: historyId, booking_id: bookingId, from_status: null, to_status: 'pending',
+        changed_by: null, reason: 'สร้างคำขอจองใหม่', changed_at: now,
+      }, bookingExists, [bookingId]),
+      insertIf(db, 'notifications', {
+        id: crypto.randomUUID(), booking_id: bookingId, event_type: 'pending', history_id: historyId,
+        recipient_type: 'admin', is_read: 0, created_at: now,
+      }, bookingExists, [bookingId]),
+    ]);
+  });
 
   // If changes == 0, either conflict or request_key collided
   if (!res.meta.changes || res.meta.changes === 0) {
@@ -540,7 +558,6 @@ async function createMultiDayBooking(
   );
   const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
   const leadId = crypto.randomUUID();
-  const bookingCode = generateBookingCode();
   const now = Math.floor(Date.now() / 1000);
 
   const insertSql = `
@@ -561,67 +578,69 @@ async function createMultiDayBooking(
     ON CONFLICT(request_key) DO NOTHING;
   `;
 
-  const inserts = [];
-  const rowIds: string[] = [];
-  for (let i = 0; i < days; i++) {
-    const { s, e } = range(i);
-    rowIds.push(i === 0 ? leadId : crypto.randomUUID());
-    inserts.push(db.prepare(insertSql).bind(
-      rowIds[i],
-      i === 0 ? payload.request_key : `${payload.request_key}#${i + 1}`,
-      i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
-      payload.room_id,
-      payload.activity_name,
-      payload.project_name || null,
-      payload.coordinator_name,
-      payload.coordinator_phone.replace(/[-\s]/g, ''),
-      payload.coordinator_line_id || null,
-      payload.meeting_type,
-      payload.attendees_count,
-      payload.staff_count,
-      payload.table_layout,
-      payload.vvip_seats || 0,
-      payload.vip_seats || 0,
-      payload.equipment_needed || null,
-      payload.starts_at + i * DAY, // event start (s may be the earlier setup time)
-      e,
-      dayCalcs[i].total,
-      roomFee,
-      i === 0 ? deposit : 0, // deposit is charged once (day 1)
-      now,
-      now,
-      leadId,
-      i + 1,
-      days,
-      ...extraColumnValues(i === 0 ? payload : { ...payload, setup_starts_at: null }),
-      // WHERE NOT EXISTS params:
-      payload.room_id,
-      e,
-      s
-    ));
-  }
+  const results = await withFreshBookingCode((bookingCode) => {
+    const inserts = [];
+    const rowIds: string[] = [];
+    for (let i = 0; i < days; i++) {
+      const { s, e } = range(i);
+      rowIds.push(i === 0 ? leadId : crypto.randomUUID());
+      inserts.push(db.prepare(insertSql).bind(
+        rowIds[i],
+        i === 0 ? payload.request_key : `${payload.request_key}#${i + 1}`,
+        i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
+        payload.room_id,
+        payload.activity_name,
+        payload.project_name || null,
+        payload.coordinator_name,
+        payload.coordinator_phone.replace(/[-\s]/g, ''),
+        payload.coordinator_line_id || null,
+        payload.meeting_type,
+        payload.attendees_count,
+        payload.staff_count,
+        payload.table_layout,
+        payload.vvip_seats || 0,
+        payload.vip_seats || 0,
+        payload.equipment_needed || null,
+        payload.starts_at + i * DAY, // event start (s may be the earlier setup time)
+        e,
+        dayCalcs[i].total,
+        roomFee,
+        i === 0 ? deposit : 0, // deposit is charged once (day 1)
+        now,
+        now,
+        leadId,
+        i + 1,
+        days,
+        ...extraColumnValues(i === 0 ? payload : { ...payload, setup_starts_at: null }),
+        // WHERE NOT EXISTS params:
+        payload.room_id,
+        e,
+        s
+      ));
+    }
 
-  // All or nothing, in one transaction: children only when every day was inserted, otherwise
-  // the days that did get in (a racing request took the others) are removed again.
-  const complete = '(SELECT COUNT(*) FROM bookings WHERE booking_group_id = ?) = ?';
-  const historyId = crypto.randomUUID();
-  const results = await db.batch([
-    ...inserts,
-    ...rowIds.flatMap((rowId, d) =>
-      dayCalcs[d].detailedItems.map((item) =>
-        insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: rowId, ...item }, complete, [leadId, days])
-      )
-    ),
-    insertIf(db, 'booking_status_history', {
-      id: historyId, booking_id: leadId, from_status: null, to_status: 'pending',
-      changed_by: null, reason: `สร้างคำขอจองใหม่ (${days} วันต่อเนื่อง)`, changed_at: now,
-    }, complete, [leadId, days]),
-    insertIf(db, 'notifications', {
-      id: crypto.randomUUID(), booking_id: leadId, event_type: 'pending', history_id: historyId,
-      recipient_type: 'admin', is_read: 0, created_at: now,
-    }, complete, [leadId, days]),
-    db.prepare(`DELETE FROM bookings WHERE booking_group_id = ? AND NOT ${complete}`).bind(leadId, leadId, days),
-  ]);
+    // All or nothing, in one transaction: children only when every day was inserted, otherwise
+    // the days that did get in (a racing request took the others) are removed again.
+    const complete = '(SELECT COUNT(*) FROM bookings WHERE booking_group_id = ?) = ?';
+    const historyId = crypto.randomUUID();
+    return db.batch([
+      ...inserts,
+      ...rowIds.flatMap((rowId, d) =>
+        dayCalcs[d].detailedItems.map((item) =>
+          insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: rowId, ...item }, complete, [leadId, days])
+        )
+      ),
+      insertIf(db, 'booking_status_history', {
+        id: historyId, booking_id: leadId, from_status: null, to_status: 'pending',
+        changed_by: null, reason: `สร้างคำขอจองใหม่ (${days} วันต่อเนื่อง)`, changed_at: now,
+      }, complete, [leadId, days]),
+      insertIf(db, 'notifications', {
+        id: crypto.randomUUID(), booking_id: leadId, event_type: 'pending', history_id: historyId,
+        recipient_type: 'admin', is_read: 0, created_at: now,
+      }, complete, [leadId, days]),
+      db.prepare(`DELETE FROM bookings WHERE booking_group_id = ? AND NOT ${complete}`).bind(leadId, leadId, days),
+    ]);
+  });
   const failed = results.slice(0, days).some((r) => !r.meta.changes);
   if (failed) {
     // Same request_key already stored (retry) -> idempotent return of day 1

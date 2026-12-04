@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { lookupBookingStatus, LOOKUP_NOT_FOUND_MESSAGE } from "@/lib/status-lookup";
+import { clientIdOf } from "@/lib/rate-limit";
 
 // Public: booker checks a request with reference code + last 4 digits of the coordinator's phone.
 // Returns status/time/amounts only (no names, phone, email or invoice data).
@@ -13,12 +14,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
-    const clientId =
-      req.headers.get("cf-connecting-ip") ||
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "unknown";
-
-    const result = await lookupBookingStatus(db, body, clientId);
+    const result = await lookupBookingStatus(db, body, clientIdOf(req.headers));
 
     if (result.kind === "invalid") {
       return NextResponse.json(

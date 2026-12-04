@@ -2,7 +2,13 @@
 // 1) Catalog lookups must not resolve Object.prototype keys ('constructor', 'toString').
 // 2) invoice / extra_details shapes are type-checked; only known extra fields are stored.
 // 3) Meeting-type UPDATE is guarded by the old type, matching its history insert.
-import { describe, it, expect, beforeEach } from 'vitest';
+// 4) Booking-code collisions retry with a new code; 5) status route checks `reason` type;
+// 6) malformed JSON / missing room_id return 400.
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { createSessionToken } from './session';
+import { POST as bookingPOST } from '../app/api/bookings/route';
+import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import {
@@ -10,6 +16,7 @@ import {
   calculateRoomFee,
   calculateTotalPrice,
   updateBookingMeetingType,
+  generateBookingCode,
   ValidationError,
   StatusTransitionError,
 } from '../lib/booking-service';
@@ -102,5 +109,56 @@ describe('Phase 22: review fixes (catalog keys, payload shapes, meeting-type gua
     await expect(updateBookingMeetingType(racing, booking.id, 'wedding', 'admin-1')).rejects.toThrow(StatusTransitionError);
     const row = await db.prepare('SELECT meeting_type FROM bookings WHERE id = ?').bind(booking.id).first<{ meeting_type: string }>();
     expect(row!.meeting_type).toBe('internal');
+  });
+
+  it('22.6 retries with a new booking code when the random code is already taken', async () => {
+    const zeros = (arr: any) => arr.fill(0); // every random byte 0 -> 'AAAA'
+    const spy = vi.spyOn(crypto, 'getRandomValues');
+    spy.mockImplementationOnce(zeros);
+    const taken = generateBookingCode();
+    expect(taken).toMatch(/-AAAA$/);
+    await db
+      .prepare(
+        `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, coordinator_name,
+           coordinator_phone, meeting_type, attendees_count, table_layout, starts_at, ends_at, status, created_at, updated_at)
+         VALUES ('old', 'old', ?, 'floor2', 'เก่า', 'c', '0800000000', 'seminar', 10, 'classroom', 1, 2, 'cancelled', 1, 1)`
+      )
+      .bind(taken)
+      .run();
+
+    spy.mockImplementationOnce(zeros); // the first attempt collides, the retry gets real randomness
+    try {
+      const single = await createBookingAtomic(db, payload());
+      expect(single.booking.booking_code).not.toBe(taken);
+
+      spy.mockImplementationOnce(zeros);
+      const multi = await createBookingAtomic(db, payload({ days: 2, starts_at: nine + 48 * H, ends_at: nine + 51 * H }));
+      expect(multi.booking.booking_code).not.toBe(taken);
+      expect(multi.isExisting).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('22.7 status route rejects a non-string reason with 400', async () => {
+    const { booking } = await createBookingAtomic(db, payload());
+    const token = await createSessionToken({ adminId: 'a1', username: 'chookait', displayName: 'แอดมิน', role: 'superadmin' });
+    const res = await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${booking.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'rejected', reason: 123 }),
+      }),
+      { params: Promise.resolve({ id: booking.id }) }
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('22.8 booking route answers 400 for malformed JSON and a missing room_id', async () => {
+    const post = (body: string) =>
+      bookingPOST(new NextRequest('http://localhost:3000/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }));
+    expect((await post('{bad')).status).toBe(400);
+    const noRoom = { ...payload(), room_id: undefined, organization_name: 'หน่วยงาน', accept_terms: true };
+    expect((await post(JSON.stringify(noRoom))).status).toBe(400);
   });
 });

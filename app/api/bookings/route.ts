@@ -16,7 +16,8 @@ const MAX_BOOKINGS_PER_HOUR = 20; // per address
 
 export async function POST(req: NextRequest) {
   try {
-    const body: CreateBookingPayload = await req.json();
+    // Malformed JSON falls through to the validation below (400), not the generic 500.
+    const body = (await req.json().catch(() => null)) as CreateBookingPayload;
 
     const db = await getD1Database();
     if (!db) {

@@ -3,6 +3,7 @@ import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
 import { updateBookingStatus, StatusTransitionError, ValidationError } from "@/lib/booking-service";
 import { sendLineApprovedNotification } from "@/lib/line-service";
+import type { BookingStatus } from "@/lib/types";
 import { sendTelegramApprovedNotification, sendTelegramClosedNotification } from "@/lib/telegram-service";
 
 export async function PATCH(
@@ -31,8 +32,11 @@ export async function PATCH(
     const body = (await req.json()) as any;
     const { from_status, to_status, reason } = body;
 
-    if (!from_status || !to_status) {
+    if (typeof from_status !== "string" || typeof to_status !== "string" || !from_status || !to_status) {
       return NextResponse.json({ error: "จำเป็นต้องระบุ from_status และ to_status" }, { status: 400 });
+    }
+    if (reason !== undefined && reason !== null && typeof reason !== "string") {
+      return NextResponse.json({ error: "รูปแบบเหตุผลไม่ถูกต้อง", code: "VALIDATION_ERROR" }, { status: 400 });
     }
 
     const db = await getD1Database();
@@ -43,8 +47,8 @@ export async function PATCH(
     await updateBookingStatus(
       db,
       bookingId,
-      from_status,
-      to_status,
+      from_status as BookingStatus,
+      to_status as BookingStatus,
       session.adminId,
       reason
     );
