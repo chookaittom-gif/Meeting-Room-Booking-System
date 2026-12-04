@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `a2232a30-62bf-4e81-8990-311acfb95c8a` (commit `13606bf`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 813780cc-c4a8-4d5b-a93d-5a86913b5e0f` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `fa99c63d-6b45-474b-850a-fca0138bb2aa` (commit `45206b5`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback a2232a30-62bf-4e81-8990-311acfb95c8a` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,16 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 4 ธันวาคม 2569)
+
+### แก้บั๊กที่ค้างจาก code review: รหัสจองชนกัน, input ผิดชนิดคืน 400 (`45206b5`; deploy `fa99c63d-6b45-474b-850a-fca0138bb2aa`; ไม่มี migration)
+
+- **`lib/booking-service.ts`**: `generateBookingCode` ใช้ `crypto.getRandomValues`; `withFreshBookingCode` สุ่มรหัสใหม่และเขียนซ้ำ (สูงสุด 5 ครั้ง) เมื่อชน `UNIQUE(booking_code)` ทั้งจองวันเดียวและหลายวัน (batch เป็น transaction จึงไม่มีข้อมูลค้าง); ไม่มี `room_id` → 400
+- **`app/api/bookings/[id]/status/route.ts`**: ตรวจชนิด `from_status` / `to_status` / `reason` → 400
+- **`app/api/bookings/route.ts`**: JSON ผิดรูปแบบ → 400 (เดิม 500)
+- **`app/api/bookings/status-lookup/route.ts`**: ใช้ `clientIdOf` ร่วมกับ `lib/rate-limit.ts`
+- **เทสต์**: เพิ่ม 22.6–22.8 ใน `tests/phase22-review-fixes.test.ts` (22.6 ยืนยันแล้วว่าล้มเมื่อปิด retry)
+- **ตรวจ**: `npm test` (**31 ไฟล์ / 257 เทสต์ผ่าน**), `npm run typecheck`, `npm run build:worker`, `npm run deploy` ผ่าน; production: JSON ผิดรูป → 400, ไม่มี `room_id` → 400, status-lookup → 404 ปกติ
+- รายการ "ค้างไว้" ของงานก่อนหน้าปิดครบแล้ว
 
 ### แก้บั๊กจาก code review: catalog lookup, ตรวจชนิด payload, guard การเปลี่ยนประเภทงาน (`13606bf`; deploy `a2232a30-62bf-4e81-8990-311acfb95c8a`; ไม่มี migration)
 
