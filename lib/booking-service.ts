@@ -42,6 +42,11 @@ const MAX_NOTES = 1000;
 const MAX_REASON = 500;
 const TABLE_LAYOUTS: readonly TableLayout[] = ['theater', 'classroom', 'cluster', 'ushape', 'boardroom'];
 
+const MEETING_TYPES: readonly MeetingType[] = ['seminar', 'small_group', 'wedding', 'internal'];
+
+/** Own-key lookup: untrusted keys like 'constructor' must not hit Object.prototype. */
+const has = (obj: object, key: unknown): boolean => typeof key === 'string' && Object.hasOwn(obj, key);
+
 const isCount = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
 /** The public API takes any JSON, so types and sizes are checked before anything reads them. */
@@ -91,6 +96,30 @@ function validateShape(payload: CreateBookingPayload) {
   }
   if (!TABLE_LAYOUTS.includes(payload.table_layout)) {
     throw new ValidationError('รูปแบบผังโต๊ะไม่ถูกต้อง');
+  }
+  if (!MEETING_TYPES.includes(payload.meeting_type)) {
+    throw new ValidationError('ประเภทงานไม่ถูกต้อง');
+  }
+  const inv = payload.invoice;
+  if (inv !== undefined && inv !== null) {
+    if (typeof inv !== 'object') throw new ValidationError('รูปแบบข้อมูลใบเสร็จไม่ถูกต้อง');
+    const fields: [unknown, number, boolean][] = [[inv.name, 200, true], [inv.address, 500, true], [inv.tax_id, 20, true], [inv.branch, 100, false]];
+    for (const [value, max, required] of fields) {
+      if (!required && (value === undefined || value === null)) continue;
+      if (typeof value !== 'string' || value.length > max) throw new ValidationError('รูปแบบข้อมูลใบเสร็จไม่ถูกต้อง');
+    }
+  }
+  const extra = payload.extra_details;
+  if (extra !== undefined && extra !== null) {
+    const isObj = (v: unknown) => v === undefined || v === null || (typeof v === 'object' && !Array.isArray(v));
+    if (!isObj(extra) || !isObj(extra.diet) || !isObj(extra.snack_times)) {
+      throw new ValidationError('รูปแบบข้อมูลเพิ่มเติมไม่ถูกต้อง');
+    }
+    const note = extra.diet?.allergy_note;
+    const times = [extra.snack_times?.morning, extra.snack_times?.afternoon];
+    if ((note !== undefined && note !== null && typeof note !== 'string') || times.some((t) => t !== undefined && t !== null && typeof t !== 'string')) {
+      throw new ValidationError('รูปแบบข้อมูลเพิ่มเติมไม่ถูกต้อง');
+    }
   }
 }
 
@@ -173,7 +202,7 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     if (list === undefined || list === null) continue;
     if (!Array.isArray(list) || list.length > 50) throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
     for (const item of list) {
-      if (!item || !FOOD_CATALOG[item.item_code]) {
+      if (!item || !has(FOOD_CATALOG, item.item_code)) {
         throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item?.item_code}`);
       }
       if (!isCount(item.quantity, 1, MAX_ITEM_QUANTITY)) {
@@ -250,8 +279,14 @@ const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
 
 function extraColumnValues(payload: CreateBookingPayload): (string | number | null)[] {
   const inv = payload.invoice;
-  const extra = payload.extra_details;
-  const hasExtra = !!extra && (!!extra.diet || !!extra.snack_times);
+  // Only the known fields are stored, never whatever else the client sent.
+  const diet = payload.extra_details?.diet;
+  const snacks = payload.extra_details?.snack_times;
+  const extra = {
+    ...(diet ? { diet: { halal: diet.halal, vegetarian: diet.vegetarian, jay: diet.jay, allergy_note: diet.allergy_note } } : {}),
+    ...(snacks ? { snack_times: { morning: snacks.morning, afternoon: snacks.afternoon } } : {}),
+  };
+  const hasExtra = !!diet || !!snacks;
   return [
     payload.organization_name?.trim() || null,
     payload.coordinator_email?.trim() || null,
@@ -289,7 +324,7 @@ export function calculateTotalPrice(items: { item_code: string; quantity: number
   const detailedItems = [];
 
   for (const item of items) {
-    const catalogItem = FOOD_CATALOG[item.item_code];
+    const catalogItem = has(FOOD_CATALOG, item.item_code) ? FOOD_CATALOG[item.item_code] : undefined;
     if (catalogItem) {
       const subtotal = catalogItem.unitPrice * item.quantity;
       total += subtotal;
@@ -311,11 +346,11 @@ export function calculateRoomFee(roomId: string, meetingType: MeetingType): {
   deposit: number;
   categoryLabel: string;
 } {
-  const roomRates = ROOM_FEE_CATALOG[roomId];
+  const roomRates = has(ROOM_FEE_CATALOG, roomId) ? ROOM_FEE_CATALOG[roomId] : undefined;
   if (!roomRates) {
     throw new ValidationError(`ไม่พบข้อมูลอัตราค่าเช่าสำหรับห้อง: ${roomId}`);
   }
-  const feeInfo = roomRates[meetingType];
+  const feeInfo = has(roomRates, meetingType) ? roomRates[meetingType] : undefined;
   if (!feeInfo) {
     throw new ValidationError(`ไม่พบข้อมูลอัตราค่าเช่าสำหรับประเภทงาน: ${meetingType}`);
   }
@@ -728,8 +763,8 @@ export async function updateBookingMeetingType(
       SET meeting_type = ?, room_fee_thb = ?,
           deposit_thb = CASE WHEN id = ? THEN ? ELSE 0 END,
           updated_at = ?
-      WHERE (id = ? OR booking_group_id = ?) AND status = 'pending'
-    `).bind(newType, after.roomFee, leadId, after.deposit, now, leadId, leadId),
+      WHERE (id = ? OR booking_group_id = ?) AND status = 'pending' AND meeting_type = ?
+    `).bind(newType, after.roomFee, leadId, after.deposit, now, leadId, leadId, lead.meeting_type),
   ]);
   if (!updateRes.meta.changes) {
     throw new StatusTransitionError('ไม่สามารถเปลี่ยนประเภทงานได้ เนื่องจากสถานะของรายการเปลี่ยนไปแล้ว');
