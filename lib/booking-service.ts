@@ -313,6 +313,36 @@ function insertIf(db: D1Database, table: string, values: Record<string, string |
     .bind(...Object.values(values), ...guardBindings);
 }
 
+type DetailedItem = ReturnType<typeof calculateTotalPrice>['detailedItems'][number];
+
+// D1 allows 100 bound parameters per statement: 13 rows x 7 columns + up to 2 guard parameters.
+const ITEMS_PER_STATEMENT = 13;
+
+/**
+ * Food rows as a few multi-row INSERTs (not one statement per item): D1 Free allows 50 queries per
+ * request and every statement in a batch counts. Guarded like insertIf.
+ */
+function insertItemsIf(db: D1Database, rows: { bookingId: string; item: DetailedItem }[], guard: string, guardBindings: (string | number)[]) {
+  const statements: D1PreparedStatement[] = [];
+  for (let i = 0; i < rows.length; i += ITEMS_PER_STATEMENT) {
+    const chunk = rows.slice(i, i + ITEMS_PER_STATEMENT);
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
+           SELECT * FROM (VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}) WHERE ${guard}`
+        )
+        .bind(
+          ...chunk.flatMap(({ bookingId, item }) => [
+            crypto.randomUUID(), bookingId, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal,
+          ]),
+          ...guardBindings
+        )
+    );
+  }
+  return statements;
+}
+
 /** SQL expression for when a booking starts holding the room (setup time, else start time). */
 export const OCCUPIED_FROM_SQL = 'COALESCE(setup_starts_at, starts_at)';
 
@@ -479,9 +509,7 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
 
     return db.batch([
       insertBookingStmt,
-      ...detailedItems.map((item) =>
-        insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: bookingId, ...item }, bookingExists, [bookingId])
-      ),
+      ...insertItemsIf(db, detailedItems.map((item) => ({ bookingId, item })), bookingExists, [bookingId]),
       insertIf(db, 'booking_status_history', {
         id: historyId, booking_id: bookingId, from_status: null, to_status: 'pending',
         changed_by: null, reason: 'สร้างคำขอจองใหม่', changed_at: now,
@@ -534,18 +562,16 @@ async function createMultiDayBooking(
     e: payload.ends_at + i * DAY,
   });
 
+  // Every day's window in one query (one query per day would eat into D1's 50-query budget).
   const findBusy = async (): Promise<BusyRange[]> => {
-    const busy: BusyRange[] = [];
-    for (let i = 0; i < days; i++) {
-      const { s, e } = range(i);
-      const { results } = await db.prepare(`
-        SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
-        WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
-        ORDER BY 1
-      `).bind(payload.room_id, e, s).all<BusyRange>();
-      busy.push(...(results ?? []));
-    }
-    return busy;
+    const windows = Array.from({ length: days }, (_, i) => range(i));
+    const { results } = await db.prepare(`
+      SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
+      WHERE room_id = ? AND status IN ('pending', 'approved')
+        AND (${windows.map(() => `(${OCCUPIED_FROM_SQL} < ? AND ends_at > ?)`).join(' OR ')})
+      ORDER BY 1
+    `).bind(payload.room_id, ...windows.flatMap(({ s, e }) => [e, s])).all<BusyRange>();
+    return results ?? [];
   };
 
   const conflictMsg = 'ห้องไม่ว่างในบางวันที่เลือก กรุณาเลือกวันหรือเวลาอื่นหรือติดต่อผู้ดูแล';
@@ -625,10 +651,11 @@ async function createMultiDayBooking(
     const historyId = crypto.randomUUID();
     return db.batch([
       ...inserts,
-      ...rowIds.flatMap((rowId, d) =>
-        dayCalcs[d].detailedItems.map((item) =>
-          insertIf(db, 'booking_items', { id: crypto.randomUUID(), booking_id: rowId, ...item }, complete, [leadId, days])
-        )
+      ...insertItemsIf(
+        db,
+        rowIds.flatMap((bookingId, d) => dayCalcs[d].detailedItems.map((item) => ({ bookingId, item }))),
+        complete,
+        [leadId, days]
       ),
       insertIf(db, 'booking_status_history', {
         id: historyId, booking_id: leadId, from_status: null, to_status: 'pending',

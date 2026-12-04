@@ -165,17 +165,28 @@ export async function attachGroupMenus(
 ): Promise<void> {
   if ((booking.days_total ?? 1) <= 1) return;
   const leadId = booking.booking_group_id ?? booking.id;
+  // One query for every day and its items (D1 Free allows 50 queries per request).
   const rows = await db
-    .prepare("SELECT id, day_index, total_price_thb FROM bookings WHERE id = ? OR booking_group_id = ? ORDER BY day_index")
+    .prepare(
+      `SELECT d.id, d.day_index, d.total_price_thb, i.item_code, i.item_name, i.quantity, i.subtotal
+       FROM bookings d LEFT JOIN booking_items i ON i.booking_id = d.id
+       WHERE d.id = ? OR d.booking_group_id = ?
+       ORDER BY d.day_index, i.rowid`
+    )
     .bind(leadId, leadId)
-    .all<{ id: string; day_index: number; total_price_thb: number }>();
+    .all<{ id: string; day_index: number; total_price_thb: number } & { [K in keyof DayMenu["items"][number]]: DayMenu["items"][number][K] | null }>();
   const menus: DayMenu[] = [];
+  const byDay = new Map<string, DayMenu>();
   for (const r of rows.results ?? []) {
-    const items = await db
-      .prepare("SELECT item_code, item_name, quantity, subtotal FROM booking_items WHERE booking_id = ?")
-      .bind(r.id)
-      .all<DayMenu["items"][number]>();
-    menus.push({ day_index: r.day_index ?? menus.length + 1, total_price_thb: r.total_price_thb ?? 0, items: items.results ?? [] });
+    let menu = byDay.get(r.id);
+    if (!menu) {
+      menu = { day_index: r.day_index ?? menus.length + 1, total_price_thb: r.total_price_thb ?? 0, items: [] };
+      byDay.set(r.id, menu);
+      menus.push(menu);
+    }
+    if (r.item_code !== null) {
+      menu.items.push({ item_code: r.item_code, item_name: r.item_name!, quantity: r.quantity!, subtotal: r.subtotal! });
+    }
   }
   booking.day_menus = menus;
   booking.group_food_total_thb = menus.reduce((sum, m) => sum + m.total_price_thb, 0);
