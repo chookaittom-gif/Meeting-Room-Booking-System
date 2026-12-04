@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `3b1a40b1-7255-4401-9f1e-3a1842b996d4` (commit `a75803b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback fa99c63d-6b45-474b-850a-fca0138bb2aa` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `a5735a98-545c-4cae-b238-79139f0fad33` (commit `cb4810f`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 3b1a40b1-7255-4401-9f1e-3a1842b996d4` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 4 ธันวาคม 2569)
+
+### ปิดจุดเล็กที่เหลือจาก review (`cb4810f`; deploy `a5735a98-545c-4cae-b238-79139f0fad33`; ไม่มี migration)
+
+- **`lib/booking-service.ts`**: จำนวนอาหารพิเศษ (ฮาลาล/มังสวิรัติ/เจ) จำกัด 0 – 2,000 เท่ากับจำนวนรายการอาหาร
+- **`app/api/bookings/status-lookup/route.ts`**: 429 บอกจำนวนนาทีที่ต้องรอ + ให้ติดต่อเจ้าหน้าที่ — **คงเพดานต่อรหัส (30 ครั้ง/15 นาที) ไว้โดยตั้งใจ**: ถ้าให้เลขท้ายที่ถูกผ่านเพดานได้ ผู้โจมตีหลาย IP จะเดาต่อได้เรื่อยๆ (10,000 แบบ)
+- **`lib/admin-session.ts`**: ไม่มี D1 binding → throw ข้อความชัดเจน แทน null dereference
+- **เทสต์**: 22.9–22.10 ใน `tests/phase22-review-fixes.test.ts`
+- **ตรวจ**: `npm test` (**32 ไฟล์ / 260 เทสต์ผ่าน**), `npm run typecheck`, `npm run build:worker`, `npm run deploy` ผ่าน
 
 ### จองหลายวันไม่เกินเพดาน D1 Free 50 query/request (`a75803b`; deploy `3b1a40b1-7255-4401-9f1e-3a1842b996d4`; ไม่มี migration)
 
