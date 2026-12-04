@@ -69,9 +69,10 @@ export async function POST(req: NextRequest) {
     }
 
     const body = (await req.json()) as any;
-    const username = (body.username || "").trim().toLowerCase();
-    const displayName = (body.displayName || "").trim();
-    const password = body.password || "";
+    const str = (v: unknown) => (typeof v === "string" ? v : "");
+    const username = str(body?.username).trim().toLowerCase();
+    const displayName = str(body?.displayName).trim();
+    const password = str(body?.password);
     const role = body.role === "staff" ? "staff" : "admin";
 
     if (!username || !/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
@@ -85,8 +86,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "กรุณาระบุชื่อ-นามสกุลความยาว 2-100 ตัวอักษร" }, { status: 400 });
     }
 
-    if (!password || password.length < 8) {
-      return NextResponse.json({ error: "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร" }, { status: 400 });
+    if (password.length < 8 || password.length > 200) {
+      return NextResponse.json({ error: "รหัสผ่านต้องมีความยาว 8 – 200 ตัวอักษร" }, { status: 400 });
     }
 
     const db = await getD1Database();

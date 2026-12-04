@@ -6,11 +6,15 @@ import { clientIdOf, hashClientKey, releaseAttempt, takeAttempt } from "@/lib/ra
 const LOGIN_WINDOW_SEC = 15 * 60;
 const MAX_FAILED_LOGINS = 10; // per address and window
 
+// bcrypt hash (cost 12) of a random throwaway string. An unknown username is checked against it, so
+// it takes as long as a wrong password and response time does not reveal which usernames exist.
+const DUMMY_HASH = "$2a$12$j1rKgjRKbJYgRorG1IPH4uVy7EmNNSVeaSYzSVygdobfyx9sG9Y06";
+
 export async function POST(req: NextRequest) {
   try {
-    const { username, password } = (await req.json()) as any;
+    const { username, password } = ((await req.json().catch(() => null)) ?? {}) as { username?: unknown; password?: unknown };
 
-    if (!username || !password) {
+    if (typeof username !== "string" || typeof password !== "string" || !username.trim() || !password || username.length > 100 || password.length > 200) {
       return NextResponse.json({ error: "กรุณาระบุชื่อผู้ใช้และรหัสผ่าน" }, { status: 400 });
     }
 
@@ -42,12 +46,8 @@ export async function POST(req: NextRequest) {
         .first<{ id: string; username: string; password_hash: string; display_name: string }>();
     }
 
-    if (!admin) {
-      return NextResponse.json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" }, { status: 401 });
-    }
-
-    const isMatch = await verifyPassword(password, admin.password_hash);
-    if (!isMatch) {
+    const isMatch = await verifyPassword(password, admin?.password_hash ?? DUMMY_HASH);
+    if (!admin || !isMatch) {
       return NextResponse.json({ error: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" }, { status: 401 });
     }
 
