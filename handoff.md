@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `813780cc-c4a8-4d5b-a93d-5a86913b5e0f` (commit `d9796af`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 6baf98bc-eb44-4b12-b4a1-929916c9640e` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `a2232a30-62bf-4e81-8990-311acfb95c8a` (commit `13606bf`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 813780cc-c4a8-4d5b-a93d-5a86913b5e0f` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,19 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 3 ธันวาคม 2569)
+## 🆕 งานล่าสุด (วันที่ 4 ธันวาคม 2569)
+
+### แก้บั๊กจาก code review: catalog lookup, ตรวจชนิด payload, guard การเปลี่ยนประเภทงาน (`13606bf`; deploy `a2232a30-62bf-4e81-8990-311acfb95c8a`; ไม่มี migration)
+
+- **`lib/booking-service.ts`**:
+  - ค้น `FOOD_CATALOG` / `ROOM_FEE_CATALOG` ด้วย own-key (`Object.hasOwn`) — รหัสอย่าง `constructor` ไม่ผ่าน validation อีก (เดิมทำให้ยอด NaN หรือ 500)
+  - ตรวจ `meeting_type` ด้วย whitelist, ตรวจชนิดฟิลด์ `invoice` และ `extra_details` (คืน 400 แทน 500) และบันทึก `extra_details` เฉพาะฟิลด์ที่รู้จัก (`diet.*`, `snack_times.*`)
+  - `updateBookingMeetingType`: UPDATE มีเงื่อนไข `meeting_type = <ค่าเดิม>` ตรงกับ guard ของ history — แอดมินเปลี่ยนพร้อมกันจะไม่เกิดการเปลี่ยนที่ไม่มีประวัติ
+- **เทสต์**: `tests/phase22-review-fixes.test.ts` (5 เทสต์)
+- **ตรวจ**: `npm test` (**31 ไฟล์ / 254 เทสต์ผ่าน**), `npm run typecheck`, `npm run build:worker`, `npm run deploy` ผ่าน; production: `POST /api/bookings` ที่ `meeting_type: "constructor"` → `400 ประเภทงานไม่ถูกต้อง`
+- **ค้างไว้ (จาก review เดียวกัน)**: `booking_code` สุ่มชนกันได้ → 500 (ไม่มี retry); `reason` ใน `/api/bookings/[id]/status` ไม่ตรวจชนิด; JSON ผิดรูปที่ `/api/bookings` → 500; payload ไม่มี `room_id` → 500
+
+## งานก่อนหน้า (วันที่ 3 ธันวาคม 2569)
 
 ### เปลี่ยนภาพห้องประชุมขนาดกลาง (`public/images/room-floor2.jpg`) แทนที่ภาพเดิม (`d9796af`; deploy `813780cc-c4a8-4d5b-a93d-5a86913b5e0f`; ไม่มี migration)
 
