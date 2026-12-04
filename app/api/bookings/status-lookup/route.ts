@@ -24,7 +24,11 @@ export async function POST(req: NextRequest) {
     }
     if (result.kind === "rate_limited") {
       return NextResponse.json(
-        { error: "ค้นหาผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง", code: "RATE_LIMITED" },
+        {
+          // The per-code cap also blocks the owner while someone else is guessing: say how long, and who can help.
+          error: `ค้นหาผิดหลายครั้งเกินไป กรุณาลองใหม่ในอีก ${Math.max(1, Math.ceil(result.retryAfterSec / 60))} นาที หรือติดต่อเจ้าหน้าที่ผู้ดูแลห้องประชุม`,
+          code: "RATE_LIMITED",
+        },
         { status: 429, headers: { "Retry-After": String(result.retryAfterSec) } }
       );
     }

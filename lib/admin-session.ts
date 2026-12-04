@@ -8,6 +8,7 @@ export async function getAdminSession(token: string): Promise<AdminSession | nul
   if (!session?.pv) return null;
 
   const db = await getD1Database();
+  if (!db) throw new Error('D1 database binding (DB) is not available'); // a clear log line, not a null dereference
   const admin = await db
     .prepare('SELECT username, password_hash, display_name, role FROM admins WHERE id = ?')
     .bind(session.adminId)

@@ -9,6 +9,8 @@ import { NextRequest } from 'next/server';
 import { createSessionToken } from './session';
 import { POST as bookingPOST } from '../app/api/bookings/route';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
+import { POST as lookupPOST } from '../app/api/bookings/status-lookup/route';
+import { LOOKUP_MAX_FAILS_PER_CODE } from '../lib/status-lookup';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import {
@@ -160,5 +162,30 @@ describe('Phase 22: review fixes (catalog keys, payload shapes, meeting-type gua
     expect((await post('{bad')).status).toBe(400);
     const noRoom = { ...payload(), room_id: undefined, organization_name: 'หน่วยงาน', accept_terms: true };
     expect((await post(JSON.stringify(noRoom))).status).toBe(400);
+  });
+
+  it('22.9 special-diet counts are capped', async () => {
+    const diet = (halal: number) => payload({ extra_details: { diet: { halal } } });
+    await expect(createBookingAtomic(db, diet(999999999999))).rejects.toThrow(ValidationError);
+    await expect(createBookingAtomic(db, diet(-1))).rejects.toThrow(ValidationError);
+    await expect(createBookingAtomic(db, diet(20))).resolves.toBeTruthy();
+  });
+
+  it('22.10 a code locked by failed guesses tells the user how long to wait and who to contact', async () => {
+    const { booking } = await createBookingAtomic(db, payload());
+    const lookup = (ip: string) =>
+      lookupPOST(
+        new NextRequest('http://localhost:3000/api/bookings/status-lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': ip },
+          body: JSON.stringify({ code: booking.booking_code, phone_last4: '0000' }),
+        })
+      );
+    for (let i = 0; i < LOOKUP_MAX_FAILS_PER_CODE; i++) await lookup(`198.51.100.${i}`);
+    const res = await lookup('203.0.113.50');
+    expect(res.status).toBe(429);
+    const { error } = (await res.json()) as { error: string };
+    expect(error).toMatch(/ลองใหม่ในอีก \d+ นาที/);
+    expect(error).toContain('ติดต่อเจ้าหน้าที่');
   });
 });

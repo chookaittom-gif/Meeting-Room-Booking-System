@@ -258,8 +258,8 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
   if (diet) {
     for (const k of ['halal', 'vegetarian', 'jay'] as const) {
       const v = diet[k];
-      if (v !== undefined && (!Number.isInteger(v) || v < 0)) {
-        throw new ValidationError('จำนวนอาหารพิเศษต้องเป็นจำนวนเต็มไม่ติดลบ');
+      if (v !== undefined && !isCount(v, 0, MAX_ITEM_QUANTITY)) {
+        throw new ValidationError(`จำนวนอาหารพิเศษต้องเป็นจำนวนเต็ม 0 – ${MAX_ITEM_QUANTITY.toLocaleString('en-US')}`);
       }
     }
     if ((diet.allergy_note?.length ?? 0) > 500) throw new ValidationError('ข้อมูลการแพ้อาหารยาวเกินไป');
