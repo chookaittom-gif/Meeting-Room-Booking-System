@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `a5735a98-545c-4cae-b238-79139f0fad33` (commit `cb4810f`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 3b1a40b1-7255-4401-9f1e-3a1842b996d4` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `b5478701-7c42-4282-80f5-cb881a67248a` (commit `9cdc474`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback a5735a98-545c-4cae-b238-79139f0fad33` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,14 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 4 ธันวาคม 2569)
+
+### ตรวจ input ของ login/สร้างผู้ใช้ และเวลาตอบ login เท่ากัน (`9cdc474`; deploy `b5478701-7c42-4282-80f5-cb881a67248a`; ไม่มี migration)
+
+- **`app/api/admin/login/route.ts`**: `username`/`password` ไม่ใช่ string หรือ JSON ผิดรูป → 400 (เดิม 500); จำกัดความยาว 100/200; ชื่อผู้ใช้ที่ไม่มีจริงตรวจกับ bcrypt hash หลอก (`DUMMY_HASH`) เวลาตอบจึงไม่บอกว่าชื่อไหนมีอยู่
+- **`app/api/admin/users/route.ts`**: `username`/`displayName`/`password` ไม่ใช่ string → 400; รหัสผ่าน 8 – 200 ตัวอักษร
+- **เทสต์**: `tests/phase24-auth-input.test.ts` (3 เทสต์)
+- **ตรวจ**: `npm test` (**33 ไฟล์ / 263 เทสต์ผ่าน**), `npm run typecheck`, `npm run build:worker`, `npm run deploy` ผ่าน; production: login ด้วย `username: 123` → 400
+- **ตัดสินใจไว้**: ปฏิทินสาธารณะยังแสดงรหัสจอง และค้นหาสถานะยังใช้เลข 4 ตัวท้าย (ผู้ใช้เลือกไม่แก้ — ผู้จองต้องใช้ปฏิทินหารหัสที่ลืม)
 
 ### ปิดจุดเล็กที่เหลือจาก review (`cb4810f`; deploy `a5735a98-545c-4cae-b238-79139f0fad33`; ไม่มี migration)
 
