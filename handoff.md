@@ -213,7 +213,7 @@
 
 ### เพิ่ม Playwright E2E smoke suite รัน worker จริงบน D1 local (`5080f5c`; deploy `5700267e-0f4e-4eb5-a894-118e9a57c4cb`; ไม่มี migration, ไม่แตะโค้ด runtime)
 
-- ติดตั้ง `@playwright/test` 1.65.1 (devDependency) + `playwright.config.ts`: webServer chain คือ migrate D1 local → seed → `npm run preview` (build OpenNext + wrangler dev ที่ 127.0.0.1:8787) — ทดสอบกับ worker จริง ไม่ใช่ mock
+- ติดตั้ง `@playwright/test` 1.65.1 (devDependency) + `playwright.config.ts`: webServer chain คือ migrate D1 local → seed → `npm run preview` (build OpenNext + wrangler dev ที่ 127.0.0.1:8900 — เดิม 8787 แต่ Windows จองช่วง TCP 8719–8818 ไว้ ทำให้ `npm run test:e2e` ค้าง) — ทดสอบกับ worker จริง ไม่ใช่ mock
 - `tests/e2e/smoke.spec.ts` 13 เคส (workers=1 ตามลำดับ): หน้าแรก/จอง/admin/stats/report render, สร้างการจองผ่าน API จริงได้รหัส BK-, เช็กสถานะด้วยรหัส+เลขโทรศัพท์ 4 ตัวท้าย, ข้อมูลปลอมได้ 400, ล็อกอิน admin ผ่าน UI (สำเร็จ/รหัสผิด), mobile 375/320px ไม่มี horizontal overflow
 - `tests/e2e/seed.sql`: ลบการจอง E2E เก่าทุกรอบก่อนรัน (ลบตารางลูกก่อนแม่ตาม FK) + upsert บัญชี `e2e-admin` **เฉพาะ D1 local** (รหัสผ่าน `E2eTest#2026` — ไม่เคยใช้ได้บน prod)
 - พบข้อจำกัดใหม่ระหว่างทำ: `npm run preview` ต้องมี `.dev.vars` ที่มี `SESSION_SECRET` เพราะ build OpenNext รัน NODE_ENV=production ทำให้ `lib/auth.ts` ข้าม dev fallback secret → login 500 ถ้าไม่มี (ไฟล์นี้ gitignored แล้ว; เครื่องอื่นที่จะรัน e2e ต้องสร้างเอง)
