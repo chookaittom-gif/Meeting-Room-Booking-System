@@ -43,7 +43,7 @@ export async function PUT(req: NextRequest) {
   if (!isJson(req)) return err("รูปแบบคำขอไม่ถูกต้อง", 415);
 
   try {
-    const body = (await req.json()) as any;
+    const body = ((await req.json().catch(() => null)) ?? {}) as any; // bad JSON -> 400 below
     const token = String(body.token ?? "").trim();
     const chatId = String(body.chat_id ?? "").trim();
     if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(token)) return err("รูปแบบ Bot Token ไม่ถูกต้อง", 400, "VALIDATION_ERROR");
@@ -68,7 +68,7 @@ export async function PATCH(req: NextRequest) {
   if (!(await sessionOf(req))) return err("ไม่มีสิทธิ์เข้าถึง", 401);
   if (!isJson(req)) return err("รูปแบบคำขอไม่ถูกต้อง", 415);
   try {
-    const body = (await req.json()) as any;
+    const body = ((await req.json().catch(() => null)) ?? {}) as any; // bad JSON -> 400 below
     if (typeof body.enabled !== "boolean") return err("ค่า enabled ต้องเป็น boolean", 400, "VALIDATION_ERROR");
     const db = await getD1Database();
     if (!(await getTelegramStatus(db)).configured) return err("ยังไม่ได้ตั้งค่า Telegram", 400, "NOT_CONFIGURED");

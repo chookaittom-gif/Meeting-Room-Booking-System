@@ -84,11 +84,13 @@ export function PublicCalendar() {
 
       const res = await fetch(`/api/calendar?${params.toString()}`);
       const data = (await res.json()) as any;
-      if (data.success && requestId === latestRequest.current) {
-        setEvents(data.events || []);
+      if (requestId === latestRequest.current) {
+        // On failure clear the list: the previous month's events must not show under the new month
+        setEvents(data.success ? data.events || [] : []);
       }
     } catch (err) {
       console.error("Failed to load events", err);
+      if (requestId === latestRequest.current) setEvents([]);
     } finally {
       if (requestId === latestRequest.current) setIsLoading(false);
     }

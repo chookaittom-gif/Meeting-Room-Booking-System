@@ -46,7 +46,7 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
 };
 
 export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.room2205];
-export function isRoomId(id: string): id is RoomId { return id in ROOM_CATALOG; }
+export function isRoomId(id: string): id is RoomId { return Object.prototype.hasOwnProperty.call(ROOM_CATALOG, id); }
 export function getRoomName(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.name ?? roomId; }
 export function getRoomShortLabel(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.shortLabel ?? roomId; }
 export function getRoomCapacity(roomId: string): number { return ROOM_CATALOG[roomId as RoomId]?.capacity ?? 250; }

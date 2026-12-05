@@ -33,7 +33,7 @@ export async function PATCH(
     }
 
     const { id: bookingId } = await params;
-    const body = (await req.json().catch(() => ({}))) as { meeting_type?: string };
+    const body = ((await req.json().catch(() => null)) ?? {}) as { meeting_type?: string }; // bad JSON or `null` -> 400 below
     if (typeof body.meeting_type !== "string" || !body.meeting_type) {
       return NextResponse.json({ error: "จำเป็นต้องระบุ meeting_type", code: "VALIDATION_ERROR" }, { status: 400 });
     }

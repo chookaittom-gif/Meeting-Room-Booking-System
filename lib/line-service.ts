@@ -919,7 +919,7 @@ export async function sendLineApprovedNotification(
         .prepare(
           "UPDATE line_notifications SET status = 'failed', error_message = ?, attempts = attempts + 1, last_attempt_at = ?, payload_json = ? WHERE id = ?"
         )
-        .bind(push.errorText ?? "", now, now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
+        .bind((push.errorText ?? "").slice(0, 500), now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
         .run();
       return { success: false, error: push.errorText ?? "" };
     }
@@ -1009,7 +1009,7 @@ export async function sendLinePendingNotification(
         .prepare(
           "UPDATE line_notifications SET status = 'failed', error_message = ?, attempts = attempts + 1, last_attempt_at = ?, payload_json = ? WHERE id = ?"
         )
-        .bind(push.errorText ?? "", now, now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
+        .bind((push.errorText ?? "").slice(0, 500), now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
         .run();
       return { success: false, error: push.errorText ?? "" };
     }

@@ -7,7 +7,7 @@ import { clientIdOf } from "@/lib/rate-limit";
 // Returns status/time/amounts only (no names, phone, email or invoice data).
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json().catch(() => ({}))) as { code?: unknown; phone_last4?: unknown };
+    const body = ((await req.json().catch(() => null)) ?? {}) as { code?: unknown; phone_last4?: unknown }; // bad JSON or `null` -> invalid
 
     const db = await getD1Database();
     if (!db) {

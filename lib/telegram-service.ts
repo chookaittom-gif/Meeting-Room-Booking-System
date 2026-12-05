@@ -217,6 +217,11 @@ export function pendingText(b: BookingWithDetails): string {
       equipment = String(b.equipment_needed);
     }
   }
+  // Free text from the public form: cap it so the whole message stays under Telegram's 4096-char limit
+  // (a longer message is rejected and the admins get no alert). The full text is in the admin page.
+  const clip = (v: string, max: number) => (v.length > max ? `${v.slice(0, max)}…` : v);
+  equipment = clip(equipment, 600);
+  notes = clip(String(notes), 400);
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const feeLine = formatFeeBreakdown(b);
   return [

@@ -239,18 +239,22 @@ export default function BookingWizardPage() {
     wants_snacks: formData.wants_snacks,
     snack_items: formData.snack_items,
   };
-  const menuForDay = (i: number): DayMenuForm => (perDay ? formData.day_menus[i] ?? sharedMenu : sharedMenu);
+  // Per-day edits live in day_menus. They stay the source of truth while the option is on, even if the
+  // range shrinks to one day (otherwise the stale shared menu would come back and be submitted).
+  const perDayStore = formData.per_day_menu && formData.day_menus.length > 0;
+  const menuForDay = (i: number): DayMenuForm => (perDayStore ? formData.day_menus[i] ?? sharedMenu : sharedMenu);
   const dayCount = Math.max(1, bookingDays);
   const currentDay = Math.min(activeDay, dayCount - 1);
   const menu = menuForDay(currentDay);
 
   // Edit the menu being shown (the shared one, or the active day's)
   const patchMenu = (patch: Partial<DayMenuForm>) => {
-    if (!perDay) {
+    if (!perDayStore) {
       updateFormData(patch);
       return;
     }
-    const next = Array.from({ length: dayCount }, (_, i) => menuForDay(i));
+    // Keep the menus of days beyond the current range, in case the range grows again
+    const next = Array.from({ length: Math.max(dayCount, formData.day_menus.length) }, (_, i) => menuForDay(i));
     next[currentDay] = { ...next[currentDay], ...patch };
     updateFormData({ day_menus: next });
   };
@@ -701,9 +705,10 @@ export default function BookingWizardPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = (await res.json()) as any;
+      // A non-JSON error body (e.g. an edge 502/504 page) is a server error, not a connection problem
+      const data = ((await res.json().catch(() => null)) ?? {}) as any;
 
-      if (!res.ok) {
+      if (!res.ok || !data.booking) {
         if (res.status === 409) {
           const known = Array.isArray(data.conflicts) && data.conflicts.length > 0 ? data.conflicts : undefined;
           if (await explainClash(known)) {
@@ -803,19 +808,30 @@ export default function BookingWizardPage() {
             <div className="pl-8 space-y-2">
               <p className="font-bold">ตัวเลือกที่ว่าง (กดเพื่อเติมในฟอร์ม):</p>
               <div className="flex flex-wrap gap-2">
-                {clash.slots.map((s) => (
-                  <button
-                    key={s.starts_at}
-                    type="button"
-                    onClick={() => {
-                      updateFormData({ start_time: toBangkokTime(s.starts_at), end_time: toBangkokTime(s.ends_at) });
-                      setClash(null);
-                    }}
-                    className="inline-flex items-center px-4 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100 font-bold text-xs touch-target transition-colors"
-                  >
-                    {toBangkokTime(s.starts_at)} – {toBangkokTime(s.ends_at)} น.
-                  </button>
-                ))}
+                {clash.slots.map((s) => {
+                  // A slot spans the whole hold (same-day setup + event): move setup and event together
+                  const lead = formData.setup_time
+                    ? Math.max(0, toEpochSeconds(formData.booking_date, formData.start_time) - holdStartEpoch(formData.booking_date))
+                    : 0;
+                  return (
+                    <button
+                      key={s.starts_at}
+                      type="button"
+                      onClick={() => {
+                        updateFormData({
+                          ...(formData.setup_time ? { setup_time: toBangkokTime(s.starts_at) } : {}),
+                          start_time: toBangkokTime(s.starts_at + lead),
+                          end_time: toBangkokTime(s.ends_at),
+                        });
+                        setClash(null);
+                      }}
+                      className="inline-flex items-center px-4 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100 font-bold text-xs touch-target transition-colors"
+                    >
+                      {toBangkokTime(s.starts_at + lead)} – {toBangkokTime(s.ends_at)} น.
+                      {lead > 0 && ` (เตรียม ${toBangkokTime(s.starts_at)})`}
+                    </button>
+                  );
+                })}
                 {clash.otherRoomId && (
                   <button
                     type="button"
