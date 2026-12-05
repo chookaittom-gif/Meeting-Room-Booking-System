@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `9d68e236-7170-4957-86a1-910e605c8e3a` (commit `8f1a2b2`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 26a8fdb5-f4d1-4100-8346-6d8aa49af404` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `801f0599-e1f3-44c1-bf21-19a33cf5e34f` (commit `57d1cdb`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 9d68e236-7170-4957-86a1-910e605c8e3a` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+
+### แก้บั๊กจาก code review ทั้งระบบ (`57d1cdb`; deploy `801f0599-e1f3-44c1-bf21-19a33cf5e34f`; ไม่มี migration)
+
+- `app/api/availability/route.ts`: ดึงช่วงไม่ว่างทั้งวันที่จองได้ 06:00–19:00 (เดิม 08:30–16:30 ทำให้ฟอร์มไม่เห็นการจองช่วงเช้า/เย็น และแนะนำห้องที่ไม่ว่าง) — `suggestSlots` ยังเสนอเฉพาะ 08:30–16:30
+- `lib/booking-service.ts`: ปฏิเสธเวลาเข้าจัดเตรียมที่ผ่านไปแล้ว (ผ่อน 5 นาทีเหมือน `starts_at`) เดิมเช็คแค่วัน
+- `AdminNotificationBell.tsx`: ปิดเสียงแล้วตัว poll 30 วินาทียังเล่นเสียง (closure เก่า) → อ่านจาก ref
+- API ผู้ดูแล (status, settings, users POST/PATCH, reset-password): JSON เสีย/ชนิดผิดตอบ 400 แทน 500
+- หน้า `/report` แสดงชื่อ/เบอร์ผู้ประสานงาน: ผู้ใช้ยืนยันว่าตั้งใจ ไม่แก้
+- tests: `9.7`, `14.4e` (273 tests ผ่าน)
 
 ### ติดตั้ง ESLint (`8f1a2b2`; deploy `9d68e236-7170-4957-86a1-910e605c8e3a`; ไม่มี migration)
 
