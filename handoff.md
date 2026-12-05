@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `d4cf67ef-35ba-4fde-b3cd-b3ef37939a15` (commit `4264d03`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback ee8b6e7b-6314-452e-89ba-c9bf35d97d83` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `34b359c4-7e2b-4e73-9a7c-0c3f039f84ff` (commit `fc104c9`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback d4cf67ef-35ba-4fde-b3cd-b3ef37939a15` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,11 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+
+### ปรับข้อความอธิบายใต้ช่องลิงก์ประชุมออนไลน์ (`fc104c9`; deploy `34b359c4-7e2b-4e73-9a7c-0c3f039f84ff`; ไม่มี migration)
+
+- `app/book/page.tsx`: ข้อความเดิม "ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ" กำกวม → "ถ้าจัดประชุมแบบผสม (onsite + ออนไลน์) ให้เลือกแพลตฟอร์มและใส่ลิงก์ ระบบจะส่งลิงก์ให้เจ้าหน้าที่ · ถ้ายังไม่มีลิงก์ ให้เลือก "ไม่มี" ก่อน"
+- แก้แค่ข้อความ ไม่เปลี่ยน validation (ยังบังคับกรอกลิงก์เมื่อเลือกแพลตฟอร์ม)
 
 ### บังคับกรอกลิงก์เมื่อเลือกแพลตฟอร์มประชุมออนไลน์ (`4264d03`; deploy `d4cf67ef-35ba-4fde-b3cd-b3ef37939a15`; ไม่มี migration)
 
