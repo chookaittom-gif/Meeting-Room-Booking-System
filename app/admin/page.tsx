@@ -857,7 +857,7 @@ export default function AdminDashboardPage() {
                     <p className="font-bold text-[#1e1e24]">{b.coordinator_name}</p>
                     <p className="flex items-center gap-1 text-[#595963]">
                       <Phone className="w-3 h-3 text-[#582c83]" />
-                      <a href={`tel:${b.coordinator_phone}`} className="hover:underline text-[#582c83] font-semibold">
+                      <a href={`tel:${b.coordinator_phone}`} className="hover:underline text-[#582c83] font-semibold relative before:absolute before:-inset-3.5 before:content-['']">
                         {b.coordinator_phone}
                       </a>
                     </p>
@@ -869,7 +869,7 @@ export default function AdminDashboardPage() {
                     )}
                     {b.coordinator_email && (
                       <p className="text-[#595963] break-all">
-                        อีเมล: <a href={`mailto:${b.coordinator_email}`} className="hover:underline text-[#582c83] font-semibold">{b.coordinator_email}</a>
+                        อีเมล: <a href={`mailto:${b.coordinator_email}`} className="hover:underline text-[#582c83] font-semibold relative before:absolute before:-inset-3.5 before:content-['']">{b.coordinator_email}</a>
                       </p>
                     )}
                     <div className="pt-2 border-t border-[#e6e2ea] space-y-1">
@@ -1169,7 +1169,7 @@ export default function AdminDashboardPage() {
                       {onlineLink ? (
                         <>
                           {" – "}
-                          <a href={onlineLink} target="_blank" rel="noopener noreferrer" className="text-[#582c83] underline">{onlineLink}</a>
+                          <a href={onlineLink} target="_blank" rel="noopener noreferrer" className="text-[#582c83] underline relative before:absolute before:-inset-3.5 before:content-['']">{onlineLink}</a>
                         </>
                       ) : null}
                     </p>

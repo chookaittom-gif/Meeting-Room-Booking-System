@@ -141,12 +141,20 @@ export async function getBookingStats(
     .bind(monthKeyStartEpoch(toMonth), rangeEnd)
     .first<{ avg_att: number | null }>();
 
+  // Counted over the whole range, not summed from the months: a multi-day booking that crosses a
+  // month boundary is in both months but is still one booking (matches the room split below).
+  const statusRes = await db
+    .prepare(
+      `SELECT status, COUNT(DISTINCT COALESCE(booking_group_id, id)) AS cnt
+       FROM bookings
+       WHERE starts_at >= ? AND starts_at < ?
+       GROUP BY status`
+    )
+    .bind(rangeStart, rangeEnd)
+    .all<{ status: string; cnt: number }>();
   const statusSummary = { ...EMPTY_COUNTS };
-  for (const m of monthly) {
-    statusSummary.pending += m.counts.pending;
-    statusSummary.approved += m.counts.approved;
-    statusSummary.rejected += m.counts.rejected;
-    statusSummary.cancelled += m.counts.cancelled;
+  for (const row of statusRes.results || []) {
+    if (row.status in statusSummary) statusSummary[row.status as keyof typeof statusSummary] = row.cnt;
   }
   const total12m = statusSummary.pending + statusSummary.approved + statusSummary.rejected + statusSummary.cancelled;
   const approvalRate = total12m > 0 ? Math.round((statusSummary.approved / total12m) * 100) : 0;

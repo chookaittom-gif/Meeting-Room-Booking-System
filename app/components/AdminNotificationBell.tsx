@@ -294,7 +294,7 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
                           <button
                             type="button"
                             onClick={(e) => handleMarkAsRead(item.id, e)}
-                            className="text-xs text-[#582c83] hover:underline"
+                            className="text-xs text-[#582c83] hover:underline relative before:absolute before:-inset-3.5 before:content-['']"
                           >
                             ทำเครื่องหมายอ่านแล้ว
                           </button>

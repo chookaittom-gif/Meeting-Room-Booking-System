@@ -105,7 +105,7 @@ export default function BookingSuccessPage() {
             ตรวจสอบสถานะได้ที่{" "}
             <Link
               href={booking?.booking_code ? `/status?code=${encodeURIComponent(booking.booking_code)}` : "/status"}
-              className="font-bold underline"
+              className="font-bold underline relative before:absolute before:-inset-3.5 before:content-['']"
             >
               หน้าเช็กสถานะการจอง
             </Link>{" "}

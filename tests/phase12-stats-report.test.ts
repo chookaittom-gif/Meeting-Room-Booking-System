@@ -86,4 +86,13 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     expect(room.count).toBe(1);
     expect(room.hours_approved).toBe(9);
   });
+
+  it('12.35 stats: a group crossing a month boundary is one booking in the status summary', async () => {
+    // 2030-02-27 .. 2030-03-01 (Bangkok), 3 days
+    await seedGroup('GX', 3, 'approved', day1 - 5 * DAY);
+    const s = await getBookingStats(db, 12, new Date(Date.UTC(2030, 2, 15)));
+    expect(s.monthly.find((m) => m.month === '2030-02')!.counts.approved).toBe(1);
+    expect(s.monthly.find((m) => m.month === '2030-03')!.counts.approved).toBe(1);
+    expect(s.status_summary.approved).toBe(1);
+  });
 });
