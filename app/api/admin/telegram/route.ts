@@ -25,6 +25,7 @@ const isJson = (req: NextRequest) => (req.headers.get("content-type") || "").inc
 export async function GET(req: NextRequest) {
   const session = await sessionOf(req);
   if (!session) return err("ไม่มีสิทธิ์เข้าถึง", 401);
+  if (session.role === "staff") return err("สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น", 403);
   try {
     const status = await getTelegramStatus(await getD1Database());
     return NextResponse.json({ success: true, telegram: { ...status, can_edit: session.role === "superadmin" } });
@@ -63,9 +64,11 @@ export async function PUT(req: NextRequest) {
   }
 }
 
-// Toggle on/off (any admin)
+// Toggle on/off (admin or superadmin, not staff)
 export async function PATCH(req: NextRequest) {
-  if (!(await sessionOf(req))) return err("ไม่มีสิทธิ์เข้าถึง", 401);
+  const session = await sessionOf(req);
+  if (!session) return err("ไม่มีสิทธิ์เข้าถึง", 401);
+  if (session.role === "staff") return err("สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น", 403);
   if (!isJson(req)) return err("รูปแบบคำขอไม่ถูกต้อง", 415);
   try {
     const body = ((await req.json().catch(() => null)) ?? {}) as any; // bad JSON -> 400 below

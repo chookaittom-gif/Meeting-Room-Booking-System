@@ -29,9 +29,9 @@ export async function POST(
     const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
     const newPassword = typeof body?.new_password === "string" ? body.new_password : "";
 
-    if (!newPassword || newPassword.length < 8) {
+    if (!newPassword || newPassword.length < 8 || newPassword.length > 200) { // login rejects > 200
       return NextResponse.json(
-        { error: "รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร" },
+        { error: "รหัสผ่านใหม่ต้องมีความยาว 8-200 ตัวอักษร" },
         { status: 400 }
       );
     }

@@ -29,9 +29,9 @@ export async function PATCH(
     const displayName = body?.display_name === undefined ? undefined : typeof body.display_name === "string" ? body.display_name.trim() : ""; // non-string -> 400 below
     const newRole = body?.role !== undefined ? body.role : undefined;
 
-    if (displayName !== undefined && displayName.length < 2) {
+    if (displayName !== undefined && (displayName.length < 2 || displayName.length > 100)) {
       return NextResponse.json(
-        { error: "ชื่อ-นามสกุลต้องมีความยาวอย่างน้อย 2 ตัวอักษร" },
+        { error: "ชื่อ-นามสกุลต้องมีความยาว 2-100 ตัวอักษร" },
         { status: 400 }
       );
     }
@@ -57,7 +57,8 @@ export async function PATCH(
       return NextResponse.json({ error: "ไม่พบข้อมูลผู้ดูแลระบบที่ต้องการแก้ไข" }, { status: 404 });
     }
 
-    if (targetAdmin.username === "chookait" && newRole && newRole !== "superadmin") {
+    // A superadmin's role is not editable here (stops demote-then-delete around the DELETE guard)
+    if (targetAdmin.role === "superadmin" && newRole !== undefined) {
       return NextResponse.json(
         { error: "ไม่สามารถเปลี่ยนสิทธิ์ของบัญชีผู้ดูแลระบบหลักได้" },
         { status: 400 }
@@ -65,7 +66,7 @@ export async function PATCH(
     }
 
     const updatedDisplayName = displayName !== undefined ? displayName : targetAdmin.display_name;
-    const updatedRole = (newRole !== undefined && targetAdmin.username !== "chookait") ? newRole : targetAdmin.role;
+    const updatedRole = newRole !== undefined ? newRole : targetAdmin.role;
 
     await db
       .prepare("UPDATE admins SET display_name = ?, role = ? WHERE id = ?")

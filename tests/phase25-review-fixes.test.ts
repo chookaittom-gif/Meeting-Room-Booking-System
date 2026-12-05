@@ -13,7 +13,9 @@ import { pendingText } from '../lib/telegram-service';
 import { isRoomId, CreateBookingPayload } from '../lib/types';
 import { POST as lookupPOST } from '../app/api/bookings/status-lookup/route';
 import { PATCH as meetingTypePATCH } from '../app/api/bookings/[id]/meeting-type/route';
-import { PATCH as telegramPATCH } from '../app/api/admin/telegram/route';
+import { PATCH as telegramPATCH, GET as telegramGET } from '../app/api/admin/telegram/route';
+import { PATCH as userPATCH } from '../app/api/admin/users/[id]/route';
+import { POST as resetPOST } from '../app/api/admin/users/[id]/reset-password/route';
 
 const t = new Date();
 t.setUTCDate(t.getUTCDate() + 5);
@@ -120,5 +122,41 @@ describe('Phase 25: review fixes', () => {
     // Telegram counts the text after HTML parsing; strip tags and entities for the measure
     const visible = text.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x');
     expect(visible.length).toBeLessThan(4096);
+  });
+
+  it('25.5 staff cannot read or toggle the Telegram settings', async () => {
+    const token = await createSessionToken({ adminId: 's1', username: 'staff1', displayName: 'เจ้าหน้าที่', role: 'staff' });
+    const headers = { 'Content-Type': 'application/json', cookie: `admin_session=${token}` };
+    const url = 'http://localhost:3000/api/admin/telegram';
+    expect((await telegramGET(new NextRequest(url, { headers }))).status).toBe(403);
+    expect((await telegramPATCH(new NextRequest(url, { method: 'PATCH', headers, body: '{"enabled":false}' }))).status).toBe(403);
+  });
+
+  it('25.6 a superadmin can be renamed but not re-roled; names are capped at 100', async () => {
+    const token = await createSessionToken({ adminId: 'a1', username: 'chookait', displayName: 'แอดมิน', role: 'superadmin' });
+    const headers = { 'Content-Type': 'application/json', cookie: `admin_session=${token}` };
+    const patch = (body: unknown) =>
+      userPATCH(new NextRequest('http://localhost:3000/api/admin/users/a1', { method: 'PATCH', headers, body: JSON.stringify(body) }), {
+        params: Promise.resolve({ id: 'a1' }),
+      });
+    expect((await patch({ display_name: 'ชื่อใหม่' })).status).toBe(200);
+    expect((await patch({ display_name: 'ชื่อใหม่', role: 'admin' })).status).toBe(400);
+    expect((await patch({ display_name: 'ก'.repeat(101) })).status).toBe(400);
+    const row = await db.prepare('SELECT display_name, role FROM admins WHERE id = ?').bind('a1').first<{ display_name: string; role: string }>();
+    expect(row).toEqual({ display_name: 'ชื่อใหม่', role: 'superadmin' });
+  });
+
+  it('25.7 a reset password longer than login accepts (200) is rejected', async () => {
+    const token = await createSessionToken({ adminId: 'a1', username: 'chookait', displayName: 'แอดมิน', role: 'superadmin' });
+    await createSessionToken({ adminId: 'u2', username: 'user2', displayName: 'ผู้ใช้', role: 'admin' });
+    const res = await resetPOST(
+      new NextRequest('http://localhost:3000/api/admin/users/u2/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
+        body: JSON.stringify({ new_password: 'a'.repeat(201) }),
+      }),
+      { params: Promise.resolve({ id: 'u2' }) }
+    );
+    expect(res.status).toBe(400);
   });
 });

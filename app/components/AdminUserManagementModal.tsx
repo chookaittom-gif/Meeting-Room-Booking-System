@@ -141,7 +141,7 @@ export function AdminUserManagementModal({
       const res = await fetch(`/api/admin/users/${editTarget.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ display_name: trimmedName, role: editTarget.username === "chookait" ? "superadmin" : editRole }),
+        body: JSON.stringify({ display_name: trimmedName, ...(editTarget.role === "superadmin" ? {} : { role: editRole }) }),
       });
       const data = (await res.json()) as any;
       if (!res.ok) {
@@ -150,7 +150,7 @@ export function AdminUserManagementModal({
 
       setFeedback({ type: "success", text: data.message });
       setUsers((prev) =>
-        prev.map((u) => (u.id === editTarget.id ? { ...u, displayName: trimmedName, role: editTarget.username === "chookait" ? "superadmin" : editRole } : u))
+        prev.map((u) => (u.id === editTarget.id ? { ...u, displayName: trimmedName, role: editTarget.role === "superadmin" ? u.role : editRole } : u))
       );
       setEditTarget(null);
       if (editTarget.id === currentAdmin.id && onUserUpdated) {
@@ -724,7 +724,7 @@ export function AdminUserManagementModal({
                 />
               </div>
 
-              {editTarget.username !== "chookait" && (
+              {editTarget.role !== "superadmin" && (
                 <div>
                   <label className="block text-xs font-bold text-[#1e1e24] mb-1.5">
                     สิทธิ์การใช้งาน (Role)

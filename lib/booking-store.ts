@@ -20,6 +20,8 @@ export function isInvoiceBranchAnswered(f: Pick<BookingFormData, "invoice_branch
 
 export interface BookingFormData {
   request_key: string;
+  /** request_key of the last submit attempt; editing after it gets a new key */
+  submitted_key?: string;
   // Step 1
   activity_name: string;
   project_name: string;
@@ -183,6 +185,10 @@ export function useBookingStore() {
   const updateFormData = (patch: Partial<BookingFormData>) => {
     setFormData((prev) => {
       const next = { ...prev, ...patch };
+      // Edited after a submit attempt -> new request: the old key would return the earlier booking
+      if (prev.submitted_key === prev.request_key && Object.keys(patch).some((k) => k !== "submitted_key")) {
+        next.request_key = crypto.randomUUID();
+      }
       try {
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } catch {

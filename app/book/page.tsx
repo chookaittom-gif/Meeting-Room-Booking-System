@@ -651,6 +651,7 @@ export default function BookingWizardPage() {
 
     setIsSubmitting(true);
     setErrorMsg(null);
+    updateFormData({ submitted_key: formData.request_key });
 
     const startsAt = toEpochSeconds(formData.booking_date, formData.start_time);
     const endsAt = toEpochSeconds(formData.booking_date, formData.end_time);
