@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ee8b6e7b-6314-452e-89ba-c9bf35d97d83` (commit `4963ae0`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 8cf48e89-4db2-4547-85aa-2021a75e3827` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `d4cf67ef-35ba-4fde-b3cd-b3ef37939a15` (commit `4264d03`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback ee8b6e7b-6314-452e-89ba-c9bf35d97d83` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+
+### บังคับกรอกลิงก์เมื่อเลือกแพลตฟอร์มประชุมออนไลน์ (`4264d03`; deploy `d4cf67ef-35ba-4fde-b3cd-b3ef37939a15`; ไม่มี migration)
+
+- เลือก "ไม่มี" → ผ่านได้เลย; เลือก Zoom/Teams/Meet/อื่นๆ → ต้องกรอกลิงก์ `https://` ถึงกด "ถัดไป" ได้ (`validateStep` ใน `app/book/page.tsx`)
+- server (`lib/booking-service.ts`, ส่วนตรวจ `online_meeting`) ปฏิเสธการจองใหม่ที่มี platform แต่ไม่มี url: "กรุณากรอกลิงก์ประชุมออนไลน์ (หรือเลือก "ไม่มี")"
+- การจองเก่าที่มี platform แต่ไม่มีลิงก์ยังอ่าน/แสดงได้ (แอดมิน/CSV แสดงชื่อแพลตฟอร์ม, ไม่ส่งเข้ากลุ่ม LINE/Telegram)
 
 ### ย้ายช่องประชุมออนไลน์ + ไม่แจ้งในกลุ่มถ้าไม่มีลิงก์ (`4963ae0`; deploy `ee8b6e7b-6314-452e-89ba-c9bf35d97d83`; ไม่มี migration)
 
