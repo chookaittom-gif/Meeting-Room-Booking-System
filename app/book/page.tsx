@@ -1009,7 +1009,7 @@ export default function BookingWizardPage() {
                 )}
                 {onlineUrlErr && <p id="online-url-error" role="alert" className="text-xs text-red-600">{onlineUrlErr}</p>}
                 <p className="text-xs text-[#595963] text-pretty">
-                  สำหรับการประชุมแบบผสม (onsite + ออนไลน์) ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ หากยังไม่มีลิงก์ให้เลือก "ไม่มี"
+                  ถ้าจัดประชุมแบบผสม (onsite + ออนไลน์) ให้เลือกแพลตฟอร์มและใส่ลิงก์ ระบบจะส่งลิงก์ให้เจ้าหน้าที่ · ถ้ายังไม่มีลิงก์ ให้เลือก &quot;ไม่มี&quot; ก่อน
                 </p>
               </div>
 
