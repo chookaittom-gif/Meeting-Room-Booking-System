@@ -80,7 +80,8 @@ export function notificationExtras(b: ExtraSource): { label: string; value: stri
   const setup = formatSetupTime(b);
   const diet = formatDietSummary(b);
   const snack = formatSnackTimes(b);
-  const online = formatOnlineMeeting(b);
+  // Only worth a line in the group chat when there is a link to open.
+  const online = onlineMeetingUrl(b) ? formatOnlineMeeting(b) : null;
   if (online) rows.push({ label: "ประชุมออนไลน์", value: online });
   if (setup) rows.push({ label: "เข้าจัดเตรียม", value: setup });
   if (snack) rows.push({ label: "เสิร์ฟอาหารว่าง", value: snack });

@@ -960,6 +960,54 @@ export default function BookingWizardPage() {
                 )}
               </div>
 
+              <div className="sm:col-span-2 space-y-1.5">
+                <label htmlFor="online-platform" className="text-xs sm:text-sm font-bold text-[#1e1e24]">ลิงก์ประชุมออนไลน์ (ถ้ามี)</label>
+                <select
+                  id="online-platform"
+                  value={formData.online_platform}
+                  onChange={(e) => {
+                    const v = e.target.value as "" | OnlineMeetingPlatform;
+                    updateFormData(v ? { online_platform: v } : { online_platform: "", online_platform_other: "", online_url: "" });
+                  }}
+                  className={INPUT_CLS}
+                >
+                  <option value="">ไม่มี</option>
+                  <option value="zoom">Zoom</option>
+                  <option value="teams">MS Teams</option>
+                  <option value="meet">Google Meet</option>
+                  <option value="other">อื่นๆ (โปรดระบุ)</option>
+                </select>
+                {formData.online_platform === "other" && (
+                  <input
+                    type="text"
+                    placeholder="ระบุชื่อแพลตฟอร์ม เช่น Webex"
+                    aria-label="ชื่อแพลตฟอร์มการประชุมออนไลน์"
+                    value={formData.online_platform_other}
+                    maxLength={MAX_ONLINE_PLATFORM_OTHER}
+                    onChange={(e) => updateFormData({ online_platform_other: e.target.value })}
+                    className={INPUT_CLS}
+                  />
+                )}
+                {formData.online_platform && (
+                  <input
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://"
+                    aria-label="ลิงก์ประชุมออนไลน์"
+                    aria-invalid={!!onlineUrlErr}
+                    aria-describedby={onlineUrlErr ? "online-url-error" : undefined}
+                    value={formData.online_url}
+                    maxLength={MAX_ONLINE_MEETING_URL}
+                    onChange={(e) => updateFormData({ online_url: e.target.value })}
+                    className={INPUT_CLS}
+                  />
+                )}
+                {onlineUrlErr && <p id="online-url-error" role="alert" className="text-xs text-red-600">{onlineUrlErr}</p>}
+                <p className="text-xs text-[#595963] text-pretty">
+                  สำหรับการประชุมแบบผสม (onsite + ออนไลน์) ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ ใส่ลิงก์ภายหลังได้หากยังไม่มี
+                </p>
+              </div>
+
               <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] space-y-2">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24] block">
                   ประเภทหน่วยงานผู้ขอใช้สถานที่ <span className="text-red-500">*</span>
@@ -1436,53 +1484,6 @@ export default function BookingWizardPage() {
                       ? `วันจัดงานเข้าได้ก่อน ${formData.start_time} น. เท่านั้น (เวลาหลังจากนั้นให้เลือกวันก่อนวันจัดงาน)`
                       : "เข้าได้ 06:00 ถึงก่อน 19:00 น. ของวันที่เลือก"}{" "}
                     ห้องถูกกันไว้ตั้งแต่เวลานี้ ไม่คิดค่าบริการเพิ่ม
-                  </p>
-                </div>
-                <div className="col-span-2 space-y-1.5">
-                  <label htmlFor="online-platform" className="text-xs sm:text-sm font-bold text-[#1e1e24]">ลิงก์ประชุมออนไลน์ (ถ้ามี)</label>
-                  <select
-                    id="online-platform"
-                    value={formData.online_platform}
-                    onChange={(e) => {
-                      const v = e.target.value as "" | OnlineMeetingPlatform;
-                      updateFormData(v ? { online_platform: v } : { online_platform: "", online_platform_other: "", online_url: "" });
-                    }}
-                    className={INPUT_CLS}
-                  >
-                    <option value="">ไม่มี</option>
-                    <option value="zoom">Zoom</option>
-                    <option value="teams">MS Teams</option>
-                    <option value="meet">Google Meet</option>
-                    <option value="other">อื่นๆ (โปรดระบุ)</option>
-                  </select>
-                  {formData.online_platform === "other" && (
-                    <input
-                      type="text"
-                      placeholder="ระบุชื่อแพลตฟอร์ม เช่น Webex"
-                      aria-label="ชื่อแพลตฟอร์มการประชุมออนไลน์"
-                      value={formData.online_platform_other}
-                      maxLength={MAX_ONLINE_PLATFORM_OTHER}
-                      onChange={(e) => updateFormData({ online_platform_other: e.target.value })}
-                      className={INPUT_CLS}
-                    />
-                  )}
-                  {formData.online_platform && (
-                    <input
-                      type="url"
-                      inputMode="url"
-                      placeholder="https://"
-                      aria-label="ลิงก์ประชุมออนไลน์"
-                      aria-invalid={!!onlineUrlErr}
-                      aria-describedby={onlineUrlErr ? "online-url-error" : undefined}
-                      value={formData.online_url}
-                      maxLength={MAX_ONLINE_MEETING_URL}
-                      onChange={(e) => updateFormData({ online_url: e.target.value })}
-                      className={INPUT_CLS}
-                    />
-                  )}
-                  {onlineUrlErr && <p id="online-url-error" role="alert" className="text-xs text-red-600">{onlineUrlErr}</p>}
-                  <p className="text-xs text-[#595963] text-pretty">
-                    สำหรับการประชุมแบบผสม (onsite + ออนไลน์) ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ ใส่ลิงก์ภายหลังได้หากยังไม่มี
                   </p>
                 </div>
               </div>

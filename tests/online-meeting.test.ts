@@ -97,6 +97,20 @@ describe('online meeting link', () => {
     }
   });
 
+  it('no online-meeting line in LINE/Telegram when there is no usable link', async () => {
+    for (const row of [
+      { extra_details: JSON.stringify({ online_meeting: { platform: 'zoom', url: 'javascript:alert(1)' } }) },
+      { extra_details: null },
+    ]) {
+      expect(notificationExtras(row).map((r) => r.label)).not.toContain('ประชุมออนไลน์');
+    }
+    const { booking } = await createBookingAtomic(db, payload({ extra_details: { online_meeting: { platform: 'teams' } } }));
+    const b: any = { ...booking, items: [] };
+    for (const text of [pendingText(b), approvedText(b), JSON.stringify(buildLinePendingFlexMessage(b)), JSON.stringify(buildLineFlexMessage(b))]) {
+      expect(text).not.toContain('ประชุมออนไลน์');
+    }
+  });
+
   it('a non-https link in an old/hand-edited row is never shown', () => {
     const row = { extra_details: JSON.stringify({ online_meeting: { platform: 'zoom', url: 'javascript:alert(1)' } }) };
     expect(onlineMeetingUrl(row)).toBeNull();
