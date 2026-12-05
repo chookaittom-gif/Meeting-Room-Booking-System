@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `8cf48e89-4db2-4547-85aa-2021a75e3827` (commit `0cf9d14`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback b5478701-7c42-4282-80f5-cb881a67248a` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `ee8b6e7b-6314-452e-89ba-c9bf35d97d83` (commit `4963ae0`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 8cf48e89-4db2-4547-85aa-2021a75e3827` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+
+### ย้ายช่องประชุมออนไลน์ + ไม่แจ้งในกลุ่มถ้าไม่มีลิงก์ (`4963ae0`; deploy `ee8b6e7b-6314-452e-89ba-c9bf35d97d83`; ไม่มี migration)
+
+- หน้า 1: ช่อง "ลิงก์ประชุมออนไลน์ (ถ้ามี)" ย้ายมาเป็นแถวเต็มความกว้างใต้แถว LINE ID / อีเมล (ก่อน "ประเภทหน่วยงานผู้ขอใช้สถานที่")
+- `notificationExtras` (`lib/booking-extras.ts`): ใส่แถว "ประชุมออนไลน์" ใน LINE/Telegram เฉพาะเมื่อมี URL https ที่ใช้ได้; เลือกแพลตฟอร์มแต่ไม่ใส่ลิงก์ → ไม่แจ้งในกลุ่ม (หน้าแอดมินและ CSV ยังแสดงชื่อแพลตฟอร์ม)
+- test ใหม่ใน `tests/online-meeting.test.ts` (รวม 271 tests ผ่าน)
 
 ### ช่องลิงก์ประชุมออนไลน์ (ถ้ามี) ในหน้า 1 (`0cf9d14`; deploy `8cf48e89-4db2-4547-85aa-2021a75e3827`; ไม่มี migration)
 
