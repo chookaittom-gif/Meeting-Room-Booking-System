@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `b5478701-7c42-4282-80f5-cb881a67248a` (commit `9cdc474`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback a5735a98-545c-4cae-b238-79139f0fad33` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `8cf48e89-4db2-4547-85aa-2021a75e3827` (commit `0cf9d14`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback b5478701-7c42-4282-80f5-cb881a67248a` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,16 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 4 ธันวาคม 2569)
+## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+
+### ช่องลิงก์ประชุมออนไลน์ (ถ้ามี) ในหน้า 1 (`0cf9d14`; deploy `8cf48e89-4db2-4547-85aa-2021a75e3827`; ไม่มี migration)
+
+- หน้า 1 ใต้ "เวลาเข้าจัดเตรียม/ซ้อม": dropdown ไม่มี / Zoom / MS Teams / Google Meet / อื่นๆ (โปรดระบุ → ช่องชื่อแพลตฟอร์ม) และช่อง URL (ไม่บังคับ, ต้องเป็น `https://`)
+- เก็บใน `bookings.extra_details.online_meeting` = `{ platform, platform_other?, url? }` — server เก็บเฉพาะ key ที่รู้จัก (`extraColumnValues`), ตรวจ enum/ชื่อ ≤100/URL https ≤500 ใน `lib/booking-service.ts`; helper `isValidMeetingUrl` ใน `lib/types.ts`
+- แสดงผลผ่าน `formatOnlineMeeting` / `onlineMeetingUrl` (`lib/booking-extras.ts`): แจ้งเตือน LINE + Telegram เข้ากลุ่มแอดมิน (แถว "ประชุมออนไลน์" ใน `notificationExtras`), สรุปหน้า 5, รายละเอียดการจองในหน้าแอดมิน (เป็นลิงก์ เฉพาะ https), CSV คอลัมน์ท้าย "ประชุมออนไลน์"; ไม่แสดงในหน้าเช็กสถานะสาธารณะ
+- tests: `tests/online-meeting.test.ts` (7 tests); ยังไม่มี test เฉพาะการจองหลายวันพร้อมลิงก์ (ใช้ path `extraColumnValues` เดียวกัน)
+
+## งานก่อนหน้า (วันที่ 4 ธันวาคม 2569)
 
 ### ตรวจ input ของ login/สร้างผู้ใช้ และเวลาตอบ login เท่ากัน (`9cdc474`; deploy `b5478701-7c42-4282-80f5-cb881a67248a`; ไม่มี migration)
 
