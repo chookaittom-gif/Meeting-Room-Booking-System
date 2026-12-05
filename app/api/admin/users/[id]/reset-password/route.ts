@@ -26,8 +26,8 @@ export async function POST(
       );
     }
 
-    const body = (await req.json()) as any;
-    const newPassword = body.new_password || "";
+    const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
+    const newPassword = typeof body?.new_password === "string" ? body.new_password : "";
 
     if (!newPassword || newPassword.length < 8) {
       return NextResponse.json(

@@ -29,8 +29,8 @@ export async function PATCH(
     }
 
     const { id: bookingId } = await params;
-    const body = (await req.json()) as any;
-    const { from_status, to_status, reason } = body;
+    const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
+    const { from_status, to_status, reason } = body ?? {};
 
     if (typeof from_status !== "string" || typeof to_status !== "string" || !from_status || !to_status) {
       return NextResponse.json({ error: "จำเป็นต้องระบุ from_status และ to_status" }, { status: 400 });

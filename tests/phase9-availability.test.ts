@@ -102,4 +102,11 @@ describe('Phase 9: overlap details and availability', () => {
       expect(res.status).toBe(400);
     }
   });
+  it('9.7 availability covers the whole bookable day 06:00-19:00', async () => {
+    // 17:00-19:00 lies outside service hours but still holds the room
+    expect((await post(payload({ starts_at: nine + 8 * H, ends_at: nine + 10 * H }))).status).toBe(200);
+    const data = (await (await get(`room=floor2&date=${dateStr}`)).json()) as any;
+    expect(data.busy).toHaveLength(1);
+    expect(data.busy[0].starts_at).toBe(nine + 8 * H);
+  });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
@@ -145,6 +145,17 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
   it('14.4d rejects a setup day that has already passed', async () => {
     // event tomorrow 09:00; setup 2 days before = yesterday
     await expect(createBookingAtomic(db, payload({ setup_starts_at: nine - 2 * DAY, request_key: 'setup-past' }))).rejects.toThrow(/ผ่านมาแล้ว/);
+  });
+
+  it('14.4e rejects a setup time earlier today that has already passed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime((nine + 5 * H) * 1000); // 14:00 on the event day
+    try {
+      // event 15:00-17:00, setup 07:00 the same day: already over
+      await expect(createBookingAtomic(db, payload({ starts_at: nine + 6 * H, ends_at: nine + 8 * H, setup_starts_at: nine - 2 * H, request_key: 'setup-past-today' }))).rejects.toThrow(/ผ่านมาแล้ว/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('14.4c a setup 2 days earlier holds the room on those days', async () => {

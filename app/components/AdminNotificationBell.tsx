@@ -77,8 +77,12 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
     });
   };
 
+  // The 30s poller keeps its first-render closure, so it reads the setting from a ref.
+  const soundRef = useRef(soundEnabled);
+  soundRef.current = soundEnabled;
+
   const playNotifySound = () => {
-    if (!soundEnabled) return;
+    if (!soundRef.current) return;
     try {
       const audio = new Audio("/sounds/notify.wav");
       audio.volume = 0.6;

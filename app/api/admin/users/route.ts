@@ -68,12 +68,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as any;
+    const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
     const str = (v: unknown) => (typeof v === "string" ? v : "");
     const username = str(body?.username).trim().toLowerCase();
     const displayName = str(body?.displayName).trim();
     const password = str(body?.password);
-    const role = body.role === "staff" ? "staff" : "admin";
+    const role = body?.role === "staff" ? "staff" : "admin";
 
     if (!username || !/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
       return NextResponse.json(

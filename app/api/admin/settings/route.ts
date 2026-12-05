@@ -52,8 +52,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" }, { status: 403 });
     }
 
-    const body = (await req.json()) as any;
-    if (typeof body.line_notify_enabled !== "boolean") {
+    const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
+    if (typeof body?.line_notify_enabled !== "boolean") {
       return NextResponse.json({ error: "ค่า line_notify_enabled ต้องเป็น boolean" }, { status: 400 });
     }
 

@@ -25,8 +25,8 @@ export async function PATCH(
       );
     }
 
-    const body = (await req.json()) as any;
-    const displayName = body?.display_name !== undefined ? body.display_name.trim() : undefined;
+    const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
+    const displayName = body?.display_name === undefined ? undefined : typeof body.display_name === "string" ? body.display_name.trim() : ""; // non-string -> 400 below
     const newRole = body?.role !== undefined ? body.role : undefined;
 
     if (displayName !== undefined && displayName.length < 2) {

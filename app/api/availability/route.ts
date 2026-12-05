@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
-    const { open, close } = dayBounds(date);
+    // Whole bookable day (06:00–19:00), not just service hours: early/evening bookings clash too.
+    const midnight = dayBounds(date).open - (8 * 60 + 30) * 60;
+    const [open, close] = [midnight + 6 * 3600, midnight + 19 * 3600];
     const { results } = await db
       .prepare(
         `SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
