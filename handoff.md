@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `801f0599-e1f3-44c1-bf21-19a33cf5e34f` (commit `57d1cdb`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 9d68e236-7170-4957-86a1-910e605c8e3a` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `1a1906cf-1f49-4fbb-a6b9-e6a8af44d82f` (commit `cb631cd`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 801f0599-e1f3-44c1-bf21-19a33cf5e34f` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+## 🆕 งานล่าสุด (วันที่ 6 ธันวาคม 2569)
+
+### แก้บั๊กจาก code review ระดับ max (`2bea4e0`, `cb631cd`; deploy `1a1906cf-1f49-4fbb-a6b9-e6a8af44d82f`; ไม่มี migration)
+
+- `lib/line-service.ts`: UPDATE ตอนส่ง LINE ไม่สำเร็จ bind 5 ค่าให้ 4 ช่อง → D1 throw, แถวค้าง pending (ทั้ง approved และ pending) — แก้เป็น 4 ค่า + ตัด error_message 500 ตัว
+- `app/book/page.tsx`: ช่วงเวลาที่แนะนำเมื่อชนกันรวมเวลาเข้าจัดเตรียม → กดแล้วเลื่อนทั้งเวลาเตรียมและเวลางานพร้อมกัน; เมนูแยกรายวันไม่หายเมื่อลดเหลือ 1 วัน; ตอบกลับที่ไม่ใช่ JSON ไม่ขึ้น "ตรวจสอบอินเทอร์เน็ต" แล้ว
+- `lib/telegram-service.ts`: ตัดอุปกรณ์ 600 / หมายเหตุ 400 ตัว ให้ข้อความ pending ไม่เกิน 4096
+- body `null`/JSON เสีย → 400 (status-lookup, meeting-type, Telegram PUT/PATCH); `isRoomId` ไม่รับ key ของ prototype; ค่าอาหารสำรองหลายวัน × days; ปฏิทินล้างรายการเมื่อโหลดเดือนใหม่ไม่สำเร็จ; หัวตารางอาหาร admin หลายวันเป็น "ยอดรวมต่อวัน"
+- tests: `tests/phase25-review-fixes.test.ts` (277 tests ผ่าน)
+- **ค้าง (ติด Material Approval Gate รออนุมัติ)**: Telegram PATCH/GET ไม่กัน staff; แก้ชื่อ chookait ได้ 400 + superadmin อื่นถูกลดสิทธิ์เมื่อแก้ชื่อ; reset password ไม่จำกัด 200 ตัว; request_key เดิมเมื่อแก้ draft แล้วส่งใหม่คืนการจองเก่า; PATCH users ไม่จำกัดชื่อ 100 ตัว
+- **ทราบแล้วไม่แก้**: migration 0008 ล้มบน DB ที่มีข้อมูล (FK) — prod ผ่านไปแล้วตอนว่าง; rollback 0016 ล้มด้วย FK; stats นับกลุ่มหลายวันข้ามเดือนซ้ำ; top_project นับแถวรายวัน; ลิงก์ inline < 44px บางจุด
+
 
 ### แก้บั๊กจาก code review ทั้งระบบ (`57d1cdb`; deploy `801f0599-e1f3-44c1-bf21-19a33cf5e34f`; ไม่มี migration)
 
