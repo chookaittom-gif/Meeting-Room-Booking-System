@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `c85fc8f7-771c-48f6-9982-a93a535b3ffb` (commit `3250258`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 1a1906cf-1f49-4fbb-a6b9-e6a8af44d82f` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `b4349d3c-7597-4a26-a06f-22e185fc03f6` (commit `f4c190e`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback c85fc8f7-771c-48f6-9982-a93a535b3ffb` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 6 ธันวาคม 2569)
+
+### เก็บข้อค้างจาก review (`f4c190e`; deploy `b4349d3c-7597-4a26-a06f-22e185fc03f6`; ไม่มี migration)
+
+- ลิงก์/ปุ่ม inline ที่เล็กกว่า 44px ขยายพื้นที่กดด้วย `relative before:absolute before:-inset-3.5` (แบบเดียวกับ `/status`): ลิงก์เช็กสถานะใน `/book/success`, tel/mailto/ลิงก์ประชุมออนไลน์ใน admin, ปุ่ม "ทำเครื่องหมายอ่านแล้ว" — chip ในตารางเดือนของ `PublicCalendar` ไม่ได้ขยาย (จะทับ chip ข้างกัน; มุมมองรายการใช้แทนได้)
+- `lib/stats.ts`: `status_summary`/อัตราอนุมัติ นับจากช่วง 12 เดือนทั้งก้อน (COUNT DISTINCT กลุ่ม) — การจองหลายวันคร่อมเดือนนับ 1 (กราฟรายเดือนยังนับในทั้งสองเดือน) + test `12.35`
+- `migrations/rollback/0016`: ลบห้อง 2205 เฉพาะเมื่อไม่มีการจองอ้างถึง (เดิมล้มด้วย FK)
+- ไม่แก้: migration 0008 (รันบน prod แล้ว, ล้มเฉพาะ DB ที่มีข้อมูลก่อน 0008 — ถ้าต้องตั้ง staging จากข้อมูลเก่าให้ export/import หลัง migrate); ไม่เขียน rollback 0007–0009 (rebuild ตาราง ย้อนเองเสี่ยงกว่า ใช้ D1 Time Travel แทน)
 
 ### แก้ 4 ข้อที่ผู้ใช้อนุมัติจาก review (`3250258`; deploy `c85fc8f7-771c-48f6-9982-a93a535b3ffb`; ไม่มี migration)
 
