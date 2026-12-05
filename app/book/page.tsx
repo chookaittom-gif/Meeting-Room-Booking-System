@@ -423,6 +423,10 @@ export default function BookingWizardPage() {
         setErrorMsg("กรุณาระบุชื่อแพลตฟอร์มการประชุมออนไลน์");
         return false;
       }
+      if (formData.online_platform && !onlineUrl) {
+        setErrorMsg('กรุณากรอกลิงก์ประชุมออนไลน์ (หรือเลือก "ไม่มี" หากไม่มีการประชุมออนไลน์)');
+        return false;
+      }
       if (onlineUrlErr) {
         setErrorMsg("ลิงก์ประชุมออนไลน์ต้องขึ้นต้นด้วย https://");
         return false;
@@ -992,8 +996,9 @@ export default function BookingWizardPage() {
                   <input
                     type="url"
                     inputMode="url"
-                    placeholder="https://"
+                    placeholder="https:// (จำเป็นต้องกรอก)"
                     aria-label="ลิงก์ประชุมออนไลน์"
+                    aria-required
                     aria-invalid={!!onlineUrlErr}
                     aria-describedby={onlineUrlErr ? "online-url-error" : undefined}
                     value={formData.online_url}
@@ -1004,7 +1009,7 @@ export default function BookingWizardPage() {
                 )}
                 {onlineUrlErr && <p id="online-url-error" role="alert" className="text-xs text-red-600">{onlineUrlErr}</p>}
                 <p className="text-xs text-[#595963] text-pretty">
-                  สำหรับการประชุมแบบผสม (onsite + ออนไลน์) ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ ใส่ลิงก์ภายหลังได้หากยังไม่มี
+                  สำหรับการประชุมแบบผสม (onsite + ออนไลน์) ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ หากยังไม่มีลิงก์ให้เลือก "ไม่มี"
                 </p>
               </div>
 

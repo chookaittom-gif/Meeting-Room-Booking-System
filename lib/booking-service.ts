@@ -284,7 +284,9 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
       if (!name) throw new ValidationError('กรุณาระบุชื่อแพลตฟอร์มการประชุมออนไลน์');
       if (name.length > MAX_ONLINE_PLATFORM_OTHER) throw new ValidationError('ชื่อแพลตฟอร์มการประชุมออนไลน์ยาวเกินไป');
     }
-    if (om.url && !isValidMeetingUrl(om.url.trim())) {
+    const url = (om.url ?? '').trim();
+    if (!url) throw new ValidationError('กรุณากรอกลิงก์ประชุมออนไลน์ (หรือเลือก "ไม่มี")');
+    if (!isValidMeetingUrl(url)) {
       throw new ValidationError('ลิงก์ประชุมต้องเป็น https:// ที่ถูกต้อง');
     }
   }

@@ -60,9 +60,13 @@ describe('online meeting link', () => {
     expect(formatOnlineMeeting(booking)).toBe('Zoom – https://zoom.us/j/123');
   });
 
-  it('platform without a link is allowed; "other" keeps the typed name', async () => {
-    const noLink = await createBookingAtomic(db, payload({ extra_details: { online_meeting: { platform: 'teams' } } }));
-    expect(formatOnlineMeeting(noLink.booking)).toBe('MS Teams');
+  it('a chosen platform needs a link; "other" keeps the typed name', async () => {
+    const noLink = (om: any) => createBookingAtomic(db, payload({ extra_details: { online_meeting: om } }));
+    await expect(noLink({ platform: 'teams' })).rejects.toThrow(/กรอกลิงก์ประชุมออนไลน์/);
+    await expect(noLink({ platform: 'zoom', url: '   ' })).rejects.toThrow(/กรอกลิงก์ประชุมออนไลน์/);
+    await expect(noLink({ platform: 'other', platform_other: 'Webex' })).rejects.toThrow(/กรอกลิงก์ประชุมออนไลน์/);
+    // Old rows stored before the link became required still read fine.
+    expect(formatOnlineMeeting({ extra_details: JSON.stringify({ online_meeting: { platform: 'teams' } }) })).toBe('MS Teams');
 
     const other = await createBookingAtomic(db, payload({
       room_id: 'floor7',
@@ -104,8 +108,9 @@ describe('online meeting link', () => {
     ]) {
       expect(notificationExtras(row).map((r) => r.label)).not.toContain('ประชุมออนไลน์');
     }
-    const { booking } = await createBookingAtomic(db, payload({ extra_details: { online_meeting: { platform: 'teams' } } }));
-    const b: any = { ...booking, items: [] };
+    // An old row saved with a platform but no link (allowed before links became required).
+    const { booking } = await createBookingAtomic(db, payload());
+    const b: any = { ...booking, items: [], extra_details: JSON.stringify({ online_meeting: { platform: 'teams' } }) };
     for (const text of [pendingText(b), approvedText(b), JSON.stringify(buildLinePendingFlexMessage(b)), JSON.stringify(buildLineFlexMessage(b))]) {
       expect(text).not.toContain('ประชุมออนไลน์');
     }
