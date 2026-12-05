@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `1a1906cf-1f49-4fbb-a6b9-e6a8af44d82f` (commit `cb631cd`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 801f0599-e1f3-44c1-bf21-19a33cf5e34f` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `c85fc8f7-771c-48f6-9982-a93a535b3ffb` (commit `3250258`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 1a1906cf-1f49-4fbb-a6b9-e6a8af44d82f` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -19,6 +19,14 @@
 
 ## 🆕 งานล่าสุด (วันที่ 6 ธันวาคม 2569)
 
+### แก้ 4 ข้อที่ผู้ใช้อนุมัติจาก review (`3250258`; deploy `c85fc8f7-771c-48f6-9982-a93a535b3ffb`; ไม่มี migration)
+
+- `app/api/admin/telegram/route.ts`: GET/PATCH ตอบ 403 ให้ staff (เดิม staff ปิดแจ้งเตือน Telegram ได้และเห็น chat_id)
+- `app/api/admin/users/[id]/route.ts` + `AdminUserManagementModal.tsx`: superadmin แก้ชื่อได้ (เดิม chookait ได้ 400) แต่เปลี่ยน role ไม่ได้ (กัน demote แล้วลบ); modal ไม่ส่ง role/ไม่โชว์ตัวเลือก role สำหรับ superadmin; ชื่อ 2–100 ตัว
+- `reset-password`: รหัสผ่าน 8–200 ตัว (ตรงกับ login)
+- `lib/booking-store.ts` + `app/book/page.tsx`: แก้ draft หลังกดส่งแล้ว → ได้ request_key ใหม่ (เดิมส่งซ้ำได้การจองเก่ากลับมา) ส่งซ้ำโดยไม่แก้ยัง idempotent
+- tests `25.5`–`25.7` (280 tests ผ่าน)
+
 ### แก้บั๊กจาก code review ระดับ max (`2bea4e0`, `cb631cd`; deploy `1a1906cf-1f49-4fbb-a6b9-e6a8af44d82f`; ไม่มี migration)
 
 - `lib/line-service.ts`: UPDATE ตอนส่ง LINE ไม่สำเร็จ bind 5 ค่าให้ 4 ช่อง → D1 throw, แถวค้าง pending (ทั้ง approved และ pending) — แก้เป็น 4 ค่า + ตัด error_message 500 ตัว
@@ -26,7 +34,7 @@
 - `lib/telegram-service.ts`: ตัดอุปกรณ์ 600 / หมายเหตุ 400 ตัว ให้ข้อความ pending ไม่เกิน 4096
 - body `null`/JSON เสีย → 400 (status-lookup, meeting-type, Telegram PUT/PATCH); `isRoomId` ไม่รับ key ของ prototype; ค่าอาหารสำรองหลายวัน × days; ปฏิทินล้างรายการเมื่อโหลดเดือนใหม่ไม่สำเร็จ; หัวตารางอาหาร admin หลายวันเป็น "ยอดรวมต่อวัน"
 - tests: `tests/phase25-review-fixes.test.ts` (277 tests ผ่าน)
-- **ค้าง (ติด Material Approval Gate รออนุมัติ)**: Telegram PATCH/GET ไม่กัน staff; แก้ชื่อ chookait ได้ 400 + superadmin อื่นถูกลดสิทธิ์เมื่อแก้ชื่อ; reset password ไม่จำกัด 200 ตัว; request_key เดิมเมื่อแก้ draft แล้วส่งใหม่คืนการจองเก่า; PATCH users ไม่จำกัดชื่อ 100 ตัว
+- 4 ข้อที่ติด Material Approval Gate แก้แล้วใน `3250258` (หัวข้อด้านบน)
 - **ทราบแล้วไม่แก้**: migration 0008 ล้มบน DB ที่มีข้อมูล (FK) — prod ผ่านไปแล้วตอนว่าง; rollback 0016 ล้มด้วย FK; stats นับกลุ่มหลายวันข้ามเดือนซ้ำ; top_project นับแถวรายวัน; ลิงก์ inline < 44px บางจุด
 
 
