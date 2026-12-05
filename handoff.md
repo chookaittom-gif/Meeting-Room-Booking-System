@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `26a8fdb5-f4d1-4100-8346-6d8aa49af404` (commit `dc33b6b`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 34b359c4-7e2b-4e73-9a7c-0c3f039f84ff` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `9d68e236-7170-4957-86a1-910e605c8e3a` (commit `8f1a2b2`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback 26a8fdb5-f4d1-4100-8346-6d8aa49af404` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,13 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 5 ธันวาคม 2569)
+
+### ติดตั้ง ESLint (`8f1a2b2`; deploy `9d68e236-7170-4957-86a1-910e605c8e3a`; ไม่มี migration)
+
+- เพิ่ม `eslint@9`, `eslint-config-next@15.5.29`, `@eslint/eslintrc` และ `eslint.config.mjs` (flat config: `next/core-web-vitals` + `next/typescript`) — `npm run lint` ใช้ได้แล้ว และ `next build` รัน lint ด้วย
+- ปิดกฎสไตล์ `no-explicit-any` (252 จุดเดิม), `import/no-anonymous-default-export`, `no-require-imports` ในไฟล์ `.js`; `no-unused-vars` เป็น warning → ผล 0 errors, 38 warnings
+- Warning ที่ควรดูต่อ: `react-hooks/exhaustive-deps` 4 จุด (`app/admin/page.tsx:232`, `:297`, `app/components/AdminNotificationBell.tsx:125`, `app/components/PublicCalendar.tsx:100`) — เป็น pattern โหลดครั้งแรกตอน mount ยังไม่ได้แก้
+- Error ใหม่จาก lint จะทำให้ `npm run build:worker`/deploy ล้ม — แก้โค้ดก่อน หรือปรับกฎใน `eslint.config.mjs`
 
 ### ปรับข้อความอธิบายใต้ช่องลิงก์ประชุมออนไลน์ (`fc104c9` → `dc33b6b`; deploy `26a8fdb5-f4d1-4100-8346-6d8aa49af404`; ไม่มี migration)
 
