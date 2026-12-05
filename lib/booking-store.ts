@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreateBookingPayload, FoodItemCatalog, FOOD_CATALOG, TableLayout, MeetingType } from "./types";
+import { CreateBookingPayload, FoodItemCatalog, FOOD_CATALOG, TableLayout, MeetingType, OnlineMeetingPlatform } from "./types";
 
 export type InvoiceBranchType = "" | "head" | "branch" | "none";
 
@@ -36,6 +36,9 @@ export interface BookingFormData {
   invoice_branch: string; // branch number, used only when invoice_branch_type = "branch"
   setup_time: string;   // HH:mm, "" = no setup/rehearsal time
   setup_days_before: number; // 0 = event day, 1-2 = calendar days before the event day (used with setup_time)
+  online_platform: "" | OnlineMeetingPlatform; // "" = no online meeting
+  online_platform_other: string; // platform name when online_platform = "other"
+  online_url: string;            // optional https:// link
   meeting_type: MeetingType;
   attendees_count: number;
   staff_count: number;
@@ -115,6 +118,9 @@ export function getDefaultFormData(): BookingFormData {
     invoice_branch: "",
     setup_time: "",
     setup_days_before: 0,
+    online_platform: "",
+    online_platform_other: "",
+    online_url: "",
     meeting_type: "seminar",
     attendees_count: 50,
     staff_count: 5,

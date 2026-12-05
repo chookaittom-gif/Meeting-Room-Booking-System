@@ -10,7 +10,7 @@ import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
-import { formatSetupTime, formatDietSummary, formatSnackTimes } from "@/lib/booking-extras";
+import { formatSetupTime, formatDietSummary, formatSnackTimes, onlineMeetingPlatformName, onlineMeetingUrl } from "@/lib/booking-extras";
 import { isWeekendEpoch } from "@/lib/date-utils";
 import {
   ShieldCheck,
@@ -1155,12 +1155,25 @@ export default function AdminDashboardPage() {
               const setup = formatSetupTime(d);
               const diet = formatDietSummary(d);
               const snack = formatSnackTimes(d);
-              if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack) return null;
+              const onlineName = onlineMeetingPlatformName(d);
+              const onlineLink = onlineMeetingUrl(d);
+              if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack && !onlineName) return null;
               return (
                 <div className="space-y-1.5 p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf8fd] text-xs">
                   <h4 className="font-bold text-[#582c83]">หน่วยงานและความต้องการเพิ่มเติม</h4>
                   {d.organization_name && <p><span className="text-[#595963]">หน่วยงาน:</span> <span className="font-semibold">{d.organization_name}</span></p>}
                   {d.coordinator_email && <p className="break-all"><span className="text-[#595963]">อีเมล:</span> {d.coordinator_email}</p>}
+                  {onlineName && (
+                    <p className="break-all">
+                      <span className="text-[#595963]">ประชุมออนไลน์:</span> <span className="font-semibold">{onlineName}</span>
+                      {onlineLink ? (
+                        <>
+                          {" – "}
+                          <a href={onlineLink} target="_blank" rel="noopener noreferrer" className="text-[#582c83] underline">{onlineLink}</a>
+                        </>
+                      ) : null}
+                    </p>
+                  )}
                   {setup && <p><span className="text-[#595963]">เข้าจัดเตรียม/ซ้อม:</span> {setup}</p>}
                   {snack && <p><span className="text-[#595963]">เสิร์ฟอาหารว่าง:</span> {snack}</p>}
                   {diet && <p><span className="text-[#595963]">อาหารพิเศษ:</span> {diet}</p>}

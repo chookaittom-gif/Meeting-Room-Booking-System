@@ -1,0 +1,118 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { setTestDatabase } from '../lib/db';
+import { createBookingAtomic, ValidationError } from '../lib/booking-service';
+import { CreateBookingPayload, isValidMeetingUrl } from '../lib/types';
+import { formatOnlineMeeting, notificationExtras, onlineMeetingUrl } from '../lib/booking-extras';
+import { pendingText, approvedText } from '../lib/telegram-service';
+import { buildLinePendingFlexMessage, buildLineFlexMessage } from '../lib/line-service';
+import { bookingsToCsv } from '../lib/booking-csv';
+
+// Tomorrow 09:00 Bangkok (02:00 UTC)
+const t = new Date();
+t.setUTCDate(t.getUTCDate() + 1);
+t.setUTCHours(2, 0, 0, 0);
+const nine = Math.floor(t.getTime() / 1000);
+const H = 3600;
+
+describe('online meeting link', () => {
+  let db: D1Database;
+
+  beforeEach(() => {
+    db = createMemoryD1Database();
+    applyAllMigrations(db);
+    setTestDatabase(db);
+  });
+
+  const payload = (o: Partial<CreateBookingPayload> = {}): CreateBookingPayload => ({
+    request_key: crypto.randomUUID(),
+    room_id: 'floor2',
+    activity_name: 'ประชุมไฮบริด',
+    coordinator_name: 'ผู้ประสานงาน',
+    coordinator_phone: '0891234567',
+    organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
+    meeting_type: 'seminar',
+    attendees_count: 50,
+    staff_count: 5,
+    table_layout: 'theater',
+    vvip_seats: 0,
+    vip_seats: 0,
+    starts_at: nine,
+    ends_at: nine + 3 * H,
+    items: [],
+    ...o,
+  });
+
+  it('accepts https URLs only', () => {
+    expect(isValidMeetingUrl('https://zoom.us/j/123456789?pwd=abc')).toBe(true);
+    expect(isValidMeetingUrl('http://zoom.us/j/1')).toBe(false);
+    expect(isValidMeetingUrl('javascript:alert(1)')).toBe(false);
+    expect(isValidMeetingUrl('zoom.us/j/1')).toBe(false);
+    expect(isValidMeetingUrl('https://' + 'a'.repeat(600) + '.com')).toBe(false);
+  });
+
+  it('stores platform + trimmed URL and drops unknown keys', async () => {
+    const { booking } = await createBookingAtomic(db, payload({
+      extra_details: { online_meeting: { platform: 'zoom', url: '  https://zoom.us/j/123  ', evil: 'x' } as any },
+    }));
+    const stored = JSON.parse(booking.extra_details!);
+    expect(stored.online_meeting).toEqual({ platform: 'zoom', url: 'https://zoom.us/j/123' });
+    expect(formatOnlineMeeting(booking)).toBe('Zoom – https://zoom.us/j/123');
+  });
+
+  it('platform without a link is allowed; "other" keeps the typed name', async () => {
+    const noLink = await createBookingAtomic(db, payload({ extra_details: { online_meeting: { platform: 'teams' } } }));
+    expect(formatOnlineMeeting(noLink.booking)).toBe('MS Teams');
+
+    const other = await createBookingAtomic(db, payload({
+      room_id: 'floor7',
+      extra_details: { online_meeting: { platform: 'other', platform_other: ' Webex ', url: 'https://webex.com/m/1' } },
+    }));
+    expect(formatOnlineMeeting(other.booking)).toBe('Webex – https://webex.com/m/1');
+  });
+
+  it('rejects bad platform, missing "other" name and non-https links', async () => {
+    const bad = (om: any) => createBookingAtomic(db, payload({ extra_details: { online_meeting: om } }));
+    await expect(bad({ platform: 'skype' })).rejects.toThrow(ValidationError);
+    await expect(bad({ platform: 'other' })).rejects.toThrow(/ระบุชื่อแพลตฟอร์ม/);
+    await expect(bad({ platform: 'other', platform_other: '   ' })).rejects.toThrow(/ระบุชื่อแพลตฟอร์ม/);
+    await expect(bad({ platform: 'zoom', url: 'javascript:alert(1)' })).rejects.toThrow(/https/);
+    await expect(bad({ platform: 'zoom', url: 'http://zoom.us/j/1' })).rejects.toThrow(/https/);
+    await expect(bad({ platform: 'zoom', url: 123 })).rejects.toThrow(ValidationError);
+    await expect(bad('zoom')).rejects.toThrow(ValidationError);
+  });
+
+  it('shows in LINE and Telegram notifications, escaped for Telegram HTML', async () => {
+    const { booking } = await createBookingAtomic(db, payload({
+      extra_details: { online_meeting: { platform: 'meet', url: 'https://meet.google.com/abc-defg-hij?a=1&b=2' } },
+    }));
+    const b: any = { ...booking, items: [] };
+    expect(notificationExtras(b)).toContainEqual({ label: 'ประชุมออนไลน์', value: 'Google Meet – https://meet.google.com/abc-defg-hij?a=1&b=2' });
+    for (const text of [pendingText(b), approvedText(b)]) {
+      expect(text).toContain('ประชุมออนไลน์');
+      expect(text).toContain('a=1&amp;b=2');
+    }
+    for (const msg of [buildLinePendingFlexMessage(b), buildLineFlexMessage(b)]) {
+      expect(JSON.stringify(msg)).toContain('Google Meet – https://meet.google.com/abc-defg-hij');
+    }
+  });
+
+  it('a non-https link in an old/hand-edited row is never shown', () => {
+    const row = { extra_details: JSON.stringify({ online_meeting: { platform: 'zoom', url: 'javascript:alert(1)' } }) };
+    expect(onlineMeetingUrl(row)).toBeNull();
+    expect(formatOnlineMeeting(row)).toBe('Zoom');
+  });
+
+  it('CSV has an aligned online-meeting column', () => {
+    const base = {
+      booking_code: 'BK-1', status: 'pending', room_name: 'ห้อง', starts_at: 0, ends_at: 3600, days_total: 1,
+      activity_name: 'x', items: [], total_price_thb: 0, room_fee_thb: 0,
+    };
+    const lines = bookingsToCsv([
+      { ...base, extra_details: JSON.stringify({ online_meeting: { platform: 'zoom', url: 'https://zoom.us/j/9' } }) },
+    ]).trimEnd().split('\r\n');
+    expect(lines[0]).toContain('ประชุมออนไลน์');
+    expect(lines[1]).toContain('Zoom – https://zoom.us/j/9');
+    expect(lines[0].split(',').length).toBe(lines[1].split(',').length);
+  });
+});

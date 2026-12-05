@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
+import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, isSduEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
 import type { BusyRange } from './availability';
 
@@ -112,13 +112,17 @@ function validateShape(payload: CreateBookingPayload) {
   const extra = payload.extra_details;
   if (extra !== undefined && extra !== null) {
     const isObj = (v: unknown) => v === undefined || v === null || (typeof v === 'object' && !Array.isArray(v));
-    if (!isObj(extra) || !isObj(extra.diet) || !isObj(extra.snack_times)) {
+    if (!isObj(extra) || !isObj(extra.diet) || !isObj(extra.snack_times) || !isObj(extra.online_meeting)) {
       throw new ValidationError('รูปแบบข้อมูลเพิ่มเติมไม่ถูกต้อง');
     }
     const note = extra.diet?.allergy_note;
     const times = [extra.snack_times?.morning, extra.snack_times?.afternoon];
     if ((note !== undefined && note !== null && typeof note !== 'string') || times.some((t) => t !== undefined && t !== null && typeof t !== 'string')) {
       throw new ValidationError('รูปแบบข้อมูลเพิ่มเติมไม่ถูกต้อง');
+    }
+    const om = extra.online_meeting;
+    if (om && [om.platform, om.platform_other, om.url].some((v) => v !== undefined && v !== null && typeof v !== 'string')) {
+      throw new ValidationError('รูปแบบข้อมูลการประชุมออนไลน์ไม่ถูกต้อง');
     }
   }
 }
@@ -270,6 +274,20 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
       if (t && !HHMM.test(t)) throw new ValidationError('รูปแบบเวลาเสิร์ฟอาหารว่างไม่ถูกต้อง');
     }
   }
+  const om = payload.extra_details?.online_meeting;
+  if (om) {
+    if (!Object.prototype.hasOwnProperty.call(ONLINE_MEETING_PLATFORMS, om.platform)) {
+      throw new ValidationError('กรุณาเลือกแพลตฟอร์มการประชุมออนไลน์ให้ถูกต้อง');
+    }
+    if (om.platform === 'other') {
+      const name = (om.platform_other ?? '').trim();
+      if (!name) throw new ValidationError('กรุณาระบุชื่อแพลตฟอร์มการประชุมออนไลน์');
+      if (name.length > MAX_ONLINE_PLATFORM_OTHER) throw new ValidationError('ชื่อแพลตฟอร์มการประชุมออนไลน์ยาวเกินไป');
+    }
+    if (om.url && !isValidMeetingUrl(om.url.trim())) {
+      throw new ValidationError('ลิงก์ประชุมต้องเป็น https:// ที่ถูกต้อง');
+    }
+  }
 }
 
 /** Column names + values for the organization / invoice / setup / extra fields (same order). */
@@ -282,11 +300,20 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
   // Only the known fields are stored, never whatever else the client sent.
   const diet = payload.extra_details?.diet;
   const snacks = payload.extra_details?.snack_times;
+  const om = payload.extra_details?.online_meeting;
+  const online = om
+    ? {
+        platform: om.platform,
+        ...(om.platform === 'other' && om.platform_other?.trim() ? { platform_other: om.platform_other.trim() } : {}),
+        ...(om.url?.trim() ? { url: om.url.trim() } : {}),
+      }
+    : null;
   const extra = {
     ...(diet ? { diet: { halal: diet.halal, vegetarian: diet.vegetarian, jay: diet.jay, allergy_note: diet.allergy_note } } : {}),
     ...(snacks ? { snack_times: { morning: snacks.morning, afternoon: snacks.afternoon } } : {}),
+    ...(online ? { online_meeting: online } : {}),
   };
-  const hasExtra = !!diet || !!snacks;
+  const hasExtra = !!diet || !!snacks || !!online;
   return [
     payload.organization_name?.trim() || null,
     payload.coordinator_email?.trim() || null,

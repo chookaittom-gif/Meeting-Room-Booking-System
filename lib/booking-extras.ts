@@ -1,4 +1,4 @@
-import type { BookingExtraDetails } from "./types";
+import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails } from "./types";
 import { formatThaiEpochTime, formatThaiEpochDate } from "./date-utils";
 
 /** Fields of a stored booking used by the notification extras (all optional for old rows). */
@@ -49,6 +49,28 @@ export function formatSetupTime(b: ExtraSource): string | null {
     : time;
 }
 
+/** Platform name ("Zoom", or the typed name for "other") or null */
+export function onlineMeetingPlatformName(b: ExtraSource): string | null {
+  const om = parseExtraDetails(b.extra_details)?.online_meeting;
+  if (!om || !om.platform) return null;
+  if (om.platform === "other") return om.platform_other?.trim() || ONLINE_MEETING_PLATFORMS.other;
+  return ONLINE_MEETING_PLATFORMS[om.platform] ?? null;
+}
+
+/** The stored https:// meeting link, re-checked before it is shown as a link, or null */
+export function onlineMeetingUrl(b: ExtraSource): string | null {
+  const url = parseExtraDetails(b.extra_details)?.online_meeting?.url;
+  return url && isValidMeetingUrl(url) ? url : null;
+}
+
+/** "Zoom – https://…" / "Webex" or null */
+export function formatOnlineMeeting(b: ExtraSource): string | null {
+  const name = onlineMeetingPlatformName(b);
+  if (!name) return null;
+  const url = onlineMeetingUrl(b);
+  return url ? `${name} – ${url}` : name;
+}
+
 /**
  * Label/value pairs for group notifications (LINE / Telegram).
  * Deliberately excludes email, address and tax ID: group chats are seen by many people.
@@ -58,6 +80,8 @@ export function notificationExtras(b: ExtraSource): { label: string; value: stri
   const setup = formatSetupTime(b);
   const diet = formatDietSummary(b);
   const snack = formatSnackTimes(b);
+  const online = formatOnlineMeeting(b);
+  if (online) rows.push({ label: "ประชุมออนไลน์", value: online });
   if (setup) rows.push({ label: "เข้าจัดเตรียม", value: setup });
   if (snack) rows.push({ label: "เสิร์ฟอาหารว่าง", value: snack });
   if (diet) rows.push({ label: "อาหารพิเศษ", value: diet });

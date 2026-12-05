@@ -7,7 +7,7 @@ import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItem
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isSduEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isSduEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -196,6 +196,10 @@ export default function BookingWizardPage() {
     : setMin < 6 * 60 || setMin >= 19 * 60 ? "เลือกได้ตั้งแต่ 06:00 ถึงก่อน 19:00 น."
     : formData.setup_days_before === 0 && setMin >= sMin ? "วันจัดงานต้องเข้าก่อนเวลาเริ่มต้น หรือเลือกวันก่อนวันจัดงาน"
     : null;
+  const onlineUrl = formData.online_url.trim();
+  const onlineUrlErr = formData.online_platform && onlineUrl && !isValidMeetingUrl(onlineUrl)
+    ? "ลิงก์ต้องขึ้นต้นด้วย https:// เช่น https://zoom.us/j/123456789"
+    : null;
   const liveClash =
     !startErr && !endErr && !setupErr && dayBusy && formData.booking_date
       ? findConflicts(dayBusy, holdStartEpoch(formData.booking_date), slotEpoch(formData.end_time))[0]
@@ -313,7 +317,14 @@ export default function BookingWizardPage() {
         ...(formData.snack_time_afternoon ? { afternoon: formData.snack_time_afternoon } : {}),
       };
     }
-    return extra.diet || extra.snack_times ? extra : null;
+    if (formData.online_platform) {
+      extra.online_meeting = {
+        platform: formData.online_platform,
+        ...(formData.online_platform === "other" ? { platform_other: formData.online_platform_other.trim() } : {}),
+        ...(onlineUrl ? { url: onlineUrl } : {}),
+      };
+    }
+    return extra.diet || extra.snack_times || extra.online_meeting ? extra : null;
   };
 
   // Validate current step before advancing
@@ -407,6 +418,14 @@ export default function BookingWizardPage() {
           setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 ถึงก่อน 19:00 น.");
           return false;
         }
+      }
+      if (formData.online_platform === "other" && !formData.online_platform_other.trim()) {
+        setErrorMsg("กรุณาระบุชื่อแพลตฟอร์มการประชุมออนไลน์");
+        return false;
+      }
+      if (onlineUrlErr) {
+        setErrorMsg("ลิงก์ประชุมออนไลน์ต้องขึ้นต้นด้วย https://");
+        return false;
       }
       if (formData.multi_day && (bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS)) {
         setErrorMsg(
@@ -1419,6 +1438,53 @@ export default function BookingWizardPage() {
                     ห้องถูกกันไว้ตั้งแต่เวลานี้ ไม่คิดค่าบริการเพิ่ม
                   </p>
                 </div>
+                <div className="col-span-2 space-y-1.5">
+                  <label htmlFor="online-platform" className="text-xs sm:text-sm font-bold text-[#1e1e24]">ลิงก์ประชุมออนไลน์ (ถ้ามี)</label>
+                  <select
+                    id="online-platform"
+                    value={formData.online_platform}
+                    onChange={(e) => {
+                      const v = e.target.value as "" | OnlineMeetingPlatform;
+                      updateFormData(v ? { online_platform: v } : { online_platform: "", online_platform_other: "", online_url: "" });
+                    }}
+                    className={INPUT_CLS}
+                  >
+                    <option value="">ไม่มี</option>
+                    <option value="zoom">Zoom</option>
+                    <option value="teams">MS Teams</option>
+                    <option value="meet">Google Meet</option>
+                    <option value="other">อื่นๆ (โปรดระบุ)</option>
+                  </select>
+                  {formData.online_platform === "other" && (
+                    <input
+                      type="text"
+                      placeholder="ระบุชื่อแพลตฟอร์ม เช่น Webex"
+                      aria-label="ชื่อแพลตฟอร์มการประชุมออนไลน์"
+                      value={formData.online_platform_other}
+                      maxLength={MAX_ONLINE_PLATFORM_OTHER}
+                      onChange={(e) => updateFormData({ online_platform_other: e.target.value })}
+                      className={INPUT_CLS}
+                    />
+                  )}
+                  {formData.online_platform && (
+                    <input
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://"
+                      aria-label="ลิงก์ประชุมออนไลน์"
+                      aria-invalid={!!onlineUrlErr}
+                      aria-describedby={onlineUrlErr ? "online-url-error" : undefined}
+                      value={formData.online_url}
+                      maxLength={MAX_ONLINE_MEETING_URL}
+                      onChange={(e) => updateFormData({ online_url: e.target.value })}
+                      className={INPUT_CLS}
+                    />
+                  )}
+                  {onlineUrlErr && <p id="online-url-error" role="alert" className="text-xs text-red-600">{onlineUrlErr}</p>}
+                  <p className="text-xs text-[#595963] text-pretty">
+                    สำหรับการประชุมแบบผสม (onsite + ออนไลน์) ลิงก์จะแจ้งให้เจ้าหน้าที่ทราบ ใส่ลิงก์ภายหลังได้หากยังไม่มี
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -2146,8 +2212,17 @@ export default function BookingWizardPage() {
                 {(() => {
                   const extra = buildExtraDetails();
                   const d = extra?.diet;
+                  const om = extra?.online_meeting;
                   return (
                     <>
+                      {om && (
+                        <p className="text-xs text-[#595963] break-all">
+                          ประชุมออนไลน์: <span className="font-semibold text-[#1e1e24]">
+                            {om.platform === "other" ? om.platform_other : ONLINE_MEETING_PLATFORMS[om.platform]}
+                          </span>
+                          {om.url ? ` – ${om.url}` : " (ยังไม่ระบุลิงก์)"}
+                        </p>
+                      )}
                       {d && (
                         <p className="text-xs text-[#595963]">
                           อาหารพิเศษ: {[d.halal ? `ฮาลาล ${d.halal}` : "", d.vegetarian ? `มังสวิรัติ ${d.vegetarian}` : "", d.jay ? `เจ ${d.jay}` : ""].filter(Boolean).join(", ") || "-"}

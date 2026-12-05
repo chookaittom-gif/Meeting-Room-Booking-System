@@ -239,6 +239,36 @@ export interface BookingInvoiceInput {
 export interface BookingExtraDetails {
   diet?: { halal?: number; vegetarian?: number; jay?: number; allergy_note?: string };
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
+  online_meeting?: OnlineMeetingDetails;
+}
+
+export type OnlineMeetingPlatform = 'zoom' | 'teams' | 'meet' | 'other';
+
+export const ONLINE_MEETING_PLATFORMS: Record<OnlineMeetingPlatform, string> = {
+  zoom: 'Zoom',
+  teams: 'MS Teams',
+  meet: 'Google Meet',
+  other: 'อื่นๆ',
+};
+
+export interface OnlineMeetingDetails {
+  platform: OnlineMeetingPlatform;
+  platform_other?: string; // required when platform = "other"
+  url?: string;            // optional, https:// only
+}
+
+export const MAX_ONLINE_PLATFORM_OTHER = 100;
+export const MAX_ONLINE_MEETING_URL = 500;
+
+/** True for an absolute https:// URL (rejects javascript:, http:, relative paths). */
+export function isValidMeetingUrl(url: string): boolean {
+  if (url.length > MAX_ONLINE_MEETING_URL) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !!u.hostname;
+  } catch {
+    return false;
+  }
 }
 
 /** How many calendar days before the event day a setup/rehearsal may start. */
