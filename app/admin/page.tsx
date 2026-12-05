@@ -1245,7 +1245,7 @@ export default function AdminDashboardPage() {
                     </tbody>
                     <tfoot className="bg-[#faf8fd] border-t border-[#e6e2ea] font-bold">
                       <tr>
-                        <td colSpan={2} className="py-2.5 px-3 text-right text-gray-600">ยอดรวม (VAT):</td>
+                        <td colSpan={2} className="py-2.5 px-3 text-right text-gray-600">{(selectedBookingDetails.days_total || 1) > 1 ? "ยอดรวมต่อวัน (VAT):" : "ยอดรวม (VAT):"}</td>
                         <td className="py-2.5 px-3 text-right text-[#582c83] font-black">{selectedBookingDetails.total_price_thb?.toLocaleString()} บาท</td>
                       </tr>
                     </tfoot>
