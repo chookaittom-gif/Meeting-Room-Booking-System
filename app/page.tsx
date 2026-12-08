@@ -76,7 +76,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "room2205",
     floorLabel: "ชั้น 2",
     title: "ห้องประชุม 2205",
-    capacity: "ความจุสูงสุด 40 คน",
+    capacity: "ความจุสูงสุด 60 คน",
     badgeColor: "bg-emerald-50 text-emerald-900 border-emerald-300",
     tagColor: "text-emerald-800",
     description: "ห้องประชุมขนาดเล็ก อาคาร 2 พร้อมโสตทัศนูปกรณ์ครบครัน เหมาะสำหรับการประชุม หารือ และงานกลุ่มขนาดย่อม",
@@ -86,7 +86,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
       "ระบบปรับอากาศควบคุมอุณหภูมิเย็นสบาย",
       "เครือข่ายอินเทอร์เน็ต Wi-Fi ความเร็วสูง",
     ],
-    layouts: ["Theater (40)", "Classroom (30)", "Cluster (24)", "U-Shape (20)", "Boardroom (20)"],
+    layouts: ["Theater (60)", "Classroom (45)", "Cluster (36)", "U-Shape (30)", "Boardroom (30)"],
     imageSrc: "/images/room-2205.jpg",
     imageAlt: "ภาพบรรยากาศห้องประชุม 2205 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
@@ -145,7 +145,7 @@ export default function HomePage() {
                   [
                     { id: "floor7", label: "ห้องประชุมชั้น 7 (450 คน)" },
                     { id: "floor2", label: "ห้องประชุมชั้น 2 (250 คน)" },
-                    { id: "room2205", label: "ห้องประชุม 2205 (40 คน)" },
+                    { id: "room2205", label: "ห้องประชุม 2205 (60 คน)" },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -258,7 +258,7 @@ export default function HomePage() {
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
                   <li>• ชั้น 2: สัมมนา อบรม กิจกรรมพิธีการ 250 ท่าน</li>
                   <li>• ชั้น 7: ประชุมวิชาการขนาดใหญ่ 450 ท่าน</li>
-                  <li>• ห้อง 2205: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
+                  <li>• ห้อง 2205: ประชุม หารือ ขนาดเล็ก 60 ท่าน</li>
                 </ul>
               </div>
 

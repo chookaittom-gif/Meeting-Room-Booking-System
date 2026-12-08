@@ -35,7 +35,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(rooms.results[1].id).toBe('floor7');
     expect(rooms.results[1].capacity_max).toBe(450);
     expect(rooms.results[2].id).toBe('room2205');
-    expect(rooms.results[2].capacity_max).toBe(40);
+    expect(rooms.results[2].capacity_max).toBe(60);
 
     const admins = await db.prepare('SELECT username, display_name FROM admins ORDER BY username ASC').all();
     expect(admins.results).toHaveLength(3);
@@ -277,14 +277,14 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(result.booking.staff_count).toBe(30);
   });
 
-  it('4.6.1 should accept 40 attendees and reject 41 attendees for room2205', async () => {
+  it('4.6.1 should accept 60 attendees and reject 61 attendees for room2205', async () => {
     await expect(
       createBookingAtomic(
         db,
         makeValidPayload({
           request_key: 'room2205-over-cap',
           room_id: 'room2205',
-          attendees_count: 41,
+          attendees_count: 61,
           staff_count: 0,
         })
       )
@@ -295,12 +295,12 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       makeValidPayload({
         request_key: 'room2205-max-cap',
         room_id: 'room2205',
-        attendees_count: 40,
+        attendees_count: 60,
         staff_count: 10,
       })
     );
     expect(ok.booking.room_id).toBe('room2205');
-    expect(ok.booking.attendees_count).toBe(40);
+    expect(ok.booking.attendees_count).toBe(60);
   });
 
   it('4.7 should reject bookings outside 06:00 – 19:00 but allow overtime past 16:30', async () => {

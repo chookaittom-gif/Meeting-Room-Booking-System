@@ -40,8 +40,8 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     id: 'room2205',
     name: 'ห้องประชุม 2205',
     shortLabel: '2205',
-    capacity: 40,
-    layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20 },
+    capacity: 60,
+    layoutCapacities: { theater: 60, classroom: 45, cluster: 36, ushape: 30, boardroom: 30 },
   },
 };
 
