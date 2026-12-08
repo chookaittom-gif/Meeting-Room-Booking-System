@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `b4349d3c-7597-4a26-a06f-22e185fc03f6` (commit `f4c190e`, deploy ด้วย `npm run deploy`; rollback: `npx wrangler rollback c85fc8f7-771c-48f6-9982-a93a535b3ffb` ไม่ต้องรัน migration; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `9effe414-1827-493c-8fe0-d752002c4024` (commit `d87cc56`, deploy ด้วย `npm run deploy`; มี migration `0018_update_room_2205_capacity_60.sql`; rollback: `npx wrangler rollback b4349d3c-7597-4a26-a06f-22e185fc03f6` และรัน `migrations/rollback/0018_rollback_update_room_2205_capacity_60.sql` หากต้องการย้อนกลับ D1; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,16 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 6 ธันวาคม 2569)
+## 🆕 งานล่าสุด (วันที่ 8 ธันวาคม 2569)
+
+### ปรับความจุห้องประชุม 2205 จาก 40 เป็น 60 คน (`d87cc56`; deploy `9effe414-1827-493c-8fe0-d752002c4024`; มี migration `0018_update_room_2205_capacity_60.sql`)
+
+- **Database (`migrations/0018_update_room_2205_capacity_60.sql`)**: อัปเดต `rooms.capacity_max = 60` สำหรับ `room2205` และรันบนทั้ง local D1 และ remote production D1 (`meeting_db`) แล้ว (มี rollback ที่ `migrations/rollback/0018_rollback_update_room_2205_capacity_60.sql`)
+- **Shared Room Catalog (`lib/types.ts`)**: ปรับ `ROOM_CATALOG.room2205.capacity` เป็น `60` และปรับความจุตามผังโต๊ะ (+50%) เป็น `{ theater: 60, classroom: 45, cluster: 36, ushape: 30, boardroom: 30 }` (หน้า `/book` ดึงค่าความจุ, ช่วงตัวเลขเตือน และป้ายผังโต๊ะจาก helper กลางอัตโนมัติ)
+- **Homepage UI (`app/page.tsx`)**: อัปเดตแท็บ, ป้ายความจุสูงสุด, ชิปผังที่รองรับ และรายการสรุปหน้าแรกของห้อง 2205 จาก 40 เป็น 60 คน (คงคำบรรยาย "ขนาดเล็ก" และค่าบำรุงห้อง 8,000 บาท/วัน มัดจำ 4,000 บาทไว้ตามเดิม)
+- **Tests (`tests/sqlite-d1-adapter.ts`, `tests/phase1-security-and-atomic.test.ts`)**: เพิ่ม migration `0018` ในตัวทดสอบ D1 และอัปเดตเคส `1.1`, `4.6.1` ให้ตรวจ `capacity_max = 60` (รับ 60 คน, ปฏิเสธ 61 คน) — `npm test` ผ่าน 281/281, `typecheck` ผ่าน, `build:worker` ผ่าน
+
+## 📅 ประวัติงานก่อนหน้า (วันที่ 6 ธันวาคม 2569)
 
 ### เก็บข้อค้างจาก review (`f4c190e`; deploy `b4349d3c-7597-4a26-a06f-22e185fc03f6`; ไม่มี migration)
 
