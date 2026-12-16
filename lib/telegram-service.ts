@@ -326,7 +326,7 @@ function typeChangedText(b: BookingWithDetails, info: TypeChangeInfo): string {
     `⏰ เวลา: ${esc(timeStr)}`,
     `🏷️ ประเภท: ${typeName(info.from)} → <b>${typeName(b.meeting_type)}</b>`,
     `💵 ค่าห้อง/วัน: ${baht(before?.dailyRate ?? 0)} → ${baht(b.room_fee_thb ?? 0)}`,
-    `💵 เงินประกัน: ${baht(before?.deposit ?? 0)} → ${baht(b.deposit_thb ?? 0)}`,
+    `💵 เงินมัดจำ: ${baht(before?.deposit ?? 0)} → ${baht(b.deposit_thb ?? 0)}`,
     `💰 ค่าบริการรวมใหม่: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
   ].join("\n");

@@ -220,14 +220,14 @@ export async function sendBookingApprovedEmail(
         <div style="margin:16px 0;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;">
           <div style="font-weight:bold;color:#92400e;margin-bottom:6px;">ขั้นตอนยืนยันการชำระเงิน</div>
           <div>ยอดค่าห้องและอาหารรวม: <strong>${totalDue.toLocaleString()} บาท</strong></div>
-          ${deposit > 0 ? `<div>เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน): <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
+          ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน): <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
         </div>
         ${formatBankHtml(settings.bank_info)}
         ${invoiceInfo}
         <div style="margin-top:20px;text-align:center;">
           <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">แนบสลิปโอนเงิน / แจ้งข้อมูลใบเสร็จ</a>
         </div>`;
-      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินประกัน ${deposit.toLocaleString()} บาท)` : ""}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
+      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
     } else {
       payBlock = `
         <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">

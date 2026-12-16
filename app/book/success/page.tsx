@@ -82,7 +82,7 @@ export default function BookingSuccessPage() {
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
                 <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : "ค่าห้องจ่ายรายวัน:"}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
-                <p><strong className="text-amber-900">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span></p>
+                <p><strong className="text-amber-900">เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span></p>
                 {foodTotal > 0 && (
                   <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {foodTotal.toLocaleString()} บาท</p>
                 )}
@@ -99,7 +99,7 @@ export default function BookingSuccessPage() {
         <p className="font-bold">ขั้นตอนต่อไป</p>
         <ul className="list-disc pl-5 space-y-1 leading-relaxed">
           <li>เจ้าหน้าที่จะตรวจสอบคำขอและติดต่อกลับภายใน 1 วันทำการ ทาง LINE หรือโทรศัพท์ตามข้อมูลที่ท่านให้ไว้</li>
-          <li>เจ้าหน้าที่จะแจ้งวิธีการและกำหนดเวลาชำระเงินประกันให้ท่านเมื่อติดต่อกลับ</li>
+          <li>เจ้าหน้าที่จะแจ้งวิธีการและกำหนดเวลาชำระเงินมัดจำให้ท่านเมื่อติดต่อกลับ</li>
           <li>หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิงการจอง</li>
           <li>
             ตรวจสอบสถานะได้ที่{" "}

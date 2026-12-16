@@ -903,7 +903,7 @@ export async function updateBookingMeetingType(
   const reason =
     `เปลี่ยนประเภทงาน: ${before.categoryLabel} → ${after.categoryLabel} ` +
     `(ค่าห้อง ${before.roomFee.toLocaleString('en-US')} → ${after.roomFee.toLocaleString('en-US')} บาท/วัน, ` +
-    `เงินประกัน ${before.deposit.toLocaleString('en-US')} → ${after.deposit.toLocaleString('en-US')} บาท)`;
+    `เงินมัดจำ ${before.deposit.toLocaleString('en-US')} → ${after.deposit.toLocaleString('en-US')} บาท)`;
 
   // One transaction, conditional on status = 'pending' so a concurrent approve/cancel wins safely.
   const [, updateRes] = await db.batch([

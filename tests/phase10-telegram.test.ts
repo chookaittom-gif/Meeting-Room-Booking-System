@@ -176,7 +176,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     };
     const a1 = approvedText(internalFree);
     expect(a1).toContain('🏷️ ประเภท: ประชุมภายในองค์กร');
-    expect(a1).toContain('💰 ค่าบริการรวม: <b>฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/ประกัน)</b>');
+    expect(a1).toContain('💰 ค่าบริการรวม: <b>฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)</b>');
 
     const internalWithFood: any = {
       ...booking(),
@@ -268,7 +268,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const { text, reply_markup } = tgSends()[0].body;
     expect(text).toContain('UPDATED · เปลี่ยนประเภทงาน');
     expect(text).toContain('ค่าห้อง/วัน: ฿15,000 → ฿20,000');
-    expect(text).toContain('เงินประกัน: ฿7,500 → ฿10,000');
+    expect(text).toContain('เงินมัดจำ: ฿7,500 → ฿10,000');
     expect(text).toContain('ค่าบริการรวมใหม่: <b>฿23,000 (รวม VAT)</b>');
     expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
     expect(text).not.toContain('สุดา');

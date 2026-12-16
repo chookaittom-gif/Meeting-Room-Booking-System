@@ -105,7 +105,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
                 หน่วยงานภายใน ม.สวนดุสิต
               </span>
               <span className="block text-xs text-[#52525b] mt-0.5 leading-snug">
-                สำหรับบุคลากรภายใน • ยกเว้นค่าห้องและเงินประกัน
+                สำหรับบุคลากรภายใน • ยกเว้นค่าห้องและเงินมัดจำ
               </span>
             </span>
           </Link>

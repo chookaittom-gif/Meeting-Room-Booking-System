@@ -221,7 +221,7 @@ export function EmailPaymentSettingsCard() {
               <input
                 id="bank-note"
                 type="text"
-                placeholder="เช่น กรุณาโอนเงินประกัน 50% ภายใน 3 วันหลังอนุมัติ"
+                placeholder="เช่น กรุณาโอนเงินมัดจำ 50% ภายใน 3 วันหลังอนุมัติ"
                 value={st.bank_info.note}
                 onChange={(e) => setSt({ ...st, bank_info: { ...st.bank_info, note: e.target.value } })}
                 className={inputCls}

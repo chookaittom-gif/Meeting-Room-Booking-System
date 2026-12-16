@@ -318,7 +318,7 @@ function PayPageContent() {
             </div>
             {booking.deposit_thb > 0 && (
               <div className="flex justify-between text-amber-800 font-bold pt-1">
-                <span>เงินประกันการจองห้อง (50%)</span>
+                <span>เงินมัดจำการจองห้อง (50%)</span>
                 <span>{booking.deposit_thb.toLocaleString()} บาท</span>
               </div>
             )}

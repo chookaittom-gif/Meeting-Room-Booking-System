@@ -15,7 +15,7 @@ const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> 
   },
   approved: {
     label: "อนุมัติแล้ว",
-    hint: "คำขอได้รับการอนุมัติ กรุณาปฏิบัติตามขั้นตอนการชำระเงินประกันที่เจ้าหน้าที่แจ้ง",
+    hint: "คำขอได้รับการอนุมัติ กรุณาปฏิบัติตามขั้นตอนการชำระเงินมัดจำที่เจ้าหน้าที่แจ้ง",
     cls: "bg-emerald-50 text-emerald-900 border-emerald-300",
   },
   rejected: {
@@ -206,7 +206,7 @@ export default function BookingStatusPage() {
                 <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {result.food_total_thb.toLocaleString()} บาท</p>
               )}
               {result.deposit_thb > 0 && (
-                <p><strong className="text-amber-900">เงินประกัน{days > 1 ? " (ครั้งเดียว)" : ""}:</strong> {result.deposit_thb.toLocaleString()} บาท</p>
+                <p><strong className="text-amber-900">เงินมัดจำ{days > 1 ? " (ครั้งเดียว)" : ""}:</strong> {result.deposit_thb.toLocaleString()} บาท</p>
               )}
               <p className="pt-1 border-t border-dashed border-[#e6e2ea]">
                 <strong className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</strong>{" "}

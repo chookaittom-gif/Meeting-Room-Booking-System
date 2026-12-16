@@ -251,7 +251,7 @@ function BookingWizardContent() {
               <span>
                 <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</span>
                 <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
-                  สำหรับบุคลากรและหน่วยงานภายใน (ยกเว้นค่าห้องและเงินประกัน)
+                  สำหรับบุคลากรและหน่วยงานภายใน (ยกเว้นค่าห้องและเงินมัดจำ)
                 </span>
               </span>
             </button>
@@ -1034,7 +1034,7 @@ function BookingWizardContent() {
                 </p>
                 <p className="text-xs text-[#595963] mt-0.5">
                   {isInternal
-                    ? "สำหรับบุคลากรภายใน (ยกเว้นค่าห้องและเงินประกัน)"
+                    ? "สำหรับบุคลากรภายใน (ยกเว้นค่าห้องและเงินมัดจำ)"
                     : "คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)"}
                 </p>
               </div>
@@ -1242,7 +1242,7 @@ function BookingWizardContent() {
                 </div>
               </div>
 
-              {/* อัตราค่าบริการรายวันและเงินประกัน */}
+              {/* อัตราค่าบริการรายวันและเงินมัดจำ */}
               <div className="sm:col-span-2 p-4 rounded-2xl bg-gradient-to-br from-[#faf7fd] via-[#f5f0fa] to-white border border-[#582c83]/20 shadow-2xs space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6e2ea] pb-2">
                   <div className="flex items-center gap-2">
@@ -1262,7 +1262,7 @@ function BookingWizardContent() {
                     <div className="space-y-0.5">
                       <span className="text-xs text-emerald-800 font-medium">สิทธิ์การใช้งานภายในองค์กร:</span>
                       <p className="text-lg font-black text-emerald-700">
-                        ไม่มีค่าใช้จ่าย <span className="text-xs font-semibold text-emerald-600">(ฟรีค่าห้องและเงินประกัน)</span>
+                        ไม่มีค่าใช้จ่าย <span className="text-xs font-semibold text-emerald-600">(ฟรีค่าห้องและเงินมัดจำ)</span>
                       </p>
                     </div>
                     <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -1279,11 +1279,11 @@ function BookingWizardContent() {
                       <p className="text-xs text-[#6b6b75] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ คิดราคาเดียวกัน</p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
-                      <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
+                      <span className="text-xs text-amber-900 font-medium">เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
                       <p className="text-lg font-black text-amber-800">
                         {roomDeposit.toLocaleString()} <span className="text-xs font-bold text-amber-800">บาท</span>
                       </p>
-                      <p className="text-xs text-[#6b6b75] font-normal">*วางเงินประกันครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว แม้จองหลายวัน)</p>
+                      <p className="text-xs text-[#6b6b75] font-normal">*วางเงินมัดจำครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว แม้จองหลายวัน)</p>
                     </div>
                   </div>
                 )}
@@ -1443,11 +1443,11 @@ function BookingWizardContent() {
                       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs sm:text-sm text-[#1e1e24]">
                         <dt>ค่าห้อง ({roomDailyFee.toLocaleString()} × {bookingDays} วัน)</dt>
                         <dd className="text-right font-bold">{(roomDailyFee * bookingDays).toLocaleString()} บาท</dd>
-                        <dt>เงินประกัน (คิดครั้งเดียว)</dt>
+                        <dt>เงินมัดจำ (คิดครั้งเดียว)</dt>
                         <dd className="text-right font-bold text-amber-800">{roomDeposit.toLocaleString()} บาท</dd>
                       </dl>
                     ) : (
-                      <p className="text-xs sm:text-sm text-[#1e1e24]">ได้รับการยกเว้นค่าห้องและเงินประกัน</p>
+                      <p className="text-xs sm:text-sm text-[#1e1e24]">ได้รับการยกเว้นค่าห้องและเงินมัดจำ</p>
                     )}
                   </div>
                 )}
@@ -2498,11 +2498,11 @@ function BookingWizardContent() {
                         สิทธิ์การใช้งานภายในองค์กร:
                       </span>
                       <p className="text-xs text-emerald-800/80">
-                        *ไม่มีค่าใช้จ่ายค่าบำรุงห้องและได้รับการยกเว้นเงินประกันการจอง
+                        *ไม่มีค่าใช้จ่ายค่าบำรุงห้องและได้รับการยกเว้นเงินมัดจำการจอง
                       </p>
                     </div>
                     <span className="text-sm font-bold text-emerald-800 sm:text-right">
-                      ยกเว้นเงินประกัน (0 บาท)
+                      ยกเว้นเงินมัดจำ (0 บาท)
                     </span>
                   </div>
                 ) : (
@@ -2510,10 +2510,10 @@ function BookingWizardContent() {
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-amber-700" />
-                        เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):
+                        เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน):
                       </span>
                       <p className="text-xs text-amber-800/80">
-                        *วางเงินประกันครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว) เพื่อยืนยันสิทธิ์การใช้งาน
+                        *วางเงินมัดจำครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว) เพื่อยืนยันสิทธิ์การใช้งาน
                       </p>
                     </div>
                     <span className="text-base font-black text-amber-900 sm:text-right">

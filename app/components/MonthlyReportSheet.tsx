@@ -210,12 +210,12 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                 <td style={tdStyle}>ยอดประมาณการรายรับรวมของงานที่อนุมัติ</td>
               </tr>
               <tr>
-                <td style={{ ...tdStyle, color: "#582c83" }}>เงินประกันการจองห้อง (50% ของค่าห้อง)</td>
+                <td style={{ ...tdStyle, color: "#582c83" }}>เงินมัดจำการจองห้อง (50% ของค่าห้อง)</td>
                 <td style={{ ...tdStyle, textAlign: "right", color: "#582c83", fontWeight: "bold" }}>
                   {fmtMoney(report.financial.deposit_thb)}
                 </td>
                 <td style={{ ...tdStyle, color: "#582c83" }}>
-                  เงินประกันการจองล่วงหน้าเพื่อยืนยันสิทธิ์ (เพื่อการตรวจสอบ)
+                  เงินมัดจำการจองล่วงหน้าเพื่อยืนยันสิทธิ์ (เพื่อการตรวจสอบ)
                 </td>
               </tr>
             </tbody>

@@ -263,7 +263,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
             )}
 
             <div className="p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd] text-xs text-[#595963]">
-              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินประกัน (0 บาท) • เงินประกันคำนวณอัตโนมัติ 50% ของค่าห้อง 1 วัน
+              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินมัดจำ (0 บาท) • เงินมัดจำคำนวณอัตโนมัติ 50% ของค่าห้อง 1 วัน
             </div>
 
             {isLoading ? (
@@ -335,7 +335,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                               />
                               <div className="flex items-center justify-between text-[11px] text-[#595963]">
                                 <span>
-                                  เงินประกัน 50%:{" "}
+                                  เงินมัดจำ 50%:{" "}
                                   <strong className="text-amber-800">
                                     {previewDeposit !== null ? `${previewDeposit.toLocaleString()} บาท` : "-"}
                                   </strong>

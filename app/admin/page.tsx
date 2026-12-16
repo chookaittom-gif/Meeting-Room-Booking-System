@@ -386,7 +386,7 @@ export default function AdminDashboardPage() {
   const handleChangeMeetingType = async (booking: any, newType: string) => {
     const ok = await dialog.confirm({
       title: "ยืนยันการเปลี่ยนประเภทงาน",
-      message: `เปลี่ยนเป็น "${MEETING_TYPE_LABELS[newType] ?? newType}" ระบบจะคำนวณค่าห้องและเงินประกันใหม่ทุกวันของการจองนี้ และบันทึกลงประวัติ ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน) และเรียกคืนข้อความที่ส่งแล้วไม่ได้`,
+      message: `เปลี่ยนเป็น "${MEETING_TYPE_LABELS[newType] ?? newType}" ระบบจะคำนวณค่าห้องและเงินมัดจำใหม่ทุกวันของการจองนี้ และบันทึกลงประวัติ ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน) และเรียกคืนข้อความที่ส่งแล้วไม่ได้`,
       confirmLabel: "ยืนยันเปลี่ยน",
     });
     if (!ok) return;
@@ -921,7 +921,7 @@ export default function AdminDashboardPage() {
                             <span className="font-semibold text-[#1e1e24]">{(b.room_fee_thb * (b.days_total || 1)).toLocaleString()} บาท</span>
                           </div>
                           <div className="flex justify-between items-center text-xs">
-                            <span className="text-amber-800 font-medium">เงินประกัน (50%):</span>
+                            <span className="text-amber-800 font-medium">เงินมัดจำ (50%):</span>
                             <span className="font-bold text-amber-700">{(b.deposit_thb || 0).toLocaleString()} บาท{(b.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
                           </div>
                           {groupFoodTotal(b) > 0 && (
@@ -1148,7 +1148,7 @@ export default function AdminDashboardPage() {
                   <span className="font-bold text-[#1e1e24]">{(selectedBookingDetails.room_fee_thb * (selectedBookingDetails.days_total || 1)).toLocaleString()} บาท</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-amber-800 font-medium">เงินประกันการจองห้อง (50%):</span>
+                  <span className="text-amber-800 font-medium">เงินมัดจำการจองห้อง (50%):</span>
                   <span className="font-bold text-amber-700">{(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{(selectedBookingDetails.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
                 </div>
                 {groupFoodTotal(selectedBookingDetails) > 0 && (

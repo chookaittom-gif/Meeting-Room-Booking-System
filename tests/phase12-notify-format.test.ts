@@ -69,7 +69,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(text).toContain('(3 วัน)');
       expect(text).toContain('ทุกวัน');
       expect(text).toContain('90,000');
-      expect(text).toContain('เงินประกัน ฿15,000 (ครั้งเดียว)');
+      expect(text).toContain('เงินมัดจำ ฿15,000 (ครั้งเดียว)');
       expect(text).not.toContain('45,000');
     }
   });
@@ -120,7 +120,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(json).toContain('(3 วัน)');
       expect(json).toContain('ทุกวัน');
       expect(json).toContain('90,000');
-      expect(json).toContain('เงินประกัน ฿15,000 (ครั้งเดียว)');
+      expect(json).toContain('เงินมัดจำ ฿15,000 (ครั้งเดียว)');
       expect(json).not.toContain('45,000');
     }
   });
@@ -151,12 +151,12 @@ describe('Phase 12: multi-day / overtime notification text', () => {
   it('12.40 single-day: total = room fee + food, with room fee and deposit shown, deposit not added', () => {
     for (const text of [approvedText(base(withLunch)), JSON.stringify(buildLineFlexMessage(base(withLunch)))]) {
       expect(text).toContain('฿31,500 (รวม VAT)');
-      expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000 · ค่าอาหาร: ฿1,500 · เงินประกัน ฿15,000');
+      expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000 · ค่าอาหาร: ฿1,500 · เงินมัดจำ ฿15,000');
       expect(text).not.toContain('ครั้งเดียว');
     }
     for (const text of [pendingText(base({ status: 'pending' })), JSON.stringify(buildLinePendingFlexMessage(base({ status: 'pending' })))]) {
       expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000');
-      expect(text).toContain('เงินประกัน ฿15,000');
+      expect(text).toContain('เงินมัดจำ ฿15,000');
     }
   });
 

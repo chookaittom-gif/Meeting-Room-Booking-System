@@ -54,7 +54,7 @@ export async function PATCH(
 
     return NextResponse.json({
       success: true,
-      message: "เปลี่ยนประเภทงานและคำนวณค่าห้อง/เงินประกันใหม่แล้ว",
+      message: "เปลี่ยนประเภทงานและคำนวณค่าห้อง/เงินมัดจำใหม่แล้ว",
       ...result,
     });
   } catch (err: any) {

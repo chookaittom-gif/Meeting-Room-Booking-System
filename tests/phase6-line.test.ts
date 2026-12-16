@@ -347,7 +347,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(pushTargetGroup).toBe('group-123');
   });
   it('6.8 should format internal meeting fee correctly in LINE flex message and formatFeeDisplay helper', () => {
-    expect(formatFeeDisplay(0, 'internal')).toBe('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/ประกัน)');
+    expect(formatFeeDisplay(0, 'internal')).toBe('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)');
     expect(formatFeeDisplay(1500, 'internal')).toBe('฿1,500 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)');
     expect(formatFeeDisplay(5000, 'seminar')).toBe('฿5,000 (รวม VAT)');
 
@@ -374,7 +374,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     const flexMsg: any = buildLineFlexMessage(internalBooking);
     const jsonStr = JSON.stringify(flexMsg);
     expect(jsonStr).toContain('ประชุมภายในองค์กร');
-    expect(jsonStr).toContain('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/ประกัน)');
+    expect(jsonStr).toContain('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)');
   });
 
   it('6.9 should build pending Flex Message keeping Thai combining marks intact (????? regression guard)', () => {

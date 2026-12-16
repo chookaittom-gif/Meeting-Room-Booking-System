@@ -128,7 +128,7 @@ export function formatFeeBreakdown(b: FeeFields): string | null {
   return [
     `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)}`,
     ...(food > 0 ? [`ค่าอาหาร: ${baht(food)}`] : []),
-    `เงินประกัน ${baht(b.deposit_thb ?? 0)}${days > 1 ? " (ครั้งเดียว)" : ""}`,
+    `เงินมัดจำ ${baht(b.deposit_thb ?? 0)}${days > 1 ? " (ครั้งเดียว)" : ""}`,
     "50% ของค่าห้อง 1 วัน",
   ].join(" · ");
 }
@@ -197,7 +197,7 @@ export async function attachGroupMenus(
 export function formatFeeDisplay(totalPrice: number, meetingType: string): string {
   if (meetingType === "internal") {
     return totalPrice === 0
-      ? "฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/ประกัน)"
+      ? "฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)"
       : `฿${totalPrice.toLocaleString("th-TH")} (เฉพาะค่าอาหาร — ฟรีค่าห้อง)`;
   }
   return `฿${totalPrice.toLocaleString("th-TH")} (รวม VAT)`;
