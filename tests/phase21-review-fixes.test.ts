@@ -151,13 +151,13 @@ describe('Phase 21: review fixes', () => {
       items: [],
     };
 
-    it('rejects a table_layout outside the five supported layouts', () => {
+    it('rejects a table_layout outside the six supported layouts', () => {
       expect(() => validateBookingPayload({ ...base, table_layout: 'banquet' as TableLayout }, 100)).toThrow(ValidationError);
       expect(() => validateBookingPayload({ ...base, table_layout: '' as TableLayout }, 100)).toThrow(ValidationError);
     });
 
-    it('accepts all five supported layouts', () => {
-      for (const layout of ['theater', 'classroom', 'cluster', 'ushape', 'boardroom'] as TableLayout[]) {
+    it('accepts all six supported layouts', () => {
+      for (const layout of ['theater', 'classroom', 'cluster', 'ushape', 'boardroom', 'hollow_square'] as TableLayout[]) {
         expect(() => validateBookingPayload({ ...base, table_layout: layout }, 100)).not.toThrow();
       }
     });

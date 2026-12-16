@@ -7,6 +7,7 @@ export const VALID_TABLE_LAYOUTS: readonly TableLayout[] = [
   "cluster",
   "ushape",
   "boardroom",
+  "hollow_square",
 ];
 
 export interface TableLayoutImage {

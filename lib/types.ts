@@ -2,7 +2,22 @@ export type BookingStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
 export type MeetingType = 'seminar' | 'small_group' | 'wedding' | 'internal';
 
-export type TableLayout = 'theater' | 'classroom' | 'cluster' | 'ushape' | 'boardroom';
+export type TableLayout = 'theater' | 'classroom' | 'cluster' | 'ushape' | 'boardroom' | 'hollow_square';
+
+export interface TableLayoutMeta {
+  id: TableLayout;
+  name: string;
+  desc: string;
+}
+
+export const TABLE_LAYOUT_CATALOG: readonly TableLayoutMeta[] = [
+  { id: 'theater', name: 'Theater (แบบโรงละคร)', desc: 'ปฐมนิเทศ บรรยายพิเศษ เสวนา (ไม่มีโต๊ะ)' },
+  { id: 'classroom', name: 'Classroom (แบบห้องเรียน)', desc: 'อบรมซอฟต์แวร์ สัมมนาวิชาการ บรรยายจดบันทึก' },
+  { id: 'cluster', name: 'Cluster / Group (จัดกลุ่ม 4–6 คน)', desc: 'Active Learning, Workshop, ระดมสมอง' },
+  { id: 'ushape', name: 'U-Shape (รูปตัว U)', desc: 'ประชุมเชิงปฏิบัติการ สัมมนาแลกเปลี่ยน อบรมบุคลากร' },
+  { id: 'boardroom', name: 'Boardroom (โต๊ะประชุมยาว/วงรี)', desc: 'ประชุมผู้บริหาร คณะ/สาขา สอบโครงร่าง' },
+  { id: 'hollow_square', name: 'Hollow Square (สี่เหลี่ยมกลวง)', desc: 'ประชุมร่วมหลายหน่วยงาน ตัวแทนนักศึกษา/สโมสร' },
+];
 
 export interface Room {
   id: string;
@@ -27,21 +42,21 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     name: 'ห้องประชุมชั้น 2',
     shortLabel: 'ช.2',
     capacity: 250,
-    layoutCapacities: { theater: 250, classroom: 150, cluster: 80, ushape: 50, boardroom: 40 },
+    layoutCapacities: { theater: 250, classroom: 150, cluster: 80, ushape: 50, boardroom: 40, hollow_square: 60 },
   },
   floor7: {
     id: 'floor7',
     name: 'ห้องประชุมชั้น 7',
     shortLabel: 'ช.7',
     capacity: 450,
-    layoutCapacities: { theater: 450, classroom: 250, cluster: 150, ushape: 80, boardroom: 50 },
+    layoutCapacities: { theater: 450, classroom: 250, cluster: 150, ushape: 80, boardroom: 50, hollow_square: 80 },
   },
   room2205: {
     id: 'room2205',
     name: 'ห้องประชุม 2205',
     shortLabel: '2205',
     capacity: 60,
-    layoutCapacities: { theater: 60, classroom: 45, cluster: 36, ushape: 30, boardroom: 30 },
+    layoutCapacities: { theater: 60, classroom: 45, cluster: 36, ushape: 30, boardroom: 30, hollow_square: 30 },
   },
 };
 

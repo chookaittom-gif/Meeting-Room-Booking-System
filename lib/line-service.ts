@@ -43,11 +43,12 @@ export const ROOM_NAMES: Record<string, string> = {
 };
 
 export const TABLE_LAYOUT_NAMES: Record<string, string> = {
-  theater: "แบบเธียเตอร์ (Theater)",
-  classroom: "แบบชั้นเรียน (Classroom)",
-  cluster: "แบบกลุ่ม/จัดเลี้ยง (Cluster/Banquet)",
+  theater: "แบบโรงละคร (Theater)",
+  classroom: "แบบห้องเรียน (Classroom)",
+  cluster: "แบบจัดกลุ่ม 4–6 คน (Cluster / Group)",
   ushape: "แบบตัวยู (U-Shape)",
-  boardroom: "แบบห้องประชุมผู้บริหาร (Boardroom)",
+  boardroom: "แบบโต๊ะประชุมยาว/วงรี (Boardroom)",
+  hollow_square: "แบบสี่เหลี่ยมกลวง (Hollow Square)",
 };
 
 export const MEETING_TYPE_NAMES: Record<string, string> = {

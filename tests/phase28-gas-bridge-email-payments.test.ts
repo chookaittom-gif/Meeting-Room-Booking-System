@@ -159,6 +159,23 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     const pubData = (await pubRes.json()) as any;
     expect(pubData.images.cluster.file_url).toBe(upData.images.cluster.file_url);
 
+    // Admin uploads hollow_square layout image (6th layout)
+    const hsRes = await adminLayoutsPOST(
+      new NextRequest('http://localhost:3000/api/admin/layout-images', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({
+          layout: 'hollow_square',
+          filename: 'hollow.webp',
+          mimeType: 'image/webp',
+          base64: SMALL_BASE64,
+        }),
+      })
+    );
+    expect(hsRes.status).toBe(200);
+    const hsData = (await hsRes.json()) as any;
+    expect(hsData.images.hollow_square.file_url).toContain('https://lh3.googleusercontent.com/d/');
+
     // Rejects invalid MIME
     const badMime = await adminLayoutsPOST(
       new NextRequest('http://localhost:3000/api/admin/layout-images', {

@@ -41,7 +41,7 @@ export function getBangkokHour(epochSec: number): { hour: number; minute: number
 export const MAX_ITEM_QUANTITY = 2000;
 const MAX_NOTES = 1000;
 const MAX_REASON = 500;
-const TABLE_LAYOUTS: readonly TableLayout[] = ['theater', 'classroom', 'cluster', 'ushape', 'boardroom'];
+const TABLE_LAYOUTS: readonly TableLayout[] = ['theater', 'classroom', 'cluster', 'ushape', 'boardroom', 'hollow_square'];
 
 const MEETING_TYPES: readonly MeetingType[] = ['seminar', 'small_group', 'wedding', 'internal'];
 

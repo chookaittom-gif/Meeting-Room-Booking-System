@@ -11,7 +11,7 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { TableLayout } from "@/lib/types";
+import { TableLayout, TABLE_LAYOUT_CATALOG } from "@/lib/types";
 import { TableLayoutImageMap } from "@/lib/layout-images";
 import { compressImageForUpload, formatFileSize } from "@/lib/image-compress";
 import { useAlertDialog } from "./AlertDialog";
@@ -21,13 +21,6 @@ interface LayoutImagesManagementModalProps {
   onClose: () => void;
 }
 
-const LAYOUT_META: { id: TableLayout; name: string; desc: string }[] = [
-  { id: "theater", name: "Theater (โรงละคร)", desc: "แถวเก้าอี้หันหน้าสู่เวที เหมาะกับผู้ฟังจำนวนมาก" },
-  { id: "classroom", name: "Classroom (ห้องเรียน)", desc: "โต๊ะพร้อมเก้าอี้ เหมาะกับการอบรมและจดบันทึก" },
-  { id: "cluster", name: "Cluster / Banquet (โต๊ะกลม)", desc: "โต๊ะกลุ่ม เหมาะกับการระดมสมองและรับประทานอาหาร" },
-  { id: "ushape", name: "U-Shape (ตัวยู)", desc: "จัดโต๊ะเป็นรูปตัวยู เหมาะกับการประชุมสัมมนาเชิงสนทนา" },
-  { id: "boardroom", name: "Boardroom (โต๊ะประชุมยาว)", desc: "โต๊ะกลางยาว เหมาะกับการประชุมผู้บริหาร" },
-];
 
 export function LayoutImagesManagementModal({ isOpen, onClose }: LayoutImagesManagementModalProps) {
   const [images, setImages] = useState<TableLayoutImageMap>({});
@@ -223,7 +216,7 @@ export function LayoutImagesManagementModal({ isOpen, onClose }: LayoutImagesMan
             </div>
           ) : (
             <div className="space-y-3">
-              {LAYOUT_META.map((item) => {
+              {TABLE_LAYOUT_CATALOG.map((item) => {
                 const img = images[item.id];
                 const isBusy = busyLayout === item.id;
                 return (

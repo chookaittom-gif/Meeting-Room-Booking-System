@@ -8,7 +8,7 @@ import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -20,13 +20,6 @@ const STEPS = [
   { id: 5, label: "สรุปและยืนยัน", icon: CheckCircle },
 ];
 
-const TABLE_LAYOUT_OPTIONS: { id: TableLayout; name: string; desc: string }[] = [
-  { id: "theater", name: "Theater (โรงละคร)", desc: "แถวเก้าอี้หันหน้าสู่เวที เหมาะกับผู้ฟังจำนวนมาก" },
-  { id: "classroom", name: "Classroom (ห้องเรียน)", desc: "โต๊ะพร้อมเก้าอี้ เหมาะกับการอบรมและจดบันทึก" },
-  { id: "cluster", name: "Cluster / Banquet (โต๊ะกลม)", desc: "โต๊ะกลุ่ม เหมาะกับการระดมสมองและรับประทานอาหาร" },
-  { id: "ushape", name: "U-Shape (ตัวยู)", desc: "จัดโต๊ะเป็นรูปตัวยู เหมาะกับการประชุมสัมมนาเชิงสนทนา" },
-  { id: "boardroom", name: "Boardroom (โต๊ะประชุมยาว)", desc: "โต๊ะกลางยาว เหมาะกับการประชุมผู้บริหาร" },
-];
 
 const INPUT_CLS =
   "w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs";
@@ -1634,15 +1627,15 @@ function BookingWizardContent() {
               <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                 รูปแบบโต๊ะและเก้าอี้ <span className="text-red-500">*</span>
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {TABLE_LAYOUT_OPTIONS.map((item) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {TABLE_LAYOUT_CATALOG.map((item) => {
                   const cap = getLayoutCapacity(formData.room_id, item.id);
                   const overCap = cap !== undefined && formData.attendees_count > cap;
                   const selected = formData.table_layout === item.id;
                   return (
                     <label
                       key={item.id}
-                      className={`flex flex-col p-4 rounded-2xl border cursor-pointer transition-colors min-h-[44px] ${
+                      className={`flex flex-col p-3.5 rounded-2xl border cursor-pointer transition-colors min-h-[44px] ${
                         selected
                           ? "border-[#582c83] bg-[#f5f0fa] ring-2 ring-[#582c83] shadow-xs"
                           : overCap
@@ -1674,7 +1667,7 @@ function BookingWizardContent() {
                           </span>
                         </div>
                       )}
-                      <p className="text-xs text-[#595963] mt-2">{item.desc}</p>
+                      <p className="text-xs text-[#595963] mt-1.5 leading-relaxed">{item.desc}</p>
                       {layoutImages[item.id] && (
                         <button
                           type="button"
@@ -2559,7 +2552,7 @@ function BookingWizardContent() {
                   );
                 })()}
                 <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count} = รวม {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน</p>
-                <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_OPTIONS.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
+                <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_CATALOG.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
                 {((formData.equipment_items && formData.equipment_items.length > 0) || formData.equipment_other || formData.equipment_notes) && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-1">
                     <span className="text-xs font-bold text-[#582c83]">อุปกรณ์และหมายเหตุ:</span>
