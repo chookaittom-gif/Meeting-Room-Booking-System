@@ -8,6 +8,7 @@ import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { EmailPaymentSettingsCard } from "@/app/components/EmailPaymentSettingsCard";
 import { AdminUserManagementModal } from "@/app/components/AdminUserManagementModal";
 import { FoodPriceManagementModal } from "@/app/components/FoodPriceManagementModal";
+import { RoomFeeManagementModal } from "@/app/components/RoomFeeManagementModal";
 import { LayoutImagesManagementModal } from "@/app/components/LayoutImagesManagementModal";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
@@ -38,6 +39,7 @@ import {
   Trash2,
   LayoutGrid,
   Download,
+  Building2,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -147,6 +149,7 @@ export default function AdminDashboardPage() {
   const [pingFeedback, setPingFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isUserManagementOpen, setIsUserManagementOpen] = useState(false);
   const [isFoodPriceModalOpen, setIsFoodPriceModalOpen] = useState(false);
+  const [isRoomFeeModalOpen, setIsRoomFeeModalOpen] = useState(false);
   const [isLayoutImagesModalOpen, setIsLayoutImagesModalOpen] = useState(false);
   const [isSessionExpiredModalOpen, setIsSessionExpiredModalOpen] = useState(false);
 
@@ -525,6 +528,15 @@ export default function AdminDashboardPage() {
               >
                 <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>ตั้งค่าราคาอาหาร</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsRoomFeeModalOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95 cursor-pointer"
+                title="แก้ไขราคาค่าห้องประชุม"
+              >
+                <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ตั้งค่าราคาห้อง</span>
               </button>
               <button
                 type="button"
@@ -1527,6 +1539,10 @@ export default function AdminDashboardPage() {
           <FoodPriceManagementModal
             isOpen={isFoodPriceModalOpen}
             onClose={() => setIsFoodPriceModalOpen(false)}
+          />
+          <RoomFeeManagementModal
+            isOpen={isRoomFeeModalOpen}
+            onClose={() => setIsRoomFeeModalOpen(false)}
           />
           <LayoutImagesManagementModal
             isOpen={isLayoutImagesModalOpen}

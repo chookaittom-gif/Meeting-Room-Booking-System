@@ -8,7 +8,7 @@ import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -125,6 +125,7 @@ function BookingWizardContent() {
   // Busy ranges of the event day, used only to grey out taken time slots (null = unknown: stay open, server decides)
   const [dayBusy, setDayBusy] = useState<BusyRange[] | null>(null);
   const [foodCatalog, setFoodCatalog] = useState<Record<string, FoodItemCatalog>>(FOOD_CATALOG);
+  const [roomFeeCatalog, setRoomFeeCatalog] = useState<Record<string, Record<MeetingType, RoomFeeInfo>>>(ROOM_FEE_CATALOG);
   const [layoutImages, setLayoutImages] = useState<TableLayoutImageMap>({});
   const [previewLayout, setPreviewLayout] = useState<{ name: string; desc: string; url: string } | null>(null);
   const [customTime, setCustomTime] = useState(false); // show typed start/end fields next to the presets
@@ -137,6 +138,13 @@ function BookingWizardContent() {
       .then((j) => {
         const cat = (j as { catalog?: Record<string, FoodItemCatalog> } | null)?.catalog;
         if (!stale && cat) setFoodCatalog(cat);
+      })
+      .catch(() => {});
+    fetch("/api/room-fees")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const cat = (j as { catalog?: Record<string, Record<MeetingType, RoomFeeInfo>> } | null)?.catalog;
+        if (!stale && cat) setRoomFeeCatalog(cat);
       })
       .catch(() => {});
     fetch("/api/layout-images")
@@ -271,7 +279,7 @@ function BookingWizardContent() {
 
   const maxCapacity = getRoomCapacity(formData.room_id);
   const roomName = getRoomName(formData.room_id);
-  const roomFeeInfo = getRoomFee(formData.room_id, formData.meeting_type);
+  const roomFeeInfo = roomFeeCatalog[formData.room_id]?.[formData.meeting_type] ?? getRoomFee(formData.room_id, formData.meeting_type);
   const roomDailyFee = roomFeeInfo?.dailyRate ?? 0;
   const roomDeposit = roomFeeInfo?.deposit ?? 0;
   const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;

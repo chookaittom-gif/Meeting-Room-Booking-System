@@ -1,0 +1,403 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+  Save,
+  X,
+} from "lucide-react";
+import { MeetingType, ROOM_FEE_CATALOG, ROOM_LIST, RoomFeeInfo } from "@/lib/types";
+import { calculateDeposit, EditableRoomFeeType, MAX_ROOM_FEE } from "@/lib/room-fees";
+import { useAlertDialog } from "./AlertDialog";
+
+interface RoomFeeManagementModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+type EditableRoomRates = Record<string, { seminarText: string; weddingText: string }>;
+
+function toEditableMap(
+  catalog: Record<string, Record<MeetingType, RoomFeeInfo>>
+): EditableRoomRates {
+  const map: EditableRoomRates = {};
+  for (const room of ROOM_LIST) {
+    const rates = catalog[room.id] ?? ROOM_FEE_CATALOG[room.id];
+    map[room.id] = {
+      seminarText: String(rates.seminar.dailyRate),
+      weddingText: String(rates.wedding.dailyRate),
+    };
+  }
+  return map;
+}
+
+const FEE_TYPES: readonly { key: EditableRoomFeeType; field: "seminarText" | "weddingText"; label: string }[] = [
+  { key: "seminar", field: "seminarText", label: "อบรมสัมมนาทั่วไป" },
+  { key: "wedding", field: "weddingText", label: "จัดเลี้ยงและงานแต่งงาน" },
+];
+
+export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementModalProps) {
+  const [draft, setDraft] = useState<EditableRoomRates>(() => toEditableMap(ROOM_FEE_CATALOG));
+  const [defaults, setDefaults] = useState<Record<string, Record<MeetingType, RoomFeeInfo>>>(ROOM_FEE_CATALOG);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const dialog = useAlertDialog();
+
+  const loadCatalog = async () => {
+    setIsLoading(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/room-fees");
+      const data = ((await res.json().catch(() => null)) ?? {}) as {
+        catalog?: Record<string, Record<MeetingType, RoomFeeInfo>>;
+        defaults?: Record<string, Record<MeetingType, RoomFeeInfo>>;
+        error?: string;
+      };
+      if (!res.ok || !data.catalog) {
+        throw new Error(data.error || "ไม่สามารถโหลดอัตราค่าห้องประชุมได้");
+      }
+      if (data.defaults) setDefaults(data.defaults);
+      setDraft(toEditableMap(data.catalog));
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการโหลดข้อมูล",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      loadCatalog();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSaving) {
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSaving, onClose]);
+
+  if (!isOpen) return null;
+
+  const updateRoomField = (roomId: string, field: "seminarText" | "weddingText", value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      [roomId]: { ...prev[roomId], [field]: value },
+    }));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+
+    const payloadRooms: Record<string, { seminar: number; wedding: number }> = {};
+    for (const room of ROOM_LIST) {
+      const entry = draft[room.id];
+      const parsed: Partial<Record<EditableRoomFeeType, number>> = {};
+
+      for (const ft of FEE_TYPES) {
+        const raw = (entry?.[ft.field] ?? "").trim();
+        if (!/^\d+$/.test(raw)) {
+          setFeedback({
+            type: "error",
+            text: `ค่าห้อง "${room.name} (${ft.label})" ต้องเป็นจำนวนเต็ม 0 – ${MAX_ROOM_FEE.toLocaleString("en-US")} บาท`,
+          });
+          return;
+        }
+        const rate = Number(raw);
+        if (!Number.isInteger(rate) || rate < 0 || rate > MAX_ROOM_FEE) {
+          setFeedback({
+            type: "error",
+            text: `ค่าห้อง "${room.name} (${ft.label})" ต้องอยู่ในช่วง 0 – ${MAX_ROOM_FEE.toLocaleString("en-US")} บาท`,
+          });
+          return;
+        }
+        parsed[ft.key] = rate;
+      }
+
+      payloadRooms[room.id] = {
+        seminar: parsed.seminar!,
+        wedding: parsed.wedding!,
+      };
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/admin/room-fees", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rooms: payloadRooms }),
+      });
+      const data = ((await res.json().catch(() => null)) ?? {}) as {
+        catalog?: Record<string, Record<MeetingType, RoomFeeInfo>>;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.catalog) {
+        throw new Error(data.error || "ไม่สามารถบันทึกราคาค่าห้องได้");
+      }
+      setDraft(toEditableMap(data.catalog));
+      setFeedback({
+        type: "success",
+        text: data.message || "บันทึกราคาค่าห้องเรียบร้อยแล้ว (มีผลกับการจองใหม่ทันที)",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึกข้อมูล",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleResetDefaults = async () => {
+    const ok = await dialog.confirm({
+      title: "คืนค่าราคาห้องมาตรฐาน",
+      message: "ต้องการคืนค่าราคาค่าห้องทั้งหมดกลับเป็นค่าเริ่มต้นของระบบใช่หรือไม่? (ใบจองเดิมจะไม่ถูกแก้ไข)",
+      tone: "danger",
+      confirmLabel: "คืนค่าเริ่มต้น",
+      cancelLabel: "ยกเลิก",
+    });
+    if (!ok) return;
+
+    setIsSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/room-fees", { method: "DELETE" });
+      const data = ((await res.json().catch(() => null)) ?? {}) as {
+        catalog?: Record<string, Record<MeetingType, RoomFeeInfo>>;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.catalog) {
+        throw new Error(data.error || "ไม่สามารถคืนค่าราคาค่าห้องได้");
+      }
+      setDraft(toEditableMap(data.catalog));
+      setFeedback({
+        type: "success",
+        text: data.message || "คืนค่าราคาค่าห้องมาตรฐานเรียบร้อยแล้ว",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการคืนค่า",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="room-fee-modal-title"
+      onClick={() => {
+        if (!isSaving) onClose();
+      }}
+    >
+      <div
+        className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-[#e6e2ea] shadow-[0_25px_60px_rgba(88,44,131,0.28)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 sm:px-6 py-4 border-b border-[#e6e2ea] bg-[#faf7fd] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#582c83] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Building2 className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 id="room-fee-modal-title" className="text-base sm:text-lg font-black text-[#1e1e24] truncate">
+                ตั้งค่าราคาค่าห้องประชุม
+              </h2>
+              <p className="text-xs text-[#595963] truncate">
+                มีผลกับการจองใหม่ทันที • ไม่เปลี่ยนแปลงยอดเงินของใบจองเดิม
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="ปิดหน้าต่าง"
+            disabled={isSaving}
+            onClick={onClose}
+            className="w-11 h-11 rounded-xl border border-[#e6e2ea] bg-white hover:bg-gray-50 text-[#595963] flex items-center justify-center shrink-0 touch-target cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <form onSubmit={handleSave} className="flex-1 overflow-y-auto flex flex-col">
+          <div className="p-5 sm:p-6 space-y-4 flex-1">
+            {feedback && (
+              <div
+                role="alert"
+                className={`p-3.5 rounded-2xl border flex items-start gap-2.5 text-xs sm:text-sm font-medium ${
+                  feedback.type === "success"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : "bg-red-50 border-red-200 text-red-800"
+                }`}
+              >
+                {feedback.type === "success" ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+
+            <div className="p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd] text-xs text-[#595963]">
+              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินประกัน (0 บาท) • เงินประกันคำนวณอัตโนมัติ 50% ของค่าห้อง 1 วัน
+            </div>
+
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-12 gap-3 text-xs text-[#595963]">
+                <Loader2 className="w-7 h-7 animate-spin text-[#582c83]" />
+                <span>กำลังโหลดอัตราค่าห้องประชุม...</span>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {ROOM_LIST.map((room) => {
+                  const baseRates = defaults[room.id] ?? ROOM_FEE_CATALOG[room.id];
+                  const entry = draft[room.id] ?? {
+                    seminarText: String(baseRates.seminar.dailyRate),
+                    weddingText: String(baseRates.wedding.dailyRate),
+                  };
+                  const isRoomModified =
+                    Number(entry.seminarText) !== baseRates.seminar.dailyRate ||
+                    Number(entry.weddingText) !== baseRates.wedding.dailyRate;
+
+                  return (
+                    <div
+                      key={room.id}
+                      className={`p-4 rounded-2xl border transition-colors space-y-3 ${
+                        isRoomModified
+                          ? "border-[#582c83]/40 bg-[#faf7fd]"
+                          : "border-[#e6e2ea] bg-white"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-black text-[#1e1e24]">{room.name}</h3>
+                          <p className="text-xs text-[#595963]">ความจุสูงสุด {room.capacity} คน</p>
+                        </div>
+                        {isRoomModified && (
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/20">
+                            แก้ไขแล้ว
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {FEE_TYPES.map((ft) => {
+                          const raw = entry[ft.field];
+                          const parsedRate = /^\d+$/.test(raw) ? Number(raw) : null;
+                          const previewDeposit = parsedRate !== null ? calculateDeposit(parsedRate) : null;
+                          const baseRate = baseRates[ft.key].dailyRate;
+
+                          return (
+                            <div key={ft.key} className="space-y-1.5">
+                              <label
+                                htmlFor={`room-fee-${room.id}-${ft.key}`}
+                                className="block text-xs font-bold text-[#1e1e24]"
+                              >
+                                {ft.label} (บาท/วัน)
+                              </label>
+                              <input
+                                id={`room-fee-${room.id}-${ft.key}`}
+                                type="number"
+                                min={0}
+                                max={MAX_ROOM_FEE}
+                                step={1}
+                                inputMode="numeric"
+                                value={raw}
+                                disabled={isSaving}
+                                onChange={(e) =>
+                                  updateRoomField(room.id, ft.field, e.target.value.replace(/[^\d]/g, ""))
+                                }
+                                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
+                              />
+                              <div className="flex items-center justify-between text-[11px] text-[#595963]">
+                                <span>
+                                  เงินประกัน 50%:{" "}
+                                  <strong className="text-amber-800">
+                                    {previewDeposit !== null ? `${previewDeposit.toLocaleString()} บาท` : "-"}
+                                  </strong>
+                                </span>
+                                <span className="text-[#71717a]">
+                                  มาตรฐาน {baseRate.toLocaleString()} บ.
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="px-5 sm:px-6 py-4 border-t border-[#e6e2ea] bg-[#faf7fd] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+            <button
+              type="button"
+              disabled={isLoading || isSaving}
+              onClick={handleResetDefaults}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold touch-target disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>คืนค่าราคามาตรฐาน</span>
+            </button>
+
+            <div className="flex items-center gap-2.5 justify-end">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white hover:bg-gray-50 text-[#1e1e24] text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
+              >
+                ปิด
+              </button>
+              <button
+                type="submit"
+                disabled={isLoading || isSaving}
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] hover:from-violet-700 hover:to-[#381a54] text-white text-xs font-bold touch-target shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    <span>กำลังบันทึก...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" aria-hidden="true" />
+                    <span>บันทึกการเปลี่ยนแปลง</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+      {dialog.element}
+    </div>
+  );
+}

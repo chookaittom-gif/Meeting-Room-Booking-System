@@ -1,5 +1,6 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
 import { getEffectiveFoodCatalog } from './food-catalog';
+import { getEffectiveRoomFeeCatalog } from './room-fees';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
 import type { BusyRange } from './availability';
 
@@ -465,12 +466,16 @@ export function calculateTotalPrice(
   return { total, detailedItems };
 }
 
-export function calculateRoomFee(roomId: string, meetingType: MeetingType): {
+export function calculateRoomFee(
+  roomId: string,
+  meetingType: MeetingType,
+  roomFeeCatalog: Record<string, Record<MeetingType, RoomFeeInfo>> = ROOM_FEE_CATALOG
+): {
   roomFee: number;
   deposit: number;
   categoryLabel: string;
 } {
-  const roomRates = has(ROOM_FEE_CATALOG, roomId) ? ROOM_FEE_CATALOG[roomId] : undefined;
+  const roomRates = has(roomFeeCatalog, roomId) ? roomFeeCatalog[roomId] : undefined;
   if (!roomRates) {
     throw new ValidationError(`ไม่พบข้อมูลอัตราค่าเช่าสำหรับห้อง: ${roomId}`);
   }
@@ -533,15 +538,18 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     return { booking: existing, isExisting: true };
   }
 
-  // 4. Load effective food catalog & calculate prices
-  const catalog = await getEffectiveFoodCatalog(db);
+  // 4. Load effective catalogs & calculate prices
+  const [catalog, roomFeeCatalog] = await Promise.all([
+    getEffectiveFoodCatalog(db),
+    getEffectiveRoomFeeCatalog(db),
+  ]);
 
   if ((payload.days ?? 1) > 1) {
-    return createMultiDayBooking(db, payload, payload.days!, catalog);
+    return createMultiDayBooking(db, payload, payload.days!, catalog, roomFeeCatalog);
   }
 
   const { total, detailedItems } = calculateTotalPrice(payload.items || [], catalog);
-  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
+  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog);
   const bookingId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
   const occupiedFrom = payload.setup_starts_at || payload.starts_at;
@@ -650,7 +658,8 @@ async function createMultiDayBooking(
   db: D1Database,
   payload: CreateBookingPayload,
   days: number,
-  catalog: Record<string, FoodItemCatalog> = FOOD_CATALOG
+  catalog: Record<string, FoodItemCatalog> = FOOD_CATALOG,
+  roomFeeCatalog: Record<string, Record<MeetingType, RoomFeeInfo>> = ROOM_FEE_CATALOG
 ): Promise<{ booking: BookingRecord; isExisting: boolean }> {
   const DAY = 86400;
   // s = when the room is held that day, e = event end. Setup happens once, before day 1 only.
@@ -679,7 +688,7 @@ async function createMultiDayBooking(
   const dayCalcs = Array.from({ length: days }, (_, i) =>
     calculateTotalPrice((payload.items_by_day ? payload.items_by_day[i] : payload.items) || [], catalog)
   );
-  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
+  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog);
   const leadId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
 
@@ -886,8 +895,9 @@ export async function updateBookingMeetingType(
     throw new ValidationError('ประเภทงานนี้ตรงกับที่เลือกไว้แล้ว');
   }
 
-  const before = calculateRoomFee(lead.room_id, lead.meeting_type);
-  const after = calculateRoomFee(lead.room_id, newType);
+  const roomFeeCatalog = await getEffectiveRoomFeeCatalog(db);
+  const before = calculateRoomFee(lead.room_id, lead.meeting_type, roomFeeCatalog);
+  const after = calculateRoomFee(lead.room_id, newType, roomFeeCatalog);
   const now = Math.floor(Date.now() / 1000);
 
   const reason =
