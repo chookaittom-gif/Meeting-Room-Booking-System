@@ -19,7 +19,7 @@ export function Footer() {
           </div>
         </div>
         <div className="text-xs text-[#52525b] font-semibold px-3 py-1.5 rounded-lg border border-[#e4e2ea] bg-[#f8f8fc] text-center sm:whitespace-nowrap">
-          ห้องประชุมชั้น 2 · ห้องประชุมชั้น 7 · ห้องประชุม 2205
+          OWL · อาคารอาหารนานาชาติ ชั้น 2 · อาคารการบริการการบิน ชั้น 4 · ห้องไม้สัก · อาคารประถมศึกษา ชั้น 7
         </div>
       </div>
     </footer>

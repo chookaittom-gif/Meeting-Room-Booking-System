@@ -26,7 +26,7 @@ export interface Room {
   created_at: number;
 }
 
-export type RoomId = 'floor2' | 'floor7' | 'room2205';
+export type RoomId = 'floor2' | 'floor7' | 'room2205' | 'aviation4' | 'teak';
 
 export interface RoomInfo {
   id: RoomId;
@@ -34,33 +34,52 @@ export interface RoomInfo {
   shortLabel: string;
   capacity: number;
   layoutCapacities: Record<TableLayout, number>;
+  /** When set, the room only supports this table layout. */
+  fixedLayout?: TableLayout;
 }
 
 export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
   floor2: {
     id: 'floor2',
-    name: 'ห้องประชุมชั้น 2',
+    name: 'ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2',
     shortLabel: 'ช.2',
     capacity: 250,
     layoutCapacities: { theater: 250, classroom: 150, cluster: 80, ushape: 50, boardroom: 40, hollow_square: 60 },
   },
   floor7: {
     id: 'floor7',
-    name: 'ห้องประชุมชั้น 7',
+    name: 'ห้องประชุมอาคารประถมศึกษา ชั้น 7',
     shortLabel: 'ช.7',
     capacity: 450,
     layoutCapacities: { theater: 450, classroom: 250, cluster: 150, ushape: 80, boardroom: 50, hollow_square: 80 },
   },
   room2205: {
     id: 'room2205',
-    name: 'ห้องประชุม 2205',
+    name: 'ห้องประชุม OWL: One World Library',
     shortLabel: '2205',
     capacity: 60,
     layoutCapacities: { theater: 60, classroom: 45, cluster: 36, ushape: 30, boardroom: 30, hollow_square: 30 },
   },
+  aviation4: {
+    id: 'aviation4',
+    name: 'ห้องประชุมอาคารปฏิบัติการการบริการการบิน ชั้น 4',
+    shortLabel: 'บิน ช.4',
+    capacity: 40,
+    layoutCapacities: { theater: 40, classroom: 40, cluster: 40, ushape: 40, boardroom: 40, hollow_square: 40 },
+    fixedLayout: 'boardroom',
+  },
+  teak: {
+    id: 'teak',
+    name: 'ห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ',
+    shortLabel: 'ไม้สัก',
+    capacity: 30,
+    layoutCapacities: { theater: 30, classroom: 30, cluster: 30, ushape: 30, boardroom: 30, hollow_square: 30 },
+    fixedLayout: 'boardroom',
+  },
 };
 
-export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.room2205];
+export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.room2205, ROOM_CATALOG.floor2, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak, ROOM_CATALOG.floor7];
+export function getRoomFixedLayout(roomId: string): TableLayout | undefined { return ROOM_CATALOG[roomId as RoomId]?.fixedLayout; }
 export function isRoomId(id: string): id is RoomId { return Object.prototype.hasOwnProperty.call(ROOM_CATALOG, id); }
 export function getRoomName(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.name ?? roomId; }
 export function getRoomShortLabel(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.shortLabel ?? roomId; }
@@ -213,6 +232,18 @@ export const ROOM_FEE_CATALOG: Record<string, Record<MeetingType, RoomFeeInfo>> 
     internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
   room2205: {
+    seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+  },
+  aviation4: {
+    seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+  },
+  teak: {
     seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { PublicCalendar } from "./components/PublicCalendar";
 import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
-import type { RoomId } from "@/lib/types";
+import { ROOM_LIST, type RoomId } from "@/lib/types";
 import {
   CalendarDays,
   MapPin,
@@ -30,7 +30,7 @@ interface RoomDetail {
   description: string;
   features: string[];
   layouts: string[];
-  imageSrc: string;
+  imageSrc?: string;
   imageAlt: string;
 }
 
@@ -38,7 +38,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
   floor2: {
     id: "floor2",
     floorLabel: "ชั้น 2",
-    title: "ห้องประชุมชั้น 2",
+    title: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2",
     capacity: "ความจุสูงสุด 250 คน",
     badgeColor: "bg-[#f5f0fa] text-[#582c83] border-[#582c83]/20",
     tagColor: "text-[#582c83]",
@@ -56,7 +56,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
   floor7: {
     id: "floor7",
     floorLabel: "ชั้น 7",
-    title: "ห้องประชุมชั้น 7",
+    title: "ห้องประชุมอาคารประถมศึกษา ชั้น 7",
     capacity: "ความจุสูงสุด 450 คน",
     badgeColor: "bg-amber-50 text-amber-900 border-amber-300",
     tagColor: "text-amber-800",
@@ -73,8 +73,8 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
   },
   room2205: {
     id: "room2205",
-    floorLabel: "ชั้น 2",
-    title: "ห้องประชุม 2205",
+    floorLabel: "OWL",
+    title: "ห้องประชุม OWL: One World Library",
     capacity: "ความจุสูงสุด 60 คน",
     badgeColor: "bg-emerald-50 text-emerald-900 border-emerald-300",
     tagColor: "text-emerald-800",
@@ -87,7 +87,33 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     ],
     layouts: ["Theater (60)", "Classroom (45)", "Cluster (36)", "U-Shape (30)", "Boardroom (30)", "Hollow Square (30)"],
     imageSrc: "/images/room-2205.jpg",
-    imageAlt: "ภาพบรรยากาศห้องประชุม 2205 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+    imageAlt: "ภาพบรรยากาศห้องประชุม OWL มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+  },
+  aviation4: {
+    id: "aviation4",
+    floorLabel: "ชั้น 4",
+    title: "ห้องประชุมอาคารปฏิบัติการการบริการการบิน ชั้น 4",
+    capacity: "ความจุสูงสุด 40 คน",
+    badgeColor: "bg-sky-50 text-sky-900 border-sky-300",
+    tagColor: "text-sky-800",
+    description: "ห้องประชุมแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เหมาะสำหรับการประชุมหารือ ผู้บริหาร และกลุ่มขนาดเล็ก",
+    features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
+    layouts: ["Boardroom (40)"],
+    imageSrc: "/images/room-aviation4.jpg",
+    imageAlt: "ภาพบรรยากาศห้องประชุมอาคารปฏิบัติการการบริการการบิน ชั้น 4 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+  },
+  teak: {
+    id: "teak",
+    floorLabel: "ไม้สัก",
+    title: "ห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ",
+    capacity: "ความจุสูงสุด 30 คน",
+    badgeColor: "bg-orange-50 text-orange-900 border-orange-300",
+    tagColor: "text-orange-800",
+    description: "ห้องประชุมแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เหมาะสำหรับการประชุมหารือและกลุ่มขนาดเล็ก",
+    features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
+    layouts: ["Boardroom (30)"],
+    imageSrc: "/images/room-teak.webp",
+    imageAlt: "ภาพบรรยากาศห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
 };
 
@@ -114,6 +140,7 @@ export default function HomePage() {
           {/* Room Banner Preview + Switcher (below image so tabs never cover photo/banners) */}
           <div className="relative">
             <div className="relative w-full overflow-hidden aspect-[16/9] bg-[#f8f8fc]">
+              {currentRoom.imageSrc ? (
               <Image
                 key={currentRoom.id}
                 src={currentRoom.imageSrc}
@@ -123,6 +150,9 @@ export default function HomePage() {
                 priority
                 sizes="(max-width: 1024px) 100vw, 680px"
               />
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[#582c83]"><Building className="w-12 h-12" aria-hidden="true" /><span className="text-sm font-bold px-4 text-center">{currentRoom.title}</span></div>
+              )}
 
               {/* Top Bar on Image: Location Badge & Status */}
               <div className="absolute top-3 left-3 right-3 sm:top-3.5 sm:left-3.5 sm:right-3.5 flex items-center justify-between gap-2">
@@ -139,28 +169,17 @@ export default function HomePage() {
 
             {/* Room Tabs Switcher: stacked cleanly under image on all screen sizes */}
             <div className="px-3 py-2.5 bg-[#f8f8fc] border-b border-[#e4e2ea] flex items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#efecf4] rounded-xl border border-[#e4e2ea] w-full sm:w-auto max-w-full">
-                {(
-                  [
-                    { id: "floor7", label: "ห้องประชุมชั้น 7 (450 คน)" },
-                    { id: "floor2", label: "ห้องประชุมชั้น 2 (250 คน)" },
-                    { id: "room2205", label: "ห้องประชุม 2205 (60 คน)" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveRoom(tab.id)}
-                    className={`grow shrink-0 sm:grow-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors touch-target text-center whitespace-nowrap ${
-                      activeRoom === tab.id
-                        ? "bg-white text-[#582c83] shadow-sm"
-                        : "text-[#52525b] hover:text-[#18181b]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
+              <label htmlFor="room-select" className="sr-only">เลือกห้องประชุม</label>
+              <select
+                id="room-select"
+                value={activeRoom}
+                onChange={(e) => setActiveRoom(e.target.value as RoomId)}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#e4e2ea] bg-white text-[#18181b] text-sm font-bold touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+              >
+                {ROOM_LIST.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name} ({r.capacity} คน)</option>
                 ))}
-              </div>
+              </select>
             </div>
           </div>
 
@@ -252,12 +271,14 @@ export default function HomePage() {
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 flex flex-col gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#582c83]">
                   <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>3 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
+                  <span>5 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
-                  <li>• ชั้น 2: สัมมนา อบรม กิจกรรมพิธีการ 250 ท่าน</li>
-                  <li>• ชั้น 7: ประชุมวิชาการขนาดใหญ่ 450 ท่าน</li>
-                  <li>• ห้อง 2205: ประชุม หารือ ขนาดเล็ก 60 ท่าน</li>
+                  <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา อบรม กิจกรรมพิธีการ 250 ท่าน</li>
+                  <li>• อาคารประถมศึกษา ชั้น 7: ประชุมวิชาการขนาดใหญ่ 450 ท่าน</li>
+                  <li>• OWL: ประชุม หารือ ขนาดเล็ก 60 ท่าน</li>
+                  <li>• อาคารการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
+                  <li>• ห้องไม้สัก (Boardroom): 30 ท่าน</li>
                 </ul>
               </div>
 

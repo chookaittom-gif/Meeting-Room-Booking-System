@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem } from "@/lib/types";
+import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST } from "@/lib/types";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
 import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { EmailPaymentSettingsCard } from "@/app/components/EmailPaymentSettingsCard";
@@ -724,9 +724,9 @@ export default function AdminDashboardPage() {
             className="flex-1 sm:flex-initial w-full sm:w-auto px-3 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-xs touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-medium shadow-2xs"
           >
             <option value="all">ทุกห้อง</option>
-            <option value="floor2">ห้องประชุมชั้น 2</option>
-            <option value="floor7">ห้องประชุมชั้น 7</option>
-            <option value="room2205">ห้องประชุม 2205</option>
+            {ROOM_LIST.map((r) => (
+              <option key={r.id} value={r.id}>{r.name}</option>
+            ))}
           </select>
         </div>
       </div>

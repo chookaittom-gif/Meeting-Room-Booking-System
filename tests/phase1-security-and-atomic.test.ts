@@ -29,13 +29,13 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
   // -------------------------------------------------------------
   it('1.1 should run migration and seed rooms and admins', async () => {
     const rooms = await db.prepare('SELECT * FROM rooms ORDER BY id ASC').all();
-    expect(rooms.results).toHaveLength(3);
-    expect(rooms.results[0].id).toBe('floor2');
-    expect(rooms.results[0].capacity_max).toBe(250);
-    expect(rooms.results[1].id).toBe('floor7');
-    expect(rooms.results[1].capacity_max).toBe(450);
-    expect(rooms.results[2].id).toBe('room2205');
-    expect(rooms.results[2].capacity_max).toBe(60);
+    expect(rooms.results).toHaveLength(5);
+    expect(rooms.results[1].id).toBe('floor2');
+    expect(rooms.results[1].capacity_max).toBe(250);
+    expect(rooms.results[2].id).toBe('floor7');
+    expect(rooms.results[2].capacity_max).toBe(450);
+    expect(rooms.results[3].id).toBe('room2205');
+    expect(rooms.results[3].capacity_max).toBe(60);
 
     const admins = await db.prepare('SELECT username, display_name FROM admins ORDER BY username ASC').all();
     expect(admins.results).toHaveLength(3);

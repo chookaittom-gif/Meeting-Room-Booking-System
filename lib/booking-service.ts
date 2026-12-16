@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout } from './types';
 import { getEffectiveFoodCatalog } from './food-catalog';
 import { getEffectiveRoomFeeCatalog } from './room-fees';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
@@ -98,6 +98,10 @@ function validateShape(payload: CreateBookingPayload) {
   }
   if (!TABLE_LAYOUTS.includes(payload.table_layout)) {
     throw new ValidationError('รูปแบบผังโต๊ะไม่ถูกต้อง');
+  }
+  const fixedLayout = getRoomFixedLayout(payload.room_id);
+  if (fixedLayout && payload.table_layout !== fixedLayout) {
+    throw new ValidationError('ห้องนี้จัดได้เฉพาะรูปแบบ Boardroom เท่านั้น');
   }
   if (!MEETING_TYPES.includes(payload.meeting_type)) {
     throw new ValidationError('ประเภทงานไม่ถูกต้อง');

@@ -37,9 +37,11 @@ export interface BookingWithDetails {
 }
 
 export const ROOM_NAMES: Record<string, string> = {
-  floor2: "ห้องประชุมชั้น 2 (อาคารปฏิบัติการอาหารนานาชาติ)",
-  floor7: "ห้องประชุมชั้น 7 (อาคารประถมศึกษา)",
-  room2205: "ห้องประชุม 2205 (อาคาร 2)",
+  floor2: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2",
+  floor7: "ห้องประชุมอาคารประถมศึกษา ชั้น 7",
+  room2205: "ห้องประชุม OWL: One World Library",
+  aviation4: "ห้องประชุมอาคารปฏิบัติการการบริการการบิน ชั้น 4",
+  teak: "ห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ",
 };
 
 export const TABLE_LAYOUT_NAMES: Record<string, string> = {

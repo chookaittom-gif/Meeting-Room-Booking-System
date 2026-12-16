@@ -8,7 +8,7 @@ import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -207,6 +207,12 @@ function BookingWizardContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, urlType, urlRoom]);
 
+  const fixedLayout = getRoomFixedLayout(formData.room_id);
+  useEffect(() => {
+    if (isLoaded && fixedLayout && formData.table_layout !== fixedLayout) updateFormData({ table_layout: fixedLayout });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, fixedLayout, formData.table_layout]);
+
   const selectBookingOrgType = (nextType: "internal" | "external") => {
     if (nextType === "internal") {
       updateFormData({ meeting_type: "internal", wants_invoice: false });
@@ -286,7 +292,7 @@ function BookingWizardContent() {
   const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
   const hasWeekend = spansWeekend(formData.booking_date, bookingDays > 1 ? formData.end_date : formData.booking_date);
   const isInternal = formData.meeting_type === "internal";
-  const wantsInvoice = formData.wants_invoice && !isInternal; // free internal meetings need no invoice
+  const wantsInvoice = false; // invoice details are collected on /pay after approval
   const holdStartTime = formData.setup_time || formData.start_time; // the room is held from setup time
   // Epoch the room is held from for a given event day (setup may be 1-2 calendar days earlier)
   const holdStartEpoch = (eventDate: string) =>
@@ -1229,7 +1235,10 @@ function BookingWizardContent() {
                   </label>
                   <select
                     value={formData.room_id}
-                    onChange={(e) => updateFormData({ room_id: e.target.value })}
+                    onChange={(e) => {
+                      const fl = getRoomFixedLayout(e.target.value);
+                      updateFormData({ room_id: e.target.value, ...(fl ? { table_layout: fl } : {}) });
+                    }}
                     aria-required="true"
                     className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                   >
@@ -1289,67 +1298,7 @@ function BookingWizardContent() {
                 )}
               </div>
 
-              {/* ใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน (งานที่มีค่าใช้จ่ายเท่านั้น) */}
-              {!isInternal && (
-                <div className="sm:col-span-2 space-y-3">
-                  <label className="flex items-center gap-2.5 cursor-pointer touch-target">
-                    <input
-                      type="checkbox"
-                      checked={formData.wants_invoice}
-                      onChange={(e) =>
-                        updateFormData({
-                          wants_invoice: e.target.checked,
-                          ...(e.target.checked && !formData.invoice_name ? { invoice_name: formData.organization_name } : {}),
-                        })
-                      }
-                      className="w-5 h-5 accent-[#582c83]"
-                    />
-                    <span className="text-xs sm:text-sm font-bold text-[#1e1e24]">ต้องการใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน</span>
-                  </label>
-                  {formData.wants_invoice && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd]">
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-bold text-[#1e1e24]">ชื่อสำหรับออกใบเสร็จ <span className="text-red-500">*</span></label>
-                        <input type="text" maxLength={200} value={formData.invoice_name} onChange={(e) => updateFormData({ invoice_name: e.target.value })} aria-required="true" className={INPUT_CLS} />
-                      </div>
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-bold text-[#1e1e24]">ที่อยู่ <span className="text-red-500">*</span></label>
-                        <textarea rows={2} maxLength={500} value={formData.invoice_address} onChange={(e) => updateFormData({ invoice_address: e.target.value })} aria-required="true" className={INPUT_CLS} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-[#1e1e24]">เลขประจำตัวผู้เสียภาษี (13 หลัก) <span className="text-red-500">*</span></label>
-                        <input type="text" inputMode="numeric" maxLength={13} placeholder="0000000000000" value={formData.invoice_tax_id} onChange={(e) => updateFormData({ invoice_tax_id: e.target.value.replace(/\D/g, "") })} aria-required="true" className={INPUT_CLS} />
-                      </div>
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <span id="invoice-branch-label" className="text-xs font-bold text-[#1e1e24]">สาขา <span className="text-red-500">*</span></span>
-                        <div role="radiogroup" aria-labelledby="invoice-branch-label" aria-required="true" className="flex flex-wrap gap-x-5 gap-y-2">
-                          {([
-                            ["head", "สำนักงานใหญ่"],
-                            ["branch", "สาขา"],
-                            ["none", "ไม่มีสาขา (เช่น หน่วยงานราชการ)"],
-                          ] as [InvoiceBranchType, string][]).map(([value, label]) => (
-                            <label key={value} className="flex items-center gap-2 min-h-[44px] cursor-pointer text-xs sm:text-sm text-[#1e1e24]">
-                              <input
-                                type="radio"
-                                name="invoice_branch_type"
-                                value={value}
-                                checked={formData.invoice_branch_type === value}
-                                onChange={() => updateFormData({ invoice_branch_type: value, invoice_branch: "" })}
-                                className="w-5 h-5 accent-[#582c83]"
-                              />
-                              {label}
-                            </label>
-                          ))}
-                        </div>
-                        <p className="text-[11px] text-[#6b6b76]">หากไม่ทราบหรือไม่มีสาขา ให้เลือก &quot;ไม่มีสาขา&quot;</p>
-                        {formData.invoice_branch_type === "branch" && (
-                          <input type="text" maxLength={50} placeholder="เลขสาขา เช่น 00001" value={formData.invoice_branch} onChange={(e) => updateFormData({ invoice_branch: e.target.value })} aria-label="เลขสาขา" aria-required="true" className={INPUT_CLS} />
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+              {!isInternal && (<p className="sm:col-span-2 text-xs text-[#595963]">ต้องการใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน? ระบุได้ตอนแจ้งโอนเงินหลังการอนุมัติการจอง</p>)}
 
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
@@ -1631,8 +1580,9 @@ function BookingWizardContent() {
               <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                 รูปแบบโต๊ะและเก้าอี้ <span className="text-red-500">*</span>
               </label>
+              {fixedLayout && (<p className="text-xs font-medium text-[#582c83]">ห้องนี้จัดได้เฉพาะรูปแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เท่านั้น</p>)}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {TABLE_LAYOUT_CATALOG.map((item) => {
+                {TABLE_LAYOUT_CATALOG.filter((item) => !fixedLayout || item.id === fixedLayout).map((item) => {
                   const cap = getLayoutCapacity(formData.room_id, item.id);
                   const overCap = cap !== undefined && formData.attendees_count > cap;
                   const selected = formData.table_layout === item.id;
