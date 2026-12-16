@@ -1298,8 +1298,6 @@ function BookingWizardContent() {
                 )}
               </div>
 
-              {!isInternal && (<p className="sm:col-span-2 text-xs text-[#595963]">ต้องการใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน? ระบุได้ตอนแจ้งโอนเงินหลังการอนุมัติการจอง</p>)}
-
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   จำนวนผู้เข้าร่วม (คน) <span className="text-red-500">*</span>
