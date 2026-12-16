@@ -181,7 +181,7 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('เวลาจองขั้นต่ำต้องไม่น้อยกว่า 2 ชั่วโมง');
   }
 
-  // Allowed booking window: 06:00 - 19:00 Bangkok time (UTC+7), same day.
+  // Allowed booking window: same day Bangkok time (UTC+7), no 06:00-19:00 cutoff.
   // Outside 08:30 - 16:30 is "นอกเวลาราชการ" (flagged, staff decide on approval).
   const startLocal = getBangkokHour(payload.starts_at);
   const endLocal = getBangkokHour(payload.ends_at);
@@ -189,8 +189,8 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
   const startMins = startLocal.hour * 60 + startLocal.minute;
   const endMins = endLocal.hour * 60 + endLocal.minute;
 
-  if (startMins < 6 * 60 || endMins > 19 * 60 || endMins <= startMins || duration >= 86400) {
-    throw new ValidationError('เลือกเวลาได้ระหว่าง 06:00 – 19:00 น. และต้องเริ่มและสิ้นสุดภายในวันเดียวกัน');
+  if (endMins <= startMins || duration >= 86400) {
+    throw new ValidationError('เวลาเริ่มและสิ้นสุดต้องอยู่ภายในวันเดียวกัน และเวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น');
   }
 
   const days = payload.days ?? 1;
@@ -274,12 +274,10 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
   if (payload.setup_starts_at !== undefined && payload.setup_starts_at !== null) {
     const setup = payload.setup_starts_at;
     const lead = payload.starts_at - setup;
-    const { hour, minute } = getBangkokHour(setup);
-    const setupMins = hour * 60 + minute;
     const bkkDay = (t: number) => Math.floor((t + 7 * 3600) / 86400); // Bangkok calendar day index
     const daysBefore = bkkDay(payload.starts_at) - bkkDay(setup);
-    if (!Number.isInteger(setup) || lead <= 0 || daysBefore > MAX_SETUP_DAYS_BEFORE || setupMins < 6 * 60 || setupMins >= 19 * 60) {
-      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 ถึงก่อน 19:00 น.');
+    if (!Number.isInteger(setup) || lead <= 0 || daysBefore > MAX_SETUP_DAYS_BEFORE) {
+      throw new ValidationError('เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม และไม่เกิน 2 วันก่อนวันจัดงาน');
     }
     // Same 5-min grace as starts_at: a past setup time would block against bookings already over.
     if (setup < Math.floor(Date.now() / 1000) - 300) {

@@ -303,36 +303,49 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(ok.booking.attendees_count).toBe(60);
   });
 
-  it('4.7 should reject bookings outside 06:00 – 19:00 but allow overtime past 16:30', async () => {
-    // 05:00 Bangkok = 22:00 UTC (starts before 06:00)
+  it('4.7 should allow early/late same-day bookings without 06:00 – 19:00 cutoff, and reject crossing midnight', async () => {
+    // 05:00 - 07:00 Bangkok (early morning before 06:00 is now allowed)
     const earlyDate = new Date();
     earlyDate.setUTCDate(earlyDate.getUTCDate() + 2);
     earlyDate.setUTCHours(22, 0, 0, 0);
     const earlyStart = Math.floor(earlyDate.getTime() / 1000);
 
-    await expect(
-      createBookingAtomic(db, makeValidPayload({
-        request_key: 'early-key',
-        starts_at: earlyStart,
-        ends_at: earlyStart + 7200, // 07:00 Bangkok
-      }))
-    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 19:00 น.');
+    const earlyOk = await createBookingAtomic(db, makeValidPayload({
+      request_key: 'early-key',
+      starts_at: earlyStart,
+      ends_at: earlyStart + 7200, // 07:00 Bangkok
+    }));
+    expect(earlyOk.booking.status).toBe('pending');
 
-    // 20:30 - 22:30 Bangkok (ends after 19:00)
+    // 20:30 - 22:30 Bangkok (late evening after 19:00 is now allowed)
     const lateDate = new Date();
     lateDate.setUTCDate(lateDate.getUTCDate() + 2);
     lateDate.setUTCHours(13, 30, 0, 0);
     const lateStart = Math.floor(lateDate.getTime() / 1000);
 
+    const lateOk = await createBookingAtomic(db, makeValidPayload({
+      request_key: 'late-key',
+      starts_at: lateStart,
+      ends_at: lateStart + 7200, // 22:30 Bangkok
+    }));
+    expect(lateOk.booking.status).toBe('pending');
+
+    // 22:30 - 00:30 Bangkok (crosses midnight into next calendar day -> still rejected)
+    const crossDate = new Date();
+    crossDate.setUTCDate(crossDate.getUTCDate() + 2);
+    crossDate.setUTCHours(15, 30, 0, 0);
+    const crossStart = Math.floor(crossDate.getTime() / 1000);
+
     await expect(
       createBookingAtomic(db, makeValidPayload({
-        request_key: 'late-key',
-        starts_at: lateStart,
-        ends_at: lateStart + 7200, // 22:30 Bangkok
+        request_key: 'cross-midnight-key',
+        room_id: 'floor7',
+        starts_at: crossStart,
+        ends_at: crossStart + 7200,
       }))
-    ).rejects.toThrow('เลือกเวลาได้ระหว่าง 06:00 – 19:00 น.');
+    ).rejects.toThrow('เวลาเริ่มและสิ้นสุดต้องอยู่ภายในวันเดียวกัน');
 
-    // 15:00 - 17:00 Bangkok: overtime (after 16:30) is now allowed
+    // 15:00 - 17:00 Bangkok: overtime (after 16:30) is allowed
     const otDate = new Date();
     otDate.setUTCDate(otDate.getUTCDate() + 2);
     otDate.setUTCHours(8, 0, 0, 0);

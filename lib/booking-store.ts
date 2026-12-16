@@ -57,6 +57,7 @@ export interface BookingFormData {
   vip_seats: number;
   equipment_items: string[];
   equipment_quantities?: Record<string, number>;
+  wifi_accounts_custom?: boolean;
   equipment_other: string;
   equipment_notes: string;
   layout_images: LayoutImageAttachment[];
@@ -138,7 +139,8 @@ export function getDefaultFormData(): BookingFormData {
     vvip_seats: 0,
     vip_seats: 0,
     equipment_items: [],
-    equipment_quantities: { projector: 1, microphone: 1, computer: 1, name_plates: 10 },
+    equipment_quantities: {},
+    wifi_accounts_custom: false,
     equipment_other: "",
     equipment_notes: "",
     layout_images: [],
@@ -239,17 +241,10 @@ export interface EquipmentOption {
 }
 
 export const EQUIPMENT_OPTIONS: EquipmentOption[] = [
-  { id: "projector", name: "โปรเจ็คเตอร์", label: "โปรเจ็คเตอร์ (Projector)", hasQty: true },
-  { id: "microphone", name: "ไมโครโฟน", label: "ไมโครโฟน (Microphone)", hasQty: true },
+  { id: "projector", name: "โปรเจ็คเตอร์", label: "โปรเจ็คเตอร์ (Projector)", hasQty: false },
   { id: "sound_system", name: "เครื่องเสียง", label: "เครื่องเสียง (Sound System)", hasQty: false },
-  { id: "computer", name: "คอมพิวเตอร์", label: "คอมพิวเตอร์ (Computer)", hasQty: true },
-  { id: "wifi", name: "Wi-Fi", label: "Wi-Fi อินเทอร์เน็ต", hasQty: false, unit: "บัญชี" },
-  // Ceremony equipment
+  { id: "computer", name: "คอมพิวเตอร์", label: "คอมพิวเตอร์ (Computer)", hasQty: false },
   { id: "podium", name: "แท่นบรรยาย", label: "แท่นบรรยาย (Podium)", hasQty: false },
-  { id: "stage", name: "เวที", label: "เวที (Stage)", hasQty: false },
-  { id: "backdrop", name: "ฉากหลัง/Backdrop", label: "ฉากหลัง/Backdrop", hasQty: false },
-  { id: "name_plates", name: "ป้ายชื่อตั้งโต๊ะ", label: "ป้ายชื่อตั้งโต๊ะ (Name plates)", hasQty: true },
-  { id: "livestream", name: "ไลฟ์สตรีม", label: "ไลฟ์สตรีม (Live streaming)", hasQty: false },
 ];
 
 export function formatEquipmentItems(
@@ -257,20 +252,17 @@ export function formatEquipmentItems(
   quantities?: Record<string, number>
 ): string[] {
   return (items || []).map((val) => {
+    if (val === "wifi" || val === "Wi-Fi" || val === "Wi-Fi อินเทอร์เน็ต" || val.startsWith("Wi-Fi")) {
+      const rawQty = quantities?.wifi;
+      if (typeof rawQty === "number" && Number.isFinite(rawQty) && rawQty >= 1) {
+        return `Wi-Fi (${Math.floor(rawQty)} บัญชี)`;
+      }
+      return "Wi-Fi";
+    }
     const opt = EQUIPMENT_OPTIONS.find(
       (o) => o.id === val || o.label === val || o.name === val || val.startsWith(o.name)
     );
     if (!opt) return val;
-    if (opt.hasQty) {
-      const qty = Math.max(1, quantities?.[opt.id] ?? 1);
-      return `${opt.name} (${qty})`;
-    }
-    if (opt.unit) {
-      const rawQty = quantities?.[opt.id];
-      if (typeof rawQty === "number" && Number.isFinite(rawQty) && rawQty >= 1) {
-        return `${opt.name} (${Math.floor(rawQty)} ${opt.unit})`;
-      }
-    }
     return opt.name;
   });
 }

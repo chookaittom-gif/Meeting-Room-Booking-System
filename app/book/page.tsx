@@ -24,9 +24,9 @@ const STEPS = [
 const INPUT_CLS =
   "w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target shadow-2xs";
 
-// Selectable times: every 30 minutes from 06:00 to 19:00 (24-hour, regardless of device language)
-const TIME_SLOTS: string[] = Array.from({ length: 27 }, (_, i) => {
-  const mins = 6 * 60 + i * 30;
+// Selectable snack-serving times: every 30 minutes across the day (24-hour, regardless of device language)
+const TIME_SLOTS: string[] = Array.from({ length: 48 }, (_, i) => {
+  const mins = i * 30;
   return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 });
 
@@ -284,6 +284,17 @@ function BookingWizardContent() {
   const holdStartEpoch = (eventDate: string) =>
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
+  const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+  const effectiveWifiAccounts = formData.wifi_accounts_custom
+    ? Math.max(0, Math.floor(Number(formData.equipment_quantities?.wifi ?? 0)))
+    : totalPeople;
+  const activeEquipmentIds = (formData.equipment_items || []).filter((val) =>
+    EQUIPMENT_OPTIONS.some((o) => o.id === val || o.label === val || o.name === val || val.startsWith(o.name))
+  );
+  const formattedEquipmentList = formatEquipmentItems(
+    effectiveWifiAccounts >= 1 ? [...activeEquipmentIds, "wifi"] : activeEquipmentIds,
+    effectiveWifiAccounts >= 1 ? { wifi: effectiveWifiAccounts } : {}
+  );
   // Setup day choices: event day, or up to 2 days earlier, but never a day that has already passed (Bangkok)
   const todayBkk = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const setupDayOptions = Array.from({ length: MAX_SETUP_DAYS_BEFORE + 1 }, (_, n) => n).filter(
@@ -297,17 +308,19 @@ function BookingWizardContent() {
   const sMin = toMins(formData.start_time);
   const eMin = toMins(formData.end_time);
   const setMin = toMins(formData.setup_time);
-  const startErr = sMin < 6 * 60 || sMin >= 19 * 60 ? "เริ่มได้ตั้งแต่ 06:00 ถึงก่อน 19:00 น." : null;
-  const endErr =
-    eMin > 19 * 60 ? "สิ้นสุดได้ไม่เกิน 19:00 น."
-    : eMin <= sMin ? "ต้องมากกว่าเวลาเริ่มต้น"
-    : eMin - sMin < 120 ? "จองขั้นต่ำ 2 ชั่วโมง"
-    : null;
+  const startErr = Number.isNaN(sMin) ? "กรุณาระบุเวลาเริ่มต้น" : null;
+  const endErr = Number.isNaN(eMin)
+    ? "กรุณาระบุเวลาสิ้นสุด"
+    : eMin <= sMin
+      ? "ต้องมากกว่าเวลาเริ่มต้น"
+      : eMin - sMin < 120
+        ? "จองขั้นต่ำ 2 ชั่วโมง"
+        : null;
   const setupErr = !formData.setup_time
     ? null
-    : setMin < 6 * 60 || setMin >= 19 * 60 ? "เลือกได้ตั้งแต่ 06:00 ถึงก่อน 19:00 น."
-    : formData.setup_days_before === 0 && setMin >= sMin ? "วันจัดงานต้องเข้าก่อนเวลาเริ่มต้น หรือเลือกวันก่อนวันจัดงาน"
-    : null;
+    : formData.setup_days_before === 0 && setMin >= sMin
+      ? "วันจัดงานต้องเข้าก่อนเวลาเริ่มต้น หรือเลือกวันก่อนวันจัดงาน"
+      : null;
   const onlineUrl = formData.online_url.trim();
   const onlineUrlErr = formData.online_platform && onlineUrl && !isValidMeetingUrl(onlineUrl)
     ? "ลิงก์ต้องขึ้นต้นด้วย https:// เช่น https://zoom.us/j/123456789"
@@ -325,7 +338,7 @@ function BookingWizardContent() {
       n === 0
         ? [60, 120].map((d) => {
             const m = sMin - d;
-            const time = Number.isNaN(m) || m < 6 * 60 ? "" : minsToTime(m);
+            const time = Number.isNaN(m) || m < 0 ? "" : minsToTime(m);
             return {
               value: `0|${time}`,
               label: `ก่อนเริ่ม ${d / 60} ชม.${time ? ` (${time})` : ""}`,
@@ -517,10 +530,6 @@ function BookingWizardContent() {
         setErrorMsg("ระยะเวลาการจองขั้นต่ำต้องไม่น้อยกว่า 2 ชั่วโมง");
         return false;
       }
-      if (startMins < 6 * 60 || endMins > 19 * 60) {
-        setErrorMsg("เลือกเวลาได้ระหว่าง 06:00 – 19:00 น.");
-        return false;
-      }
       if (formData.setup_time) {
         const [sh, sm] = formData.setup_time.split(":").map(Number);
         const setupMins = sh * 60 + sm;
@@ -531,9 +540,9 @@ function BookingWizardContent() {
         }
         if (
           !Number.isInteger(daysBefore) || daysBefore < 0 || daysBefore > MAX_SETUP_DAYS_BEFORE ||
-          setupMins < 6 * 60 || setupMins >= 19 * 60 || (daysBefore === 0 && setupMins >= startMins)
+          (daysBefore === 0 && setupMins >= startMins)
         ) {
-          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม ไม่เกิน 2 วันก่อนวันจัดงาน และอยู่ในช่วง 06:00 ถึงก่อน 19:00 น.");
+          setErrorMsg("เวลาเข้าจัดเตรียมต้องอยู่ก่อนเวลาเริ่ม และไม่เกิน 2 วันก่อนวันจัดงาน");
           return false;
         }
       }
@@ -563,16 +572,6 @@ function BookingWizardContent() {
       if (formData.attendees_count > maxCapacity) {
         setErrorMsg(`จำนวนผู้เข้าร่วม (${formData.attendees_count} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
-      }
-      const isWifiChecked = (formData.equipment_items || []).some(
-        (x) => x === "wifi" || x === "Wi-Fi อินเทอร์เน็ต" || x === "Wi-Fi" || x.startsWith("Wi-Fi")
-      );
-      if (isWifiChecked) {
-        const wifiQty = formData.equipment_quantities?.wifi;
-        if (typeof wifiQty !== "number" || !Number.isInteger(wifiQty) || wifiQty < 1) {
-          setErrorMsg("กรุณาระบุจำนวนบัญชี/รหัส Wi-Fi ที่ต้องการ (อย่างน้อย 1 บัญชี)");
-          return false;
-        }
       }
     }
 
@@ -813,9 +812,9 @@ function BookingWizardContent() {
       vvip_seats: Number(formData.vvip_seats || 0),
       vip_seats: Number(formData.vip_seats || 0),
       equipment_needed: JSON.stringify({
-        items: formatEquipmentItems(formData.equipment_items || [], formData.equipment_quantities),
-        other: (formData.equipment_other || "").trim(),
-        notes: (formData.equipment_notes || "").trim(),
+        items: formattedEquipmentList,
+        other: "",
+        notes: "",
       }),
       starts_at: startsAt,
       ends_at: endsAt,
@@ -1269,7 +1268,7 @@ function BookingWizardContent() {
                       <p className="text-lg font-black text-[#1e1e24]">
                         {roomDailyFee.toLocaleString()} <span className="text-xs font-bold text-[#595963]">บาท/วัน</span>
                       </p>
-                      <p className="text-xs text-[#6b6b75] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ (06:00 – 19:00 น.) คิดราคาเดียวกัน</p>
+                      <p className="text-xs text-[#6b6b75] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ คิดราคาเดียวกัน</p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
                       <span className="text-xs text-amber-900 font-medium">เงินประกันการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
@@ -1503,8 +1502,7 @@ function BookingWizardContent() {
                   <TimeInput
                     value={formData.start_time}
                     onChange={(t) => updateFormData({ start_time: t })}
-                    ariaLabel="เวลาเริ่มต้น (06:00–19:00 น. เช่น 09:15)"
-                    maxMins={19 * 60 - 1}
+                    ariaLabel="เวลาเริ่มต้น (เช่น 09:15)"
                     invalid={!!startErr}
                     errorId="start-time-error"
                   />
@@ -1518,8 +1516,7 @@ function BookingWizardContent() {
                   <TimeInput
                     value={formData.end_time}
                     onChange={(t) => updateFormData({ end_time: t })}
-                    ariaLabel="เวลาสิ้นสุด (ไม่เกิน 19:00 น. เช่น 11:45)"
-                    maxMins={19 * 60}
+                    ariaLabel="เวลาสิ้นสุด (เช่น 11:45)"
                     invalid={!!endErr}
                     errorId="end-time-error"
                   />
@@ -1527,7 +1524,7 @@ function BookingWizardContent() {
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เวลาราชการ 08:30 – 16:30 น. (จองได้ตั้งแต่ 06:00 แต่เวลาเลิกต้องไม่เกิน 19:00 น. พิมพ์เวลา เช่น 09:15 หรือ 14:30 •จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เวลาราชการ 08:30 – 16:30 น. (พิมพ์เวลา เช่น 09:15 หรือ 14:30 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
                 </p>
                 {liveClash && (
                   <p className="col-span-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-semibold" role="alert">
@@ -1589,10 +1586,9 @@ function BookingWizardContent() {
                       <TimeInput
                         value={formData.setup_time}
                         onChange={(t) => updateFormData({ setup_time: t })}
-                        ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม (06:00–19:00 น. เช่น 07:30)"
+                        ariaLabel="เวลาเข้าจัดเตรียม/ซ้อม (เช่น 07:30)"
                         placeholder="เช่น 07:30"
                         allowEmpty
-                        maxMins={19 * 60 - 1}
                         invalid={!!setupErr}
                         errorId="setup-time-error"
                       />
@@ -1602,7 +1598,7 @@ function BookingWizardContent() {
                   <p className="text-xs text-[#595963] text-pretty">
                     {formData.setup_days_before === 0
                       ? `วันจัดงานเข้าได้ก่อน ${formData.start_time} น. เท่านั้น (เวลาหลังจากนั้นให้เลือกวันก่อนวันจัดงาน)`
-                      : "เข้าได้ 06:00 ถึงก่อน 19:00 น. ของวันที่เลือก"}{" "}
+                      : "เข้าได้ตลอดวันของวันที่เลือก"}{" "}
                     ห้องถูกกันไว้ตั้งแต่เวลานี้ ไม่คิดค่าบริการเพิ่ม
                   </p>
                 </div>
@@ -1758,243 +1754,137 @@ function BookingWizardContent() {
 
               {/* Equipment Grid: 2 Columns */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {(() => {
-                  const wifiIndex = EQUIPMENT_OPTIONS.findIndex((opt) => opt.id === "wifi");
-                  const wifiRowEndIndex =
-                    wifiIndex >= 0 ? (wifiIndex % 2 === 0 ? wifiIndex + 1 : wifiIndex) : -1;
-
-                  return EQUIPMENT_OPTIONS.map((item, idx) => {
-                    const isChecked = (formData.equipment_items || []).some(
-                      (x) => x === item.id || x === item.label || x === item.name || x.startsWith(item.name)
+                {EQUIPMENT_OPTIONS.map((item) => {
+                  const isChecked = (formData.equipment_items || []).some(
+                    (x) => x === item.id || x === item.label || x === item.name || x.startsWith(item.name)
+                  );
+                  const toggleItem = (checked: boolean) => {
+                    const current = formData.equipment_items || [];
+                    const cleaned = current.filter(
+                      (x) =>
+                        x !== item.id &&
+                        x !== item.label &&
+                        x !== item.name &&
+                        !x.startsWith(item.name) &&
+                        EQUIPMENT_OPTIONS.some(
+                          (o) => o.id === x || o.label === x || o.name === x || x.startsWith(o.name)
+                        )
                     );
-                    const qty = Math.max(1, formData.equipment_quantities?.[item.id] ?? 1);
-                    const desktopOrderCls =
-                      wifiRowEndIndex >= 0 && idx > wifiRowEndIndex ? "sm:order-2" : "";
+                    const updated = checked ? [...cleaned, item.id] : cleaned;
+                    updateFormData({ equipment_items: updated });
+                  };
 
-                    const toggleItem = (checked: boolean) => {
-                      const current = formData.equipment_items || [];
-                      const updated = checked
-                        ? [...current.filter((x) => x !== item.id && x !== item.label && x !== item.name && !x.startsWith(item.name)), item.id]
-                        : current.filter((x) => x !== item.id && x !== item.label && x !== item.name && !x.startsWith(item.name));
-                      if (!checked && item.id === "wifi") {
-                        const nextQuantities = { ...(formData.equipment_quantities || {}) };
-                        delete nextQuantities.wifi;
-                        updateFormData({
-                          equipment_items: updated,
-                          equipment_quantities: nextQuantities,
-                        });
-                        return;
-                      }
-                      updateFormData({ equipment_items: updated });
-                    };
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => toggleItem(!isChecked)}
+                      className={`flex items-center gap-2.5 p-3.5 rounded-xl border cursor-pointer transition-colors touch-target ${
+                        isChecked
+                          ? "border-[#582c83] bg-[#f5f0fa] text-[#582c83] font-semibold"
+                          : "border-[#e6e2ea] bg-white text-[#1e1e24] hover:bg-[#faf7fd]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          toggleItem(e.target.checked);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-5 h-5 rounded accent-[#582c83] focus:ring-[#582c83] border-[#e6e2ea] shrink-0"
+                      />
+                      <span className="text-sm">{item.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
 
-                    const setQty = (newQty: number) => {
-                      const validQty = Math.max(1, Math.min(99, Math.floor(newQty) || 1));
-                      updateFormData({
-                        equipment_quantities: {
-                          ...(formData.equipment_quantities || {}),
-                          [item.id]: validQty,
-                        },
-                      });
-                      if (!isChecked) {
-                        toggleItem(true);
-                      }
-                    };
+              {/* Separate Wi-Fi Account Count Section */}
+              {(() => {
+                const displayWifiValue = formData.wifi_accounts_custom
+                  ? typeof formData.equipment_quantities?.wifi === "number"
+                    ? formData.equipment_quantities.wifi
+                    : ""
+                  : totalPeople > 0
+                    ? totalPeople
+                    : "";
+                const isWifiOverPeople = totalPeople > 0 && effectiveWifiAccounts > totalPeople;
+                return (
+                  <div className="p-4 rounded-2xl border border-[#d8c7eb] border-l-4 border-l-[#582c83] bg-[#faf7fd] space-y-2.5">
+                    <div className="space-y-0.5">
+                      <label htmlFor="wifi-account-count" className="block text-xs sm:text-sm font-bold text-[#1e1e24]">
+                        Wi-Fi อินเทอร์เน็ต (จำนวนบัญชี/รหัสที่ต้องการ)
+                      </label>
+                      <p className="text-xs text-[#595963]">
+                        ระบบระบุให้อัตโนมัติเท่ากับจำนวนคนทั้งหมด (ผู้เข้าร่วม + เจ้าหน้าที่ = {totalPeople} คน) สามารถพิมพ์แก้ไข หรือเว้นว่าง/ใส่ 0 หากไม่ต้องการ
+                      </p>
+                    </div>
 
-                    const totalPeople =
-                      item.id === "wifi"
-                        ? (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)
-                        : 0;
-                    const wifiQty = item.id === "wifi" ? formData.equipment_quantities?.wifi : undefined;
-                    const isWifiOverPeople =
-                      item.id === "wifi" &&
-                      typeof wifiQty === "number" &&
-                      wifiQty >= 1 &&
-                      totalPeople > 0 &&
-                      wifiQty > totalPeople;
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="wifi-account-count"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          step={1}
+                          placeholder="0 (ไม่ต้องการ Wi-Fi)"
+                          value={displayWifiValue}
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            const nextQuantities = { ...(formData.equipment_quantities || {}) };
+                            if (raw === "") {
+                              delete nextQuantities.wifi;
+                              updateFormData({
+                                equipment_quantities: nextQuantities,
+                                wifi_accounts_custom: true,
+                              });
+                              return;
+                            }
+                            const parsed = parseInt(raw, 10);
+                            if (!isNaN(parsed) && parsed >= 0) {
+                              nextQuantities.wifi = parsed;
+                              updateFormData({
+                                equipment_quantities: nextQuantities,
+                                wifi_accounts_custom: true,
+                              });
+                            }
+                          }}
+                          className="w-full sm:w-44 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#1e1e24] font-semibold placeholder:font-normal placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm shadow-2xs"
+                        />
+                        <span className="text-xs sm:text-sm font-semibold text-[#595963] shrink-0">บัญชี</span>
+                      </div>
 
-                    return (
-                      <React.Fragment key={item.id}>
-                        <div
-                          onClick={() => toggleItem(!isChecked)}
-                          className={`flex items-center justify-between gap-2 p-3.5 rounded-xl border cursor-pointer transition-colors touch-target ${desktopOrderCls} ${
-                            isChecked
-                              ? "border-[#582c83] bg-[#f5f0fa] text-[#582c83] font-semibold"
-                              : "border-[#e6e2ea] bg-white text-[#1e1e24] hover:bg-[#faf7fd]"
-                          }`}
+                      {formData.wifi_accounts_custom && effectiveWifiAccounts !== totalPeople && totalPeople > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextQuantities = { ...(formData.equipment_quantities || {}) };
+                            delete nextQuantities.wifi;
+                            updateFormData({
+                              equipment_quantities: nextQuantities,
+                              wifi_accounts_custom: false,
+                            });
+                          }}
+                          className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#582c83] hover:bg-[#f5f0fa] text-xs sm:text-sm font-semibold transition-colors cursor-pointer touch-target shrink-0"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                toggleItem(e.target.checked);
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              className="w-5 h-5 rounded accent-[#582c83] focus:ring-[#582c83] border-[#e6e2ea] shrink-0"
-                            />
-                            <span className="text-sm truncate">{item.label}</span>
-                          </div>
+                          ใช้เท่าจำนวนคนทั้งหมด ({totalPeople} คน)
+                        </button>
+                      )}
+                    </div>
 
-                          {item.hasQty && (
-                            <div
-                              className="flex items-center gap-1 shrink-0"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                disabled={!isChecked}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setQty(qty - 1);
-                                }}
-                                className="w-8 h-8 rounded-lg border border-[#e6e2ea] bg-white flex items-center justify-center text-sm font-bold text-[#1e1e24] hover:bg-gray-100 disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all touch-target"
-                                aria-label={`ลดจำนวน ${item.name}`}
-                              >
-                                -
-                              </button>
-                              <input
-                                type="number"
-                                min={1}
-                                max={99}
-                                disabled={!isChecked}
-                                value={isChecked ? qty : ""}
-                                placeholder="1"
-                                onChange={(e) => {
-                                  const val = parseInt(e.target.value, 10);
-                                  if (!isNaN(val)) setQty(val);
-                                  else if (e.target.value === "") {
-                                    updateFormData({
-                                      equipment_quantities: {
-                                        ...(formData.equipment_quantities || {}),
-                                        [item.id]: 1,
-                                      },
-                                    });
-                                  }
-                                }}
-                                aria-label={`จำนวน ${item.name}`}
-                                className="w-11 h-11 text-center text-sm font-bold border border-[#e6e2ea] rounded-lg bg-white text-[#1e1e24] focus:outline-none focus:ring-1 focus:ring-[#582c83] disabled:opacity-40 disabled:bg-gray-50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                              />
-                              <button
-                                type="button"
-                                disabled={!isChecked}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setQty(qty + 1);
-                                }}
-                                className="w-8 h-8 rounded-lg border border-[#e6e2ea] bg-white flex items-center justify-center text-sm font-bold text-[#1e1e24] hover:bg-gray-100 disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all touch-target"
-                                aria-label={`เพิ่มจำนวน ${item.name}`}
-                              >
-                                +
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {item.id === "wifi" && isChecked && (
-                          <div className="sm:col-span-2 sm:order-1 p-3.5 sm:p-4 rounded-xl border border-[#d8c7eb] border-l-4 border-l-[#582c83] bg-[#faf7fd] space-y-2.5">
-                            <div className="space-y-0.5">
-                              <label htmlFor="wifi-account-count" className="block text-xs sm:text-sm font-bold text-[#1e1e24]">
-                                จำนวนบัญชี/รหัส Wi-Fi ที่ต้องการ (บัญชี) <span className="text-red-500">*</span>
-                              </label>
-                              <p className="text-xs text-[#595963]">
-                                ระบุเฉพาะผู้ที่ไม่มีบัญชี Wi-Fi มหาวิทยาลัย (เช่น แขกภายนอก/วิทยากร)
-                              </p>
-                            </div>
-
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                              <input
-                                id="wifi-account-count"
-                                type="number"
-                                inputMode="numeric"
-                                min={1}
-                                step={1}
-                                required
-                                placeholder="ระบุจำนวนบัญชี เช่น 15"
-                                value={typeof wifiQty === "number" && wifiQty >= 1 ? wifiQty : ""}
-                                onChange={(e) => {
-                                  const raw = e.target.value.trim();
-                                  const nextQuantities = { ...(formData.equipment_quantities || {}) };
-                                  if (raw === "") {
-                                    delete nextQuantities.wifi;
-                                    updateFormData({ equipment_quantities: nextQuantities });
-                                    return;
-                                  }
-                                  const parsed = parseInt(raw, 10);
-                                  if (!isNaN(parsed) && parsed >= 1) {
-                                    nextQuantities.wifi = parsed;
-                                    updateFormData({ equipment_quantities: nextQuantities });
-                                    setErrorMsg("");
-                                  }
-                                }}
-                                className="w-full sm:w-48 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#1e1e24] font-semibold placeholder:font-normal placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm shadow-2xs"
-                              />
-
-                              <button
-                                type="button"
-                                disabled={totalPeople <= 0}
-                                onClick={() => {
-                                  if (totalPeople <= 0) return;
-                                  updateFormData({
-                                    equipment_quantities: {
-                                      ...(formData.equipment_quantities || {}),
-                                      wifi: totalPeople,
-                                    },
-                                  });
-                                  setErrorMsg("");
-                                }}
-                                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#582c83] hover:bg-[#f5f0fa] disabled:opacity-40 disabled:pointer-events-none text-xs sm:text-sm font-semibold transition-colors cursor-pointer touch-target shrink-0"
-                              >
-                                ใช้เท่าจำนวนคนทั้งหมด ({totalPeople} คน)
-                              </button>
-                            </div>
-
-                            {isWifiOverPeople && (
-                              <div
-                                role="status"
-                                className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium"
-                              >
-                                จำนวนบัญชีที่ขอ ({wifiQty} บัญชี) มากกว่าจำนวนผู้เข้าร่วมและเจ้าหน้าที่รวม ({totalPeople} คน) — กรุณาตรวจสอบอีกครั้ง (หาก 1 คนใช้หลายอุปกรณ์ สามารถดำเนินการต่อได้)
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </React.Fragment>
-                    );
-                  });
-                })()}
-              </div>
-
-              {/* Other Equipment */}
-              <div className="space-y-1.5 pt-1">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ระบุอุปกรณ์อื่นๆ เพิ่มเติม (ถ้ามี)
-                </label>
-                <input
-                  type="text"
-                  placeholder="เช่น สายต่อ HDMI, พอยเตอร์เลเซอร์, ขาตั้งไมค์เพิ่มเติม"
-                  value={formData.equipment_other || ""}
-                  maxLength={1000}
-                  onChange={(e) => updateFormData({ equipment_other: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                />
-              </div>
-
-              {/* Additional Notes */}
-              <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  หมายเหตุเพิ่มเติม (ถ้ามี)
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="ระบุข้อความหรือคำขอพิเศษเพิ่มเติมสำหรับการจัดเตรียมสถานที่"
-                  value={formData.equipment_notes || ""}
-                  maxLength={1000}
-                  onChange={(e) => updateFormData({ equipment_notes: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                />
-              </div>
+                    {isWifiOverPeople && (
+                      <div
+                        role="status"
+                        className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium"
+                      >
+                        จำนวนบัญชีที่ขอ ({effectiveWifiAccounts} บัญชี) มากกว่าจำนวนผู้เข้าร่วมและเจ้าหน้าที่รวม ({totalPeople} คน) — กรุณาตรวจสอบอีกครั้ง (หาก 1 คนใช้หลายอุปกรณ์ สามารถดำเนินการต่อได้)
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -2553,18 +2443,10 @@ function BookingWizardContent() {
                 })()}
                 <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count} = รวม {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน</p>
                 <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_CATALOG.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
-                {((formData.equipment_items && formData.equipment_items.length > 0) || formData.equipment_other || formData.equipment_notes) && (
+                {formattedEquipmentList.length > 0 && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-1">
-                    <span className="text-xs font-bold text-[#582c83]">อุปกรณ์และหมายเหตุ:</span>
-                    {formData.equipment_items && formData.equipment_items.length > 0 && (
-                      <p className="text-xs text-[#1e1e24]">• {formatEquipmentItems(formData.equipment_items || [], formData.equipment_quantities).join(", ")}</p>
-                    )}
-                    {formData.equipment_other && (
-                      <p className="text-xs text-[#595963]">อื่นๆ: {formData.equipment_other}</p>
-                    )}
-                    {formData.equipment_notes && (
-                      <p className="text-xs text-[#595963]">หมายเหตุ: {formData.equipment_notes}</p>
-                    )}
+                    <span className="text-xs font-bold text-[#582c83]">อุปกรณ์และสิ่งอำนวยความสะดวก:</span>
+                    <p className="text-xs text-[#1e1e24]">• {formattedEquipmentList.join(", ")}</p>
                   </div>
                 )}
               </div>

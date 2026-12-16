@@ -211,19 +211,15 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
     expect(saved?.activity_name).not.toBe(saved?.project_name);
   });
 
-  it('2.10 should format equipment items with quantities for notifications and summary', () => {
+  it('2.10 should format equipment checkboxes (without qty) and separate Wi-Fi accounts', () => {
     const formatted = formatEquipmentItems(
-      ['projector', 'microphone', 'sound_system', 'wifi'],
-      { projector: 5, microphone: 2 }
+      ['projector', 'sound_system', 'computer', 'podium', 'wifi'],
+      { projector: 5, wifi: 15 }
     );
-    expect(formatted).toEqual(['โปรเจ็คเตอร์ (5)', 'ไมโครโฟน (2)', 'เครื่องเสียง', 'Wi-Fi']);
+    expect(formatted).toEqual(['โปรเจ็คเตอร์', 'เครื่องเสียง', 'คอมพิวเตอร์', 'แท่นบรรยาย', 'Wi-Fi (15 บัญชี)']);
 
-    // Wi-Fi with account quantity
-    expect(formatEquipmentItems(['wifi'], { wifi: 15 })).toEqual(['Wi-Fi (15 บัญชี)']);
+    // Wi-Fi without positive account count
     expect(formatEquipmentItems(['wifi'], { wifi: 0 })).toEqual(['Wi-Fi']);
-
-    // Default quantity when missing or 0
-    const formattedDefaults = formatEquipmentItems(['computer'], {});
-    expect(formattedDefaults).toEqual(['คอมพิวเตอร์ (1)']);
+    expect(formatEquipmentItems(['wifi'], {})).toEqual(['Wi-Fi']);
   });
 });

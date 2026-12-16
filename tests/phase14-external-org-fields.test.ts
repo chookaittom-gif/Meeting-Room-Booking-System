@@ -115,14 +115,17 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     await expect(createBookingAtomic(db, payload({
       invoice: { name: 'x', address: '', tax_id: TAX_ID, branch: 'สำนักงานใหญ่' },
     }))).rejects.toThrow(ValidationError);
-    // 05:00 on the event day (before 06:00)
-    await expect(createBookingAtomic(db, payload({ setup_starts_at: nine - 4 * H }))).rejects.toThrow(/จัดเตรียม/);
     // not before the start
     await expect(createBookingAtomic(db, payload({ setup_starts_at: nine }))).rejects.toThrow(/จัดเตรียม/);
-    // before 06:00 (event at 07:00, setup at 05:30)
-    await expect(createBookingAtomic(db, payload({
-      starts_at: nine - 2 * H, ends_at: nine + H, setup_starts_at: nine - 3.5 * H,
-    }))).rejects.toThrow(/จัดเตรียม/);
+    // early setup before 06:00 (05:00 on the event day) is now allowed
+    const okEarly = await createBookingAtomic(db, payload({
+      room_id: 'room2205',
+      starts_at: nine - 2 * H,
+      ends_at: nine + H,
+      setup_starts_at: nine - 4 * H,
+      request_key: 'setup-early-0500',
+    }));
+    expect(okEarly.booking.setup_starts_at).toBe(nine - 4 * H);
     await expect(createBookingAtomic(db, payload({
       extra_details: { snack_times: { morning: '25:00' } },
     }))).rejects.toThrow(ValidationError);
@@ -130,17 +133,16 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
 
   const ev = nine + 5 * DAY; // event 5 days out, so setup days earlier are still in the future
 
-  it('14.4b setup may start up to 2 calendar days before the event day, 06:00-19:00 only', async () => {
+  it('14.4b setup may start up to 2 calendar days before the event day at any hour', async () => {
     const ok1 = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY, request_key: 'setup-1d' }));
     expect(ok1.booking.setup_starts_at).toBe(ev - DAY);
     const ok2 = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 2 * DAY, room_id: 'floor7', request_key: 'setup-2d' }));
     expect(ok2.booking.setup_starts_at).toBe(ev - 2 * DAY);
     // 3 days before: too early
     await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 3 * DAY, request_key: 'setup-3d' }))).rejects.toThrow(/จัดเตรียม/);
-    // previous day 19:00 exactly: must be strictly before 19:00 (event starts 09:00)
-    await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 10 * H, request_key: 'setup-1900' }))).rejects.toThrow(/จัดเตรียม/);
-    // previous day 20:00: after 19:00
-    await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, request_key: 'setup-late' }))).rejects.toThrow(/จัดเตรียม/);
+    // previous day 20:00 (after 19:00): now allowed
+    const okLateSetup = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, room_id: 'room2205', request_key: 'setup-late-2000' }));
+    expect(okLateSetup.booking.setup_starts_at).toBe(ev - DAY + 11 * H);
   });
 
   it('14.4d rejects a setup day that has already passed', async () => {
