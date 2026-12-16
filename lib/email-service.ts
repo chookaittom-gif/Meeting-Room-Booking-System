@@ -220,11 +220,11 @@ export async function sendBookingApprovedEmail(
       const payUrl = `${baseUrl}/pay?token=${encodeURIComponent(token)}`;
       const invoiceInfo = b.invoice_requested
         ? `<div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;">
-             <strong>ข้อมูลออกใบเสร็จ/ใบแจ้งหนี้ที่ระบุไว้:</strong><br/>
+             <strong>ข้อมูลออกใบเสร็จรับเงินที่ระบุไว้:</strong><br/>
              ${escHtml(b.invoice_name)}${b.invoice_branch ? ` (${escHtml(b.invoice_branch)})` : ""}<br/>
              เลขผู้เสียภาษี: ${escHtml(b.invoice_tax_id)}
            </div>`
-        : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้ในหน้าแนบสลิป</div>`;
+        : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้ในหน้าแนบสลิป</div>`;
 
       payBlock = `
         <div style="margin:16px 0;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;">

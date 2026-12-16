@@ -40,6 +40,8 @@ import {
   LayoutGrid,
   Download,
   Building2,
+  Link2,
+  Check,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -136,6 +138,8 @@ export default function AdminDashboardPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<any>(null);
+  const [isGeneratingPayLink, setIsGeneratingPayLink] = useState(false);
+  const [copiedPayLinkId, setCopiedPayLinkId] = useState<string | null>(null);
   const dialog = useAlertDialog();
 
   // LINE Notification settings state
@@ -1258,7 +1262,7 @@ export default function AdminDashboardPage() {
                   })()}
                   {d.invoice_requested ? (
                     <div className="pt-1.5 mt-1.5 border-t border-[#e6e2ea] space-y-0.5">
-                      <p className="font-bold text-[#1e1e24]">ออกใบเสร็จ/ใบแจ้งหนี้ในนาม</p>
+                      <p className="font-bold text-[#1e1e24]">ออกใบเสร็จรับเงินในนาม</p>
                       <p>{d.invoice_name}{d.invoice_branch ? ` (${d.invoice_branch})` : ""}</p>
                       <p className="text-[#595963] whitespace-pre-line">{d.invoice_address}</p>
                       <p className="text-[#595963]">เลขผู้เสียภาษี: <span className="font-mono">{d.invoice_tax_id}</span></p>
@@ -1401,7 +1405,19 @@ export default function AdminDashboardPage() {
             })()}
 
             {/* Payment Slip & Verification */}
-            {(selectedBookingDetails.payment_slip_url || (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid")) && (
+            {(() => {
+              const hasPaymentDue =
+                ((selectedBookingDetails.room_fee_thb || 0) * (selectedBookingDetails.days_total || 1) +
+                  groupFoodTotal(selectedBookingDetails) +
+                  (selectedBookingDetails.deposit_thb || 0)) > 0;
+              const canManagePayLink =
+                adminUser.role !== "staff" && selectedBookingDetails.status === "approved" && hasPaymentDue;
+              const showPaymentSection =
+                selectedBookingDetails.payment_slip_url ||
+                (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid") ||
+                canManagePayLink;
+              if (!showPaymentSection) return null;
+              return (
               <div className="space-y-2.5 pt-2 border-t border-[#e6e2ea]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="font-bold text-xs text-[#582c83]">หลักฐานการชำระเงิน (สลิปโอนเงิน)</h4>
@@ -1425,6 +1441,76 @@ export default function AdminDashboardPage() {
                           : "รอชำระเงิน"}
                   </span>
                 </div>
+
+                {canManagePayLink && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isGeneratingPayLink}
+                      onClick={async () => {
+                        setIsGeneratingPayLink(true);
+                        try {
+                          let payToken = selectedBookingDetails.payment_token as string | undefined;
+                          let payUrl = payToken
+                            ? `${window.location.origin}/pay?token=${encodeURIComponent(payToken)}`
+                            : "";
+                          if (!payUrl) {
+                            const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                              method: "POST",
+                            });
+                            const data = (await res.json().catch(() => ({}))) as any;
+                            if (!res.ok || !data.payment_token) {
+                              throw new Error(data.error || "สร้างลิงก์ชำระเงินไม่สำเร็จ");
+                            }
+                            payToken = data.payment_token;
+                            payUrl = data.pay_url || `${window.location.origin}/pay?token=${encodeURIComponent(data.payment_token)}`;
+                            setSelectedBookingDetails((prev: any) =>
+                              prev ? { ...prev, payment_token: payToken } : prev
+                            );
+                          }
+                          try {
+                            await navigator.clipboard.writeText(payUrl);
+                            setCopiedPayLinkId(selectedBookingDetails.id);
+                            setTimeout(() => {
+                              setCopiedPayLinkId((curr) => (curr === selectedBookingDetails.id ? null : curr));
+                            }, 2500);
+                          } catch {
+                            await dialog.alert({
+                              title: "ลิงก์แนบสลิปและใบเสร็จ",
+                              message: payUrl,
+                              tone: "info",
+                              confirmLabel: "ปิด",
+                              cancelLabel: "",
+                            });
+                          }
+                        } catch (err) {
+                          await dialog.alert({
+                            title: "เกิดข้อผิดพลาด",
+                            message: err instanceof Error ? err.message : "สร้างลิงก์ชำระเงินไม่สำเร็จ",
+                            tone: "danger",
+                            confirmLabel: "รับทราบ",
+                            cancelLabel: "",
+                          });
+                        } finally {
+                          setIsGeneratingPayLink(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#faf7fd] hover:bg-[#f2eaf9] text-[#582c83] text-xs font-bold touch-target disabled:opacity-50 cursor-pointer transition-colors"
+                    >
+                      {copiedPayLinkId === selectedBookingDetails.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                          <span>คัดลอกลิงก์แล้ว</span>
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{isGeneratingPayLink ? "กำลังสร้างลิงก์..." : "คัดลอกลิงก์แนบสลิป/ใบเสร็จ"}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
 
                 {selectedBookingDetails.payment_note && (
                   <p className="text-xs text-[#595963]">หมายเหตุ: {selectedBookingDetails.payment_note}</p>
@@ -1515,7 +1601,8 @@ export default function AdminDashboardPage() {
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Status History */}
             <div className="space-y-2 pt-2 border-t border-[#e6e2ea]">

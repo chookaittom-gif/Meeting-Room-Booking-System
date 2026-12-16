@@ -12,7 +12,7 @@ import {
   DELETE as adminLayoutsDELETE,
 } from '../app/api/admin/layout-images/route';
 import { GET as paymentGET, POST as paymentPOST } from '../app/api/payments/[token]/route';
-import { PATCH as adminPaymentPATCH } from '../app/api/admin/bookings/[id]/payment/route';
+import { PATCH as adminPaymentPATCH, POST as adminPaymentPOST } from '../app/api/admin/bookings/[id]/payment/route';
 import {
   GET as emailSettingsGET,
   PATCH as emailSettingsPATCH,
@@ -513,5 +513,120 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(resendCalls[0].auth).toBe('Bearer re_test_12345');
     expect(resendCalls[0].body.from).toBe('Booking <booking@example.com>');
     expect(resendCalls[0].body.to).toEqual(['booker@example.com']);
+  });
+
+  it('28.6 admin POST /api/admin/bookings/[id]/payment generates or reuses payment_token for approved paid bookings', async () => {
+    delete process.env.GAS_BRIDGE_URL;
+    delete process.env.RESEND_API_KEY;
+
+    const paidRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload()),
+      })
+    );
+    const paidId = ((await paidRes.json()) as any).booking.id as string;
+
+    const freeRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          bookingPayload({
+            starts_at: nine + 86400,
+            ends_at: nine + 86400 + 3 * H,
+            meeting_type: 'internal',
+            items: [],
+          })
+        ),
+      })
+    );
+    const freeId = ((await freeRes.json()) as any).booking.id as string;
+
+    expect(
+      (
+        await adminPaymentPOST(
+          new NextRequest(`http://localhost:3000/api/admin/bookings/${paidId}/payment`, { method: 'POST' }),
+          { params: Promise.resolve({ id: paidId }) }
+        )
+      ).status
+    ).toBe(401);
+
+    expect(
+      (
+        await adminPaymentPOST(
+          new NextRequest(`http://localhost:3000/api/admin/bookings/${paidId}/payment`, {
+            method: 'POST',
+            headers: { cookie: `admin_session=${staffToken}` },
+          }),
+          { params: Promise.resolve({ id: paidId }) }
+        )
+      ).status
+    ).toBe(403);
+
+    expect(
+      (
+        await adminPaymentPOST(
+          new NextRequest(`http://localhost:3000/api/admin/bookings/${paidId}/payment`, {
+            method: 'POST',
+            headers: { cookie: `admin_session=${adminToken}` },
+          }),
+          { params: Promise.resolve({ id: paidId }) }
+        )
+      ).status
+    ).toBe(400);
+
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${paidId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: paidId }) }
+    );
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${freeId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: freeId }) }
+    );
+
+    expect(
+      (
+        await adminPaymentPOST(
+          new NextRequest(`http://localhost:3000/api/admin/bookings/${freeId}/payment`, {
+            method: 'POST',
+            headers: { cookie: `admin_session=${adminToken}` },
+          }),
+          { params: Promise.resolve({ id: freeId }) }
+        )
+      ).status
+    ).toBe(400);
+
+    const firstRes = await adminPaymentPOST(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${paidId}/payment`, {
+        method: 'POST',
+        headers: { cookie: `admin_session=${adminToken}` },
+      }),
+      { params: Promise.resolve({ id: paidId }) }
+    );
+    expect(firstRes.status).toBe(200);
+    const firstData = (await firstRes.json()) as any;
+    expect(firstData.payment_token).toBeTruthy();
+    expect(firstData.pay_url).toContain(`/pay?token=${firstData.payment_token}`);
+
+    const secondRes = await adminPaymentPOST(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${paidId}/payment`, {
+        method: 'POST',
+        headers: { cookie: `admin_session=${adminToken}` },
+      }),
+      { params: Promise.resolve({ id: paidId }) }
+    );
+    expect(secondRes.status).toBe(200);
+    const secondData = (await secondRes.json()) as any;
+    expect(secondData.payment_token).toBe(firstData.payment_token);
   });
 });

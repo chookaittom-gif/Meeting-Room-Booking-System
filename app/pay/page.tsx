@@ -461,7 +461,7 @@ function PayPageContent() {
                 />
                 <span className="text-sm font-bold text-[#1e1e24] flex items-center gap-1.5">
                   <Receipt className="w-4 h-4 text-[#582c83]" aria-hidden="true" />
-                  ต้องการใบเสร็จ/ใบแจ้งหนี้ในนามหน่วยงาน
+                  ต้องการใบเสร็จรับเงินในนามหน่วยงาน
                 </span>
               </label>
 
