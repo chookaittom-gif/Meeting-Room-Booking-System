@@ -99,7 +99,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     description: "ห้องประชุมแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เหมาะสำหรับการประชุมหารือ ผู้บริหาร และกลุ่มขนาดเล็ก",
     features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
     layouts: ["Boardroom (40)"],
-    imageSrc: "/images/room-aviation4.jpg",
+    imageSrc: "/images/room-aviation4.webp",
     imageAlt: "ภาพบรรยากาศห้องประชุมอาคารปฏิบัติการการบริการการบิน ชั้น 4 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   teak: {
@@ -112,7 +112,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     description: "ห้องประชุมแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เหมาะสำหรับการประชุมหารือและกลุ่มขนาดเล็ก",
     features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
     layouts: ["Boardroom (30)"],
-    imageSrc: "/images/room-teak.webp",
+    imageSrc: "/images/room-teak.jpg",
     imageAlt: "ภาพบรรยากาศห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
 };
