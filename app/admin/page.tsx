@@ -967,9 +967,31 @@ export default function AdminDashboardPage() {
                         <button
                           disabled={isProcessingAction}
                           onClick={async () => {
+                            if (isProcessingAction) return;
+                            const hasPaymentDue =
+                              (b.room_fee_thb || 0) * (b.days_total || 1) + groupFoodTotal(b) > 0 ||
+                              (b.deposit_thb || 0) > 0;
+                            let bankWarning = "";
+                            if (hasPaymentDue) {
+                              setIsProcessingAction(true);
+                              try {
+                                const res = await fetch("/api/admin/email-settings");
+                                if (res.ok) {
+                                  const cfg = (await res.json().catch(() => null)) as any;
+                                  if (cfg?.email_notify_enabled !== false && !cfg?.bank_info?.account_number?.trim()) {
+                                    bankWarning =
+                                      "\n\n⚠️ ยังไม่ได้ตั้งค่าเลขที่บัญชีโอนเงิน อีเมลอนุมัติจะไม่แสดงข้อมูลบัญชี (ตั้งค่าได้ที่ส่วนตั้งค่าอีเมลและบัญชีโอนเงิน)";
+                                  }
+                                }
+                              } catch {
+                                // ignore settings fetch error so approval is never blocked
+                              } finally {
+                                setIsProcessingAction(false);
+                              }
+                            }
                             const ok = await dialog.confirm({
                               title: "ยืนยันการอนุมัติการจอง",
-                              message: `อนุมัติ ${b.booking_code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้`,
+                              message: `อนุมัติ ${b.booking_code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้${bankWarning}`,
                               tone: "info",
                               confirmLabel: "ยืนยันอนุมัติ",
                             });

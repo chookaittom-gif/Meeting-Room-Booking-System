@@ -105,6 +105,16 @@ function formatBankHtml(bank: PaymentBankInfo): string {
   </div>`;
 }
 
+function formatBankText(bank: PaymentBankInfo): string {
+  if (!bank.bank_name && !bank.account_number && !bank.account_name) return "";
+  const lines = ["ข้อมูลบัญชีสำหรับโอนชำระเงิน:"];
+  if (bank.bank_name) lines.push(`ธนาคาร: ${bank.bank_name}`);
+  if (bank.account_name) lines.push(`ชื่อบัญชี: ${bank.account_name}`);
+  if (bank.account_number) lines.push(`เลขที่บัญชี: ${bank.account_number}`);
+  if (bank.note) lines.push(`หมายเหตุ: ${bank.note}`);
+  return `\n${lines.join("\n")}`;
+}
+
 /** Email Round 1: Sent immediately after booking submission with full booking summary & status lookup link. */
 export async function sendBookingReceivedEmail(
   db: D1Database,
@@ -131,7 +141,7 @@ export async function sendBookingReceivedEmail(
     const meetingName = MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type;
     const catering = formatCateringText(b);
     const totalDue = bookingGrandTotal(b);
-    const statusUrl = `${baseUrl}/status`;
+    const statusUrl = `${baseUrl}/status?code=${encodeURIComponent(b.booking_code)}`;
 
     const bodyHtml = `
       <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
@@ -227,7 +237,8 @@ export async function sendBookingApprovedEmail(
         <div style="margin-top:20px;text-align:center;">
           <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">แนบสลิปโอนเงิน / แจ้งข้อมูลใบเสร็จ</a>
         </div>`;
-      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
+      const bankTextLine = formatBankText(settings.bank_info);
+      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
     } else {
       payBlock = `
         <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">

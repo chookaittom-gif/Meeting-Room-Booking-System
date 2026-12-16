@@ -218,6 +218,9 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(emailCall).toBeTruthy();
     expect(emailCall.to).toBe('booker@example.com');
     expect(emailCall.subject).toContain(bookData.booking.booking_code);
+    const expectedStatusPath = `/status?code=${encodeURIComponent(bookData.booking.booking_code)}`;
+    expect(emailCall.htmlBody).toContain(expectedStatusPath);
+    expect(emailCall.textBody).toContain(expectedStatusPath);
   });
 
   it('28.2 Round 2 email includes /pay link for paid bookings and omits slip link for 0-THB internal bookings', async () => {
@@ -248,6 +251,22 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     );
     const freeId = ((await resFree.json()) as any).booking.id;
 
+    // Configure bank account info before approving paid booking
+    const bankSaveRes = await emailSettingsPATCH(
+      new NextRequest('http://localhost:3000/api/admin/email-settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({
+          bank_info: {
+            bank_name: 'ธนาคารกรุงไทย',
+            account_name: 'มหาวิทยาลัยสวนดุสิต',
+            account_number: '000-1-23456-7',
+          },
+        }),
+      })
+    );
+    expect(bankSaveRes.status).toBe(200);
+
     gasCalls = [];
 
     // Approve paid booking -> generates payment_token & sends /pay?token=...
@@ -269,6 +288,10 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     const paidEmail = gasCalls.find((c) => c.action === 'send_email' && c.htmlBody.includes('/pay?token='));
     expect(paidEmail).toBeTruthy();
     expect(paidEmail.htmlBody).toContain(paidRow!.payment_token);
+    expect(paidEmail.htmlBody).toContain('000-1-23456-7');
+    expect(paidEmail.textBody).toContain('ธนาคารกรุงไทย');
+    expect(paidEmail.textBody).toContain('000-1-23456-7');
+    expect(paidEmail.textBody).toContain(paidRow!.payment_token);
 
     gasCalls = [];
     // Approve free internal booking -> no /pay link
@@ -284,6 +307,8 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     const freeEmail = gasCalls.find((c) => c.action === 'send_email');
     expect(freeEmail).toBeTruthy();
     expect(freeEmail.htmlBody).not.toContain('/pay?token=');
+    expect(freeEmail.textBody).not.toContain('/pay?token=');
+    expect(freeEmail.textBody).not.toContain('000-1-23456-7');
   });
 
   it('28.3 payment slip upload, receipt update, and admin verification flow', async () => {
