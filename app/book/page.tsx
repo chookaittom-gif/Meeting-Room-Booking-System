@@ -1288,11 +1288,11 @@ function BookingWizardContent() {
                       <p className="text-xs text-[#6b6b75] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ คิดราคาเดียวกัน</p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
-                      <span className="text-xs text-amber-900 font-medium">เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน):</span>
+                      <span className="text-xs text-amber-900 font-medium">เงินมัดจำการจองห้อง:</span>
                       <p className="text-lg font-black text-amber-800">
                         {roomDeposit.toLocaleString()} <span className="text-xs font-bold text-amber-800">บาท</span>
                       </p>
-                      <p className="text-xs text-[#6b6b75] font-normal">*วางเงินมัดจำครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว แม้จองหลายวัน)</p>
+                      <p className="text-xs text-[#6b6b75] font-normal">*วางเงินมัดจำเพื่อยืนยันสิทธิ์การใช้งาน (คิดครั้งเดียว แม้จองหลายวัน)</p>
                     </div>
                   </div>
                 )}
@@ -2460,10 +2460,10 @@ function BookingWizardContent() {
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-amber-700" />
-                        เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน):
+                        เงินมัดจำการจองห้อง:
                       </span>
                       <p className="text-xs text-amber-800/80">
-                        *วางเงินมัดจำครึ่งหนึ่งของค่าห้อง 1 วัน (คิดครั้งเดียว) เพื่อยืนยันสิทธิ์การใช้งาน
+                        *วางเงินมัดจำเพื่อยืนยันสิทธิ์การใช้งาน (คิดครั้งเดียว)
                       </p>
                     </div>
                     <span className="text-base font-black text-amber-900 sm:text-right">

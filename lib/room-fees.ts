@@ -5,7 +5,8 @@ export const MAX_ROOM_FEE = 1_000_000;
 export const EDITABLE_ROOM_FEE_TYPES = ['seminar', 'wedding'] as const;
 export type EditableRoomFeeType = (typeof EDITABLE_ROOM_FEE_TYPES)[number];
 
-export type RoomFeeOverrides = Record<string, Partial<Record<EditableRoomFeeType, number>>>;
+export type RoomFeeOverrideValue = number | { dailyRate: number; deposit: number };
+export type RoomFeeOverrides = Record<string, Partial<Record<EditableRoomFeeType, RoomFeeOverrideValue>>>;
 
 export class RoomFeeValidationError extends Error {
   constructor(message: string) {
@@ -17,13 +18,23 @@ export class RoomFeeValidationError extends Error {
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Auto-compute booking deposit as 50% of 1-day room fee. */
+/** Auto-compute default booking deposit as 50% of 1-day room fee (used for defaults and legacy numeric overrides). */
 export function calculateDeposit(dailyRate: number): number {
   return Math.round(dailyRate / 2);
 }
 
 const isValidFee = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_ROOM_FEE;
+
+function resolveRoomRate(patchVal: unknown, base: RoomFeeInfo): { dailyRate: number; deposit: number } {
+  if (isValidFee(patchVal)) {
+    return { dailyRate: patchVal, deposit: calculateDeposit(patchVal) };
+  }
+  if (isPlainObject(patchVal) && isValidFee(patchVal.dailyRate) && isValidFee(patchVal.deposit)) {
+    return { dailyRate: patchVal.dailyRate, deposit: patchVal.deposit };
+  }
+  return { dailyRate: base.dailyRate, deposit: base.deposit };
+}
 
 /** Merge stored overrides onto default ROOM_FEE_CATALOG, syncing small_group with seminar and keeping internal at 0. */
 export function mergeRoomFeeCatalog(
@@ -33,23 +44,20 @@ export function mergeRoomFeeCatalog(
 
   for (const [roomId, baseRates] of Object.entries(ROOM_FEE_CATALOG)) {
     const patch = overrides && Object.hasOwn(overrides, roomId) ? overrides[roomId] : undefined;
-    const seminarRate = isValidFee(patch?.seminar) ? patch.seminar : baseRates.seminar.dailyRate;
-    const weddingRate = isValidFee(patch?.wedding) ? patch.wedding : baseRates.wedding.dailyRate;
+    const seminar = resolveRoomRate(patch?.seminar, baseRates.seminar);
+    const wedding = resolveRoomRate(patch?.wedding, baseRates.wedding);
 
     result[roomId] = {
       seminar: {
-        dailyRate: seminarRate,
-        deposit: calculateDeposit(seminarRate),
+        ...seminar,
         categoryLabel: baseRates.seminar.categoryLabel,
       },
       small_group: {
-        dailyRate: seminarRate,
-        deposit: calculateDeposit(seminarRate),
+        ...seminar,
         categoryLabel: baseRates.small_group.categoryLabel,
       },
       wedding: {
-        dailyRate: weddingRate,
-        deposit: calculateDeposit(weddingRate),
+        ...wedding,
         categoryLabel: baseRates.wedding.categoryLabel,
       },
       internal: {
@@ -97,19 +105,32 @@ export function validateRoomFeeUpdate(rooms: unknown): RoomFeeOverrides {
       throw new RoomFeeValidationError(`ข้อมูลอัตราค่าห้องของ ${roomName} ไม่ถูกต้อง`);
     }
 
-    const roomDiff: Partial<Record<EditableRoomFeeType, number>> = {};
-    for (const [typeKey, price] of Object.entries(entry)) {
+    const roomDiff: Partial<Record<EditableRoomFeeType, RoomFeeOverrideValue>> = {};
+    for (const [typeKey, entryVal] of Object.entries(entry)) {
       if (typeKey !== 'seminar' && typeKey !== 'wedding') {
         throw new RoomFeeValidationError(`ไม่สามารถแก้ไขราคาสำหรับประเภทงาน: ${typeKey}`);
       }
       const base = ROOM_FEE_CATALOG[roomId][typeKey];
-      if (!isValidFee(price)) {
-        throw new RoomFeeValidationError(
-          `ค่าห้อง "${roomName} (${base.categoryLabel})" ต้องเป็นจำนวนเต็ม 0 – ${MAX_ROOM_FEE.toLocaleString('en-US')} บาท`
-        );
-      }
-      if (price !== base.dailyRate) {
-        roomDiff[typeKey] = price;
+      const rangeMsg = `ต้องเป็นจำนวนเต็ม 0 – ${MAX_ROOM_FEE.toLocaleString('en-US')} บาท`;
+      if (typeof entryVal === 'number') {
+        if (!isValidFee(entryVal)) {
+          throw new RoomFeeValidationError(`ค่าห้อง "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
+        }
+        if (entryVal !== base.dailyRate) {
+          roomDiff[typeKey] = entryVal;
+        }
+      } else if (isPlainObject(entryVal)) {
+        if (!isValidFee(entryVal.dailyRate)) {
+          throw new RoomFeeValidationError(`ค่าห้อง "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
+        }
+        if (!isValidFee(entryVal.deposit)) {
+          throw new RoomFeeValidationError(`เงินมัดจำ "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
+        }
+        if (entryVal.dailyRate !== base.dailyRate || entryVal.deposit !== base.deposit) {
+          roomDiff[typeKey] = { dailyRate: entryVal.dailyRate, deposit: entryVal.deposit };
+        }
+      } else {
+        throw new RoomFeeValidationError(`ข้อมูลอัตราค่าห้อง "${roomName} (${base.categoryLabel})" ไม่ถูกต้อง`);
       }
     }
 

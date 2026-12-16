@@ -82,7 +82,7 @@ export default function BookingSuccessPage() {
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
                 <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : "ค่าห้องจ่ายรายวัน:"}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
-                <p><strong className="text-amber-900">เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน):</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span></p>
+                <p><strong className="text-amber-900">เงินมัดจำการจองห้อง:</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span></p>
                 {foodTotal > 0 && (
                   <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {foodTotal.toLocaleString()} บาท</p>
                 )}

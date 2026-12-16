@@ -261,4 +261,53 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(savedOld?.room_fee_thb).toBe(15000);
     expect(savedOld?.deposit_thb).toBe(7500);
   });
+
+  it('29.5 allows custom per-room deposit (incl. 0) and rejects invalid deposits', async () => {
+    const adminToken = await createSessionToken({
+      adminId: 'admin_user',
+      username: 'admin_user',
+      displayName: 'ผู้ดูแลระบบ',
+      role: 'admin',
+    });
+
+    const badNeg = await adminRoomFeesPUT(
+      makeAdminReq('PUT', {
+        token: adminToken,
+        body: { rooms: { floor2: { seminar: { dailyRate: 15000, deposit: -1 }, wedding: { dailyRate: 20000, deposit: 5000 } } } },
+      })
+    );
+    expect(badNeg.status).toBe(400);
+
+    const badFloat = await adminRoomFeesPUT(
+      makeAdminReq('PUT', {
+        token: adminToken,
+        body: { rooms: { floor2: { seminar: { dailyRate: 15000, deposit: 1234.5 }, wedding: { dailyRate: 20000, deposit: 5000 } } } },
+      })
+    );
+    expect(badFloat.status).toBe(400);
+
+    const putRes = await adminRoomFeesPUT(
+      makeAdminReq('PUT', {
+        token: adminToken,
+        body: {
+          rooms: {
+            floor2: { seminar: { dailyRate: 16000, deposit: 3000 }, wedding: { dailyRate: 22000, deposit: 0 } },
+          },
+        },
+      })
+    );
+    expect(putRes.status).toBe(200);
+    const data = (await putRes.json()) as any;
+    expect(data.catalog.floor2.seminar.dailyRate).toBe(16000);
+    expect(data.catalog.floor2.seminar.deposit).toBe(3000);
+    expect(data.catalog.floor2.small_group.dailyRate).toBe(16000);
+    expect(data.catalog.floor2.small_group.deposit).toBe(3000);
+    expect(data.catalog.floor2.wedding.dailyRate).toBe(22000);
+    expect(data.catalog.floor2.wedding.deposit).toBe(0);
+    expect(data.catalog.floor2.internal.deposit).toBe(0);
+
+    const { booking } = await createBookingAtomic(db, bookingPayload({ room_id: 'floor2', meeting_type: 'seminar' }));
+    expect(booking.room_fee_thb).toBe(16000);
+    expect(booking.deposit_thb).toBe(3000);
+  });
 });

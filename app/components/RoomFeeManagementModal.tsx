@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { MeetingType, ROOM_FEE_CATALOG, ROOM_LIST, RoomFeeInfo } from "@/lib/types";
-import { calculateDeposit, EditableRoomFeeType, MAX_ROOM_FEE } from "@/lib/room-fees";
+import { EditableRoomFeeType, MAX_ROOM_FEE } from "@/lib/room-fees";
 import { useAlertDialog } from "./AlertDialog";
 
 interface RoomFeeManagementModalProps {
@@ -19,7 +19,16 @@ interface RoomFeeManagementModalProps {
   onClose: () => void;
 }
 
-type EditableRoomRates = Record<string, { seminarText: string; weddingText: string }>;
+type EditableRoomRates = Record<
+  string,
+  {
+    seminarText: string;
+    seminarDepositText: string;
+    weddingText: string;
+    weddingDepositText: string;
+  }
+>;
+type EditableRoomField = keyof EditableRoomRates[string];
 
 function toEditableMap(
   catalog: Record<string, Record<MeetingType, RoomFeeInfo>>
@@ -29,15 +38,22 @@ function toEditableMap(
     const rates = catalog[room.id] ?? ROOM_FEE_CATALOG[room.id];
     map[room.id] = {
       seminarText: String(rates.seminar.dailyRate),
+      seminarDepositText: String(rates.seminar.deposit),
       weddingText: String(rates.wedding.dailyRate),
+      weddingDepositText: String(rates.wedding.deposit),
     };
   }
   return map;
 }
 
-const FEE_TYPES: readonly { key: EditableRoomFeeType; field: "seminarText" | "weddingText"; label: string }[] = [
-  { key: "seminar", field: "seminarText", label: "อบรมสัมมนาทั่วไป" },
-  { key: "wedding", field: "weddingText", label: "จัดเลี้ยงและงานแต่งงาน" },
+const FEE_TYPES: readonly {
+  key: EditableRoomFeeType;
+  field: "seminarText" | "weddingText";
+  depositField: "seminarDepositText" | "weddingDepositText";
+  label: string;
+}[] = [
+  { key: "seminar", field: "seminarText", depositField: "seminarDepositText", label: "อบรมสัมมนาทั่วไป" },
+  { key: "wedding", field: "weddingText", depositField: "weddingDepositText", label: "จัดเลี้ยงและงานแต่งงาน" },
 ];
 
 export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementModalProps) {
@@ -92,40 +108,44 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
 
   if (!isOpen) return null;
 
-  const updateRoomField = (roomId: string, field: "seminarText" | "weddingText", value: string) => {
+  const updateRoomField = (roomId: string, field: EditableRoomField, value: string) => {
     setDraft((prev) => ({
       ...prev,
       [roomId]: { ...prev[roomId], [field]: value },
     }));
   };
 
+  const parseFeeField = (raw: string, label: string): number | null => {
+    const trimmed = raw.trim();
+    const n = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+    if (!Number.isInteger(n) || n < 0 || n > MAX_ROOM_FEE) {
+      setFeedback({
+        type: "error",
+        text: `${label} ต้องเป็นจำนวนเต็ม 0 – ${MAX_ROOM_FEE.toLocaleString("en-US")} บาท`,
+      });
+      return null;
+    }
+    return n;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
 
-    const payloadRooms: Record<string, { seminar: number; wedding: number }> = {};
+    const payloadRooms: Record<
+      string,
+      { seminar: { dailyRate: number; deposit: number }; wedding: { dailyRate: number; deposit: number } }
+    > = {};
     for (const room of ROOM_LIST) {
       const entry = draft[room.id];
-      const parsed: Partial<Record<EditableRoomFeeType, number>> = {};
+      const parsed: Partial<Record<EditableRoomFeeType, { dailyRate: number; deposit: number }>> = {};
 
       for (const ft of FEE_TYPES) {
-        const raw = (entry?.[ft.field] ?? "").trim();
-        if (!/^\d+$/.test(raw)) {
-          setFeedback({
-            type: "error",
-            text: `ค่าห้อง "${room.name} (${ft.label})" ต้องเป็นจำนวนเต็ม 0 – ${MAX_ROOM_FEE.toLocaleString("en-US")} บาท`,
-          });
-          return;
-        }
-        const rate = Number(raw);
-        if (!Number.isInteger(rate) || rate < 0 || rate > MAX_ROOM_FEE) {
-          setFeedback({
-            type: "error",
-            text: `ค่าห้อง "${room.name} (${ft.label})" ต้องอยู่ในช่วง 0 – ${MAX_ROOM_FEE.toLocaleString("en-US")} บาท`,
-          });
-          return;
-        }
-        parsed[ft.key] = rate;
+        const dailyRate = parseFeeField(entry?.[ft.field] ?? "", `ค่าห้อง "${room.name} (${ft.label})"`);
+        if (dailyRate === null) return;
+        const deposit = parseFeeField(entry?.[ft.depositField] ?? "", `เงินมัดจำ "${room.name} (${ft.label})"`);
+        if (deposit === null) return;
+        parsed[ft.key] = { dailyRate, deposit };
       }
 
       payloadRooms[room.id] = {
@@ -263,7 +283,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
             )}
 
             <div className="p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd] text-xs text-[#595963]">
-              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินมัดจำ (0 บาท) • เงินมัดจำคำนวณอัตโนมัติ 50% ของค่าห้อง 1 วัน
+              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินมัดจำ (0 บาท) • กำหนดค่าห้องและเงินมัดจำแยกได้ตามแต่ละห้องและประเภทงาน
             </div>
 
             {isLoading ? (
@@ -277,11 +297,15 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                   const baseRates = defaults[room.id] ?? ROOM_FEE_CATALOG[room.id];
                   const entry = draft[room.id] ?? {
                     seminarText: String(baseRates.seminar.dailyRate),
+                    seminarDepositText: String(baseRates.seminar.deposit),
                     weddingText: String(baseRates.wedding.dailyRate),
+                    weddingDepositText: String(baseRates.wedding.deposit),
                   };
                   const isRoomModified =
                     Number(entry.seminarText) !== baseRates.seminar.dailyRate ||
-                    Number(entry.weddingText) !== baseRates.wedding.dailyRate;
+                    Number(entry.seminarDepositText) !== baseRates.seminar.deposit ||
+                    Number(entry.weddingText) !== baseRates.wedding.dailyRate ||
+                    Number(entry.weddingDepositText) !== baseRates.wedding.deposit;
 
                   return (
                     <div
@@ -306,43 +330,65 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {FEE_TYPES.map((ft) => {
-                          const raw = entry[ft.field];
-                          const parsedRate = /^\d+$/.test(raw) ? Number(raw) : null;
-                          const previewDeposit = parsedRate !== null ? calculateDeposit(parsedRate) : null;
                           const baseRate = baseRates[ft.key].dailyRate;
+                          const baseDeposit = baseRates[ft.key].deposit;
 
                           return (
-                            <div key={ft.key} className="space-y-1.5">
-                              <label
-                                htmlFor={`room-fee-${room.id}-${ft.key}`}
-                                className="block text-xs font-bold text-[#1e1e24]"
-                              >
-                                {ft.label} (บาท/วัน)
-                              </label>
-                              <input
-                                id={`room-fee-${room.id}-${ft.key}`}
-                                type="number"
-                                min={0}
-                                max={MAX_ROOM_FEE}
-                                step={1}
-                                inputMode="numeric"
-                                value={raw}
-                                disabled={isSaving}
-                                onChange={(e) =>
-                                  updateRoomField(room.id, ft.field, e.target.value.replace(/[^\d]/g, ""))
-                                }
-                                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
-                              />
-                              <div className="flex items-center justify-between text-[11px] text-[#595963]">
-                                <span>
-                                  เงินมัดจำ 50%:{" "}
-                                  <strong className="text-amber-800">
-                                    {previewDeposit !== null ? `${previewDeposit.toLocaleString()} บาท` : "-"}
-                                  </strong>
-                                </span>
-                                <span className="text-[#71717a]">
-                                  มาตรฐาน {baseRate.toLocaleString()} บ.
-                                </span>
+                            <div key={ft.key} className="space-y-2.5 p-3 rounded-xl border border-[#e6e2ea] bg-[#fcfbfd]">
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label
+                                    htmlFor={`room-fee-${room.id}-${ft.key}`}
+                                    className="block text-xs font-bold text-[#1e1e24]"
+                                  >
+                                    {ft.label} (บาท/วัน)
+                                  </label>
+                                  <span className="text-[11px] text-[#71717a]">
+                                    มาตรฐาน {baseRate.toLocaleString()} บ.
+                                  </span>
+                                </div>
+                                <input
+                                  id={`room-fee-${room.id}-${ft.key}`}
+                                  type="number"
+                                  min={0}
+                                  max={MAX_ROOM_FEE}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={entry[ft.field]}
+                                  disabled={isSaving}
+                                  onChange={(e) =>
+                                    updateRoomField(room.id, ft.field, e.target.value.replace(/[^\d]/g, ""))
+                                  }
+                                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label
+                                    htmlFor={`room-fee-${room.id}-${ft.key}-deposit`}
+                                    className="block text-xs font-semibold text-amber-900"
+                                  >
+                                    เงินมัดจำ (บาท)
+                                  </label>
+                                  <span className="text-[11px] text-[#71717a]">
+                                    มาตรฐาน {baseDeposit.toLocaleString()} บ.
+                                  </span>
+                                </div>
+                                <input
+                                  id={`room-fee-${room.id}-${ft.key}-deposit`}
+                                  type="number"
+                                  min={0}
+                                  max={MAX_ROOM_FEE}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={entry[ft.depositField]}
+                                  disabled={isSaving}
+                                  onChange={(e) =>
+                                    updateRoomField(room.id, ft.depositField, e.target.value.replace(/[^\d]/g, ""))
+                                  }
+                                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-amber-900 text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
+                                />
                               </div>
                             </div>
                           );

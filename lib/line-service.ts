@@ -131,7 +131,6 @@ export function formatFeeBreakdown(b: FeeFields): string | null {
     `ค่าห้อง ${days} วัน: ${baht(b.room_fee_thb * days)}`,
     ...(food > 0 ? [`ค่าอาหาร: ${baht(food)}`] : []),
     `เงินมัดจำ ${baht(b.deposit_thb ?? 0)}${days > 1 ? " (ครั้งเดียว)" : ""}`,
-    "50% ของค่าห้อง 1 วัน",
   ].join(" · ");
 }
 

@@ -230,7 +230,7 @@ export async function sendBookingApprovedEmail(
         <div style="margin:16px 0;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;">
           <div style="font-weight:bold;color:#92400e;margin-bottom:6px;">ขั้นตอนยืนยันการชำระเงิน</div>
           <div>ยอดค่าห้องและอาหารรวม: <strong>${totalDue.toLocaleString()} บาท</strong></div>
-          ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง (50% ของค่าห้อง 1 วัน): <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
+          ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
         </div>
         ${formatBankHtml(settings.bank_info)}
         ${invoiceInfo}

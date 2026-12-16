@@ -318,7 +318,7 @@ function PayPageContent() {
             </div>
             {booking.deposit_thb > 0 && (
               <div className="flex justify-between text-amber-800 font-bold pt-1">
-                <span>เงินมัดจำการจองห้อง (50%)</span>
+                <span>เงินมัดจำการจองห้อง</span>
                 <span>{booking.deposit_thb.toLocaleString()} บาท</span>
               </div>
             )}
@@ -443,7 +443,7 @@ function PayPageContent() {
                 id="payment-note"
                 type="text"
                 maxLength={500}
-                placeholder="เช่น โอนจากบัญชี xxx เวลา 10:15 น. (มัดจำ 50%)"
+                placeholder="เช่น โอนจากบัญชี xxx เวลา 10:15 น. (เงินมัดจำ)"
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
                 className={INPUT_CLS}
