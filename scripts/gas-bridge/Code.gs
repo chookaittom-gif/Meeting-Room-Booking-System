@@ -115,6 +115,14 @@ function handleSendEmail_(body) {
   });
 }
 
+function doGet() {
+  return jsonResponse({
+    ok: true,
+    service: 'meeting-room-gas-bridge',
+    message: 'Bridge is online. Use HTTP POST with BRIDGE_SECRET.',
+  });
+}
+
 function doPost(e) {
   try {
     var config = getConfig_();
