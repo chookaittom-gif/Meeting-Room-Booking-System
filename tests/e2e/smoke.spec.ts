@@ -94,6 +94,55 @@ test("status lookup: well-formed wrong code + phone returns 404", async ({ reque
   expect(res.status()).toBe(404);
 });
 
+test("status: ?code= prefills code and shows booking after phone last 4", async ({ page, request }) => {
+  const base = bookingPayload();
+  const create = await request.post("/api/bookings", {
+    data: {
+      ...base,
+      room_id: "floor2",
+      starts_at: base.starts_at + 86400,
+      ends_at: base.starts_at + 86400 + 3 * 3600,
+    },
+  });
+  expect(create.status()).toBe(200);
+  const { booking } = (await create.json()) as any;
+
+  await page.goto(`/status?code=${encodeURIComponent(booking.booking_code)}`);
+  await expect(page.locator("#status-code")).toHaveValue(booking.booking_code);
+
+  await page.fill("#status-last4", "4567");
+  await page.click('button[type="submit"]');
+  await expect(page.getByText(booking.booking_code).first()).toBeVisible();
+  await expect(page.getByText("E2E Smoke Test").first()).toBeVisible();
+});
+
+test("admin: approving paid booking warns when bank account is missing", async ({ page }) => {
+  await page.goto("/admin/login");
+  await page.fill('input[autocomplete="username"]', E2E_USER);
+  await page.fill('input[autocomplete="current-password"]', E2E_PASS);
+  await page.click('button[type="submit"]');
+  await page.waitForURL("**/admin", { timeout: 15_000 });
+
+  const clearBank = await page.request.patch("/api/admin/email-settings", {
+    data: {
+      email_notify_enabled: true,
+      bank_info: { bank_name: "", account_name: "", account_number: "", note: "" },
+    },
+  });
+  expect(clearBank.status()).toBe(200);
+
+  const approveBtn = page.getByRole("button", { name: "อนุมัติ", exact: true }).first();
+  await expect(approveBtn).toBeVisible();
+  await approveBtn.click();
+
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("ยังไม่ได้ตั้งค่าเลขที่บัญชีโอนเงิน");
+
+  await dialog.getByRole("button", { name: "ยกเลิก" }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test("admin: login page renders", async ({ page }) => {
   const res = await page.goto("/admin/login");
   expect(res?.status()).toBe(200);
