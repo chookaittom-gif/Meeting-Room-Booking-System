@@ -66,6 +66,7 @@ export interface BookingFormData {
   diet_halal: number;
   diet_vegetarian: number;
   diet_jay: number;
+  diet_allergy: number;
   diet_allergy_note: string;
 
   // Step 4 (Snacks)
@@ -144,6 +145,7 @@ export function getDefaultFormData(): BookingFormData {
     diet_halal: 0,
     diet_vegetarian: 0,
     diet_jay: 0,
+    diet_allergy: 0,
     diet_allergy_note: "",
     wants_snacks: false,
     snack_items: {},

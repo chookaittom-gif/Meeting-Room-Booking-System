@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX, TERMS_CONTACT } from "@/lib/terms";
-import { useBookingStore, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
+import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
+import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isSduEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
-import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck } from "lucide-react";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isSduEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, RefreshCw } from "lucide-react";
 
 const STEPS = [
   { id: 1, label: "ข้อมูลกิจกรรม", icon: Calendar },
@@ -111,9 +112,13 @@ function TimeInput({
   );
 }
 
-export default function BookingWizardPage() {
+function BookingWizardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlType = searchParams.get("type");
+  const urlRoom = searchParams.get("room");
   const { formData, updateFormData, resetFormData, isLoaded } = useBookingStore();
+  const [orgTypeChosen, setOrgTypeChosen] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -125,8 +130,23 @@ export default function BookingWizardPage() {
 
   // Busy ranges of the event day, used only to grey out taken time slots (null = unknown: stay open, server decides)
   const [dayBusy, setDayBusy] = useState<BusyRange[] | null>(null);
+  const [foodCatalog, setFoodCatalog] = useState<Record<string, FoodItemCatalog>>(FOOD_CATALOG);
   const [customTime, setCustomTime] = useState(false); // show typed start/end fields next to the presets
   const [setupCustom, setSetupCustom] = useState(false); // show the typed setup time field
+
+  useEffect(() => {
+    let stale = false;
+    fetch("/api/food-catalog")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const cat = (j as { catalog?: Record<string, FoodItemCatalog> } | null)?.catalog;
+        if (!stale && cat) setFoodCatalog(cat);
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, []);
   useEffect(() => {
     setDayBusy(null);
     if (!formData.booking_date) return;
@@ -142,17 +162,97 @@ export default function BookingWizardPage() {
     };
   }, [formData.room_id, formData.booking_date]);
 
-  // Prefill room from ?room= query (e.g. /book?room=floor7 from homepage CTA)
+  // Sync ?type=internal|external and ?room=... after sessionStorage draft loads (and on nav dropdown clicks)
   useEffect(() => {
-    const room = new URLSearchParams(window.location.search).get("room");
-    if (room && isRoomId(room)) updateFormData({ room_id: room });
+    if (!isLoaded) return;
+    const patch: Partial<BookingFormData> = {};
+    if (urlRoom && isRoomId(urlRoom) && urlRoom !== formData.room_id) {
+      patch.room_id = urlRoom;
+    }
+    if (urlType === "internal") {
+      if (formData.meeting_type !== "internal" || formData.wants_invoice) {
+        patch.meeting_type = "internal";
+        patch.wants_invoice = false;
+      }
+      setOrgTypeChosen(true);
+    } else if (urlType === "external") {
+      if (formData.meeting_type === "internal" || formData.meeting_type === "small_group") {
+        patch.meeting_type = "seminar";
+      }
+      setOrgTypeChosen(true);
+    } else {
+      setOrgTypeChosen(false);
+    }
+    if (Object.keys(patch).length > 0) updateFormData(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isLoaded, urlType, urlRoom]);
+
+  const selectBookingOrgType = (nextType: "internal" | "external") => {
+    if (nextType === "internal") {
+      updateFormData({ meeting_type: "internal", wants_invoice: false });
+    } else {
+      updateFormData({
+        meeting_type: formData.meeting_type === "wedding" ? "wedding" : "seminar",
+      });
+    }
+    setOrgTypeChosen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("type", nextType);
+    router.replace(`/book?${params.toString()}`, { scroll: false });
+  };
 
   if (!isLoaded) {
     return (
       <div className="flex items-center justify-center min-h-[300px]">
         <Loader2 className="w-8 h-8 animate-spin text-[#582c83]" />
+      </div>
+    );
+  }
+
+  if (!orgTypeChosen) {
+    return (
+      <div className="w-full max-w-3xl mx-auto py-6 sm:py-10 space-y-6">
+        <div className="bg-white/90 backdrop-blur-2xl rounded-3xl border border-[#e6e2ea] p-6 sm:p-8 shadow-[0_16px_48px_rgba(88,44,131,0.06)] space-y-5">
+          <div className="text-center space-y-1.5">
+            <h1 className="text-xl sm:text-2xl font-black text-[#1e1e24]">เลือกประเภทผู้ขอใช้สถานที่</h1>
+            <p className="text-xs sm:text-sm text-[#595963]">
+              กรุณาเลือกประเภทหน่วยงานก่อนกรอกแบบฟอร์ม เพื่อคำนวณอัตราค่าบริการและสิทธิ์ได้อย่างถูกต้อง
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => selectBookingOrgType("internal")}
+              className="flex items-start gap-3.5 text-left p-5 rounded-2xl border-2 border-[#e6e2ea] bg-white hover:border-[#582c83] hover:bg-[#faf7fd] transition-all touch-target cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-[#f5f0fa] border border-[#582c83]/15 text-[#582c83] flex items-center justify-center shrink-0 mt-0.5">
+                <Building2 className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</span>
+                <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
+                  เฉพาะบุคลากรที่มีอีเมล @dusit.ac.th (ยกเว้นค่าห้องและเงินประกัน)
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectBookingOrgType("external")}
+              className="flex items-start gap-3.5 text-left p-5 rounded-2xl border-2 border-[#e6e2ea] bg-white hover:border-[#582c83] hover:bg-[#faf7fd] transition-all touch-target cursor-pointer"
+            >
+              <span className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                <Globe className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายนอก / บุคคลทั่วไป</span>
+                <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
+                  คิดอัตราค่าบริการปกติ (อบรมสัมมนาทั่วไป / จัดเลี้ยงและงานแต่งงาน)
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -171,7 +271,7 @@ export default function BookingWizardPage() {
   // Epoch the room is held from for a given event day (setup may be 1-2 calendar days earlier)
   const holdStartEpoch = (eventDate: string) =>
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
-  const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0);
+  const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
   // Setup day choices: event day, or up to 2 days earlier, but never a day that has already passed (Bangkok)
   const todayBkk = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const setupDayOptions = Array.from({ length: MAX_SETUP_DAYS_BEFORE + 1 }, (_, n) => n).filter(
@@ -282,8 +382,8 @@ export default function BookingWizardPage() {
     const items: { item: FoodItemCatalog; qty: number; subtotal: number }[] = [];
     const push = (map: Record<string, number>) => {
       for (const [code, qty] of Object.entries(map)) {
-        if (qty > 0 && FOOD_CATALOG[code]) {
-          const item = FOOD_CATALOG[code];
+        const item = foodCatalog[code] ?? FOOD_CATALOG[code];
+        if (qty > 0 && item) {
           items.push({ item, qty, subtotal: item.unitPrice * qty });
         }
       }
@@ -312,6 +412,7 @@ export default function BookingWizardPage() {
         halal: formData.diet_halal || 0,
         vegetarian: formData.diet_vegetarian || 0,
         jay: formData.diet_jay || 0,
+        allergy: formData.diet_allergy || 0,
         ...(note ? { allergy_note: note } : {}),
       };
     }
@@ -467,15 +568,40 @@ export default function BookingWizardPage() {
       for (let i = 0; i < dayCount; i++) {
         const m = menuForDay(i);
         const dayLabel = perDay ? ` ของวันที่ ${i + 1}` : "";
-        if (step === 3 && m.wants_lunch && !Object.values(m.lunch_items).some((qty) => qty > 0)) {
-          setErrorMsg(`ท่านเลือกประสงค์อาหารกลางวัน${dayLabel} กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'`);
-          if (perDay) setActiveDay(i);
-          return false;
+        if (step === 3 && m.wants_lunch) {
+          const activeLunchCodes = LUNCH_ITEM_CODES.filter((code) => (m.lunch_items[code] || 0) > 0);
+          if (activeLunchCodes.length === 0) {
+            setErrorMsg(`ท่านเลือกประสงค์อาหารกลางวัน${dayLabel} กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'`);
+            if (perDay) setActiveDay(i);
+            return false;
+          }
+          if (activeLunchCodes.length > 1) {
+            setErrorMsg(`สามารถเลือกอาหารกลางวันได้เพียง 1 ประเภทต่อวันเท่านั้น${dayLabel}`);
+            if (perDay) setActiveDay(i);
+            return false;
+          }
+          const dayLunchHeadcount = activeLunchCodes.reduce(
+            (sum, code) => sum + lunchHeadcountForItem(code, m.lunch_items[code] || 0),
+            0
+          );
+          if (dayLunchHeadcount > 0 && dietTotal > dayLunchHeadcount) {
+            setErrorMsg(`จำนวนอาหารพิเศษและแพ้อาหารรวม (${dietTotal} คน) เกินจำนวนอาหารกลางวันที่สั่ง (${dayLunchHeadcount} คน)${dayLabel}`);
+            if (perDay) setActiveDay(i);
+            return false;
+          }
         }
-        if (step === 4 && m.wants_snacks && !Object.values(m.snack_items).some((qty) => qty > 0)) {
-          setErrorMsg(`ท่านเลือกประสงค์อาหารว่าง${dayLabel} กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'`);
-          if (perDay) setActiveDay(i);
-          return false;
+        if (step === 4 && m.wants_snacks) {
+          if (!Object.values(m.snack_items).some((qty) => qty > 0)) {
+            setErrorMsg(`ท่านเลือกประสงค์อาหารว่าง${dayLabel} กรุณาเลือกรายการและระบุจำนวนอย่างน้อย 1 รายการ หรือเลือก 'ไม่ประสงค์'`);
+            if (perDay) setActiveDay(i);
+            return false;
+          }
+          const activeSnackSets = SNACK_SET_CODES.filter((code) => (m.snack_items[code] || 0) > 0);
+          if (activeSnackSets.length > 1) {
+            setErrorMsg(`สามารถเลือกชุดอาหารว่างได้เพียง 1 แบบต่อวันเท่านั้น${dayLabel}`);
+            if (perDay) setActiveDay(i);
+            return false;
+          }
         }
       }
     }
@@ -859,15 +985,57 @@ export default function BookingWizardPage() {
         {/* ============================================================ */}
         {currentStep === 1 && (
           <div className="space-y-6">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-black text-[#1e1e24] flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-500" />
-                หน้า 1: ข้อมูลกิจกรรมและวันเวลา
-              </h2>
-              <p className="text-xs sm:text-sm text-[#595963] mt-1 font-medium">
-                กรุณาระบุรายละเอียดกิจกรรม ข้อมูลผู้ประสานงาน และช่วงเวลาที่ต้องการจอง
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-black text-[#1e1e24] flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-500" />
+                  หน้า 1: ข้อมูลกิจกรรมและวันเวลา
+                </h2>
+                <p className="text-xs sm:text-sm text-[#595963] mt-1 font-medium">
+                  กรุณาระบุรายละเอียดกิจกรรม ข้อมูลผู้ประสานงาน และช่วงเวลาที่ต้องการจอง
+                </p>
+              </div>
             </div>
+
+            {/* Active requester type summary banner + quick switch */}
+            <div className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              isInternal
+                ? "bg-[#f5f0fa] border-[#582c83]/25"
+                : "bg-amber-50/70 border-amber-200"
+            }`}>
+              <div className="flex items-start gap-2.5">
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  isInternal ? "bg-white text-[#582c83] border border-[#582c83]/20" : "bg-white text-amber-700 border border-amber-200"
+                }`}>
+                  {isInternal ? <Building2 className="w-4 h-4" aria-hidden="true" /> : <Globe className="w-4 h-4" aria-hidden="true" />}
+                </span>
+                <div>
+                  <p className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    กำลังจองในสิทธิ์: {isInternal ? "หน่วยงานภายใน ม.สวนดุสิต" : "หน่วยงานภายนอก / บุคคลทั่วไป"}
+                  </p>
+                  <p className="text-xs text-[#595963] mt-0.5">
+                    {isInternal
+                      ? "บุคลากร @dusit.ac.th (ยกเว้นค่าห้องและเงินประกัน)"
+                      : "คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => selectBookingOrgType(isInternal ? "external" : "internal")}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#e6e2ea] bg-white hover:bg-[#faf7fd] hover:border-[#582c83]/40 text-xs font-bold text-[#582c83] touch-target shrink-0 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>เปลี่ยนประเภท</span>
+              </button>
+            </div>
+            {isInternal && (
+              <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                {!isSduEmail(formData.coordinator_email.trim())
+                  ? "กรุณากรอกอีเมล @dusit.ac.th หรือ *.dusit.ac.th ในช่องอีเมลด้านล่าง (หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ)"
+                  : "หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ"}
+              </p>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1.5">
@@ -1030,111 +1198,50 @@ export default function BookingWizardPage() {
                 </p>
               </div>
 
-              <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] space-y-2">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24] block">
-                  ประเภทหน่วยงานผู้ขอใช้สถานที่ <span className="text-red-500">*</span>
-                </label>
-                <div role="radiogroup" aria-label="ประเภทหน่วยงานผู้ขอใช้สถานที่" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={!isInternal}
-                    onClick={() => updateFormData({ meeting_type: formData.meeting_type === "wedding" ? "wedding" : "seminar" })}
-                    className={`flex items-start gap-3 text-left p-3.5 rounded-xl border transition-all touch-target ${
-                      !isInternal
-                        ? "border-2 border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/15"
-                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        !isInternal ? "border-[#582c83]" : "border-[#8c8c96]"
-                      }`}
+              <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    ลักษณะการประชุม <span className="text-red-500">*</span>
+                  </label>
+                  {isInternal ? (
+                    <select
+                      value="internal"
+                      disabled
+                      aria-label="ลักษณะการประชุม"
+                      className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#f7f5fa] text-[#595963] text-sm touch-target font-medium cursor-not-allowed"
                     >
-                      {!isInternal && <span className="w-2 h-2 rounded-full bg-[#582c83]" />}
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายนอก / บุคคลทั่วไป</p>
-                      <p className="text-xs text-[#595963] mt-0.5">คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)</p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={isInternal}
-                    onClick={() => updateFormData({ meeting_type: "internal", wants_invoice: false })}
-                    className={`flex items-start gap-3 text-left p-3.5 rounded-xl border transition-all touch-target ${
-                      isInternal
-                        ? "border-2 border-[#582c83] bg-[#faf7fd] ring-2 ring-[#582c83]/15"
-                        : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        isInternal ? "border-[#582c83]" : "border-[#8c8c96]"
-                      }`}
+                      <option value="internal">ประชุมภายในองค์กร (ยกเว้นค่าห้อง)</option>
+                    </select>
+                  ) : (
+                    <select
+                      value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
+                      onChange={(e) => updateFormData({ meeting_type: e.target.value as MeetingType })}
+                      aria-required="true"
+                      className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                     >
-                      {isInternal && <span className="w-2 h-2 rounded-full bg-[#582c83]" />}
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</p>
-                      <p className="text-xs text-[#595963] mt-0.5">เฉพาะบุคลากรที่มีอีเมล @dusit.ac.th (ยกเว้นค่าห้องและเงินประกัน)</p>
-                    </div>
-                  </button>
+                      <option value="seminar">อบรมสัมมนาทั่วไป</option>
+                      <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
+                    </select>
+                  )}
                 </div>
-                {isInternal && (
-                  <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                    {!isSduEmail(formData.coordinator_email.trim())
-                      ? "กรุณากรอกอีเมล @dusit.ac.th หรือ *.dusit.ac.th ในช่องอีเมลด้านบน (หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ)"
-                      : "หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ"}
-                  </p>
-                )}
-              </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ลักษณะการประชุม <span className="text-red-500">*</span>
-                </label>
-                {isInternal ? (
+                <div className="space-y-1.5">
+                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                    ห้องประชุมที่ต้องการจอง <span className="text-red-500">*</span>
+                  </label>
                   <select
-                    value="internal"
-                    disabled
-                    aria-label="ลักษณะการประชุม"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#f7f5fa] text-[#595963] text-sm touch-target font-medium cursor-not-allowed"
-                  >
-                    <option value="internal">ประชุมภายในองค์กร (ยกเว้นค่าห้อง)</option>
-                  </select>
-                ) : (
-                  <select
-                    value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
-                    onChange={(e) => updateFormData({ meeting_type: e.target.value as MeetingType })}
+                    value={formData.room_id}
+                    onChange={(e) => updateFormData({ room_id: e.target.value })}
                     aria-required="true"
                     className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                   >
-                    <option value="seminar">อบรมสัมมนาทั่วไป</option>
-                    <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
+                    {ROOM_LIST.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} (ความจุสูงสุด {r.capacity} คน)
+                      </option>
+                    ))}
                   </select>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ห้องประชุมที่ต้องการจอง <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={formData.room_id}
-                  onChange={(e) => updateFormData({ room_id: e.target.value })}
-                  aria-required="true"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
-                >
-                  {ROOM_LIST.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} (ความจุสูงสุด {r.capacity} คน)
-                    </option>
-                  ))}
-                </select>
+                </div>
               </div>
 
               {/* อัตราค่าบริการรายวันและเงินประกัน */}
@@ -1882,7 +1989,7 @@ export default function BookingWizardPage() {
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-[#1e1e24]">หน้า 3: อาหารกลางวัน</h2>
               <p className="text-xs sm:text-sm text-[#595963] mt-1 font-medium">
-                เลือก &ldquo;ไม่ประสงค์&rdquo; หรือ &ldquo;ประสงค์&rdquo; (ราคาทั้งหมดรวม VAT แล้ว สามารถเลือกได้หลายรายการพร้อมกัน)
+                เลือก &ldquo;ไม่ประสงค์&rdquo; หรือ &ldquo;ประสงค์&rdquo; (ราคาทั้งหมดรวม VAT แล้ว เลือกได้ 1 ประเภทต่อวัน)
               </p>
               {perDayNote && <p className="text-xs sm:text-sm text-[#582c83] mt-1 font-bold">{perDayNote}</p>}
             </div>
@@ -1922,94 +2029,133 @@ export default function BookingWizardPage() {
               </label>
             </div>
 
-            {menu.wants_lunch && (
-              <div className="space-y-4 pt-4 border-t border-[#e6e2ea]">
-                <p className="text-xs font-bold text-[#582c83]">
-                  เลือกรายการอาหารกลางวันที่ต้องการและระบุจำนวน:
-                </p>
-                <p className="text-xs text-[#595963]">
-                  รวมผู้เข้าร่วมและเจ้าหน้าที่ {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน
-                </p>
+            {menu.wants_lunch && (() => {
+              const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+              const selectedLunchCode =
+                LUNCH_ITEM_CODES.find((c) => (menu.lunch_items[c] || 0) > 0) ??
+                LUNCH_ITEM_CODES.find((c) => Object.prototype.hasOwnProperty.call(menu.lunch_items, c)) ??
+                null;
+              const lunchCovered = LUNCH_ITEM_CODES.reduce(
+                (sum, code) => sum + lunchHeadcountForItem(code, menu.lunch_items[code] || 0),
+                0
+              );
+              const dietBreakdown = calculateLunchDietBreakdown(lunchCovered, {
+                halal: formData.diet_halal,
+                vegetarian: formData.diet_vegetarian,
+                jay: formData.diet_jay,
+                allergy: formData.diet_allergy,
+              });
+              const defaultLunchQty = (code: string) => {
+                if (code === "chinese_table") return Math.max(1, Math.ceil(totalPeople / 8));
+                if (code === "food_booth") return Math.max(1, Math.ceil(totalPeople / 50));
+                return Math.max(1, totalPeople);
+              };
 
-                <div className="grid grid-cols-1 gap-3">
-                  {[
-                    "lunch_set",
-                    "buffet150",
-                    "buffet200",
-                    "boxed",
-                    "chinese_table",
-                    "food_booth",
-                  ].map((code) => {
-                    const item = FOOD_CATALOG[code];
+              return (
+              <div className="space-y-4 pt-4 border-t border-[#e6e2ea]">
+                <div>
+                  <p className="text-xs font-bold text-[#582c83]">
+                    เลือกประเภทอาหารกลางวัน (เลือกได้ 1 ประเภทต่อวัน เพื่อป้องกันการสั่งซ้ำซ้อน)
+                  </p>
+                  <p className="text-xs text-[#595963] mt-0.5">
+                    รวมผู้เข้าร่วมและเจ้าหน้าที่ {totalPeople.toLocaleString()} คน
+                  </p>
+                </div>
+
+                <div role="radiogroup" aria-label="ประเภทอาหารกลางวัน" className="grid grid-cols-1 gap-3">
+                  {LUNCH_ITEM_CODES.map((code) => {
+                    const item = foodCatalog[code] ?? FOOD_CATALOG[code];
+                    const isSelected = selectedLunchCode === code;
                     const currentQty = menu.lunch_items[code] || 0;
 
                     return (
                       <div
                         key={code}
-                        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                          currentQty > 0
-                            ? "border-[#582c83] bg-[#f5f0fa]/60 shadow-2xs"
-                            : "border-[#e6e2ea] bg-white hover:bg-[#faf7fd]"
+                        role="radio"
+                        aria-checked={isSelected}
+                        tabIndex={0}
+                        onClick={() => {
+                          if (!isSelected) {
+                            patchMenu({ lunch_items: { [code]: defaultLunchQty(code) } });
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if ((e.key === "Enter" || e.key === " ") && !isSelected) {
+                            e.preventDefault();
+                            patchMenu({ lunch_items: { [code]: defaultLunchQty(code) } });
+                          }
+                        }}
+                        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer touch-target ${
+                          isSelected
+                            ? "border-2 border-[#582c83] bg-[#f5f0fa]/70 ring-2 ring-[#582c83]/15 shadow-2xs"
+                            : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40 hover:bg-[#faf7fd]"
                         }`}
                       >
-                        <div className="flex-1">
-                          <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
-                          <div className="text-xs text-[#595963] mt-1">
-                            ราคา: <strong className="text-[#582c83] font-bold">{item.unitPrice.toLocaleString()} บาท</strong> / {item.unit}
+                        <div className="flex items-start gap-3 flex-1">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              isSelected ? "border-[#582c83]" : "border-[#8c8c96]"
+                            }`}
+                          >
+                            {isSelected && <span className="w-2 h-2 rounded-full bg-[#582c83]" />}
+                          </span>
+                          <div className="flex-1">
+                            <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
+                            <div className="text-xs text-[#595963] mt-1">
+                              ราคา: <strong className="text-[#582c83] font-bold">{item.unitPrice.toLocaleString()} บาท</strong> / {item.unit}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
-                          <label className="text-xs text-[#595963]">จำนวน ({item.unit}):</label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={currentQty}
-                            onChange={(e) => {
-                              const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
-                              patchMenu({
-                                lunch_items: {
-                                  ...menu.lunch_items,
-                                  [code]: val,
-                                },
-                              });
-                            }}
-                            className="w-24 px-3 py-1.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm text-center touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-bold shadow-2xs"
-                          />
-                        </div>
+                        {isSelected && (
+                          <div
+                            className="flex items-center gap-3 shrink-0 pl-7 sm:pl-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <label htmlFor={`lunch-qty-${code}`} className="text-xs font-medium text-[#595963]">
+                              จำนวน ({item.unit}):
+                            </label>
+                            <input
+                              id={`lunch-qty-${code}`}
+                              type="number"
+                              min={0}
+                              value={currentQty}
+                              onChange={(e) => {
+                                const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
+                                patchMenu({ lunch_items: { [code]: val } });
+                              }}
+                              className="w-24 px-3 py-1.5 rounded-xl border border-[#582c83]/40 bg-white text-[#1e1e24] text-sm text-center touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-bold shadow-2xs"
+                            />
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
 
-                {(() => {
-                  const lunchCovered = Object.entries(menu.lunch_items || {}).reduce((sum, [code, qty]) => {
-                    const perUnit = code === "chinese_table" ? 8 : code === "food_booth" ? 50 : 1;
-                    return sum + (Number(qty) || 0) * perUnit;
-                  }, 0);
-                  const attendees = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
-                  if (lunchCovered >= attendees) return null;
-                  return (
-                    <div role="alert" className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900">
-                      อาหารที่เลือกรองรับได้ประมาณ {lunchCovered.toLocaleString()} คน แต่มีผู้เข้าร่วมและเจ้าหน้าที่ {attendees.toLocaleString()} คน — หากต้องการให้ครบทุกคนกรุณาปรับจำนวน (หรือกดถัดไปได้หากตั้งใจสั่งไม่ครบ)
-                    </div>
-                  );
-                })()}
+                {lunchCovered > 0 && lunchCovered < totalPeople && (
+                  <div role="alert" className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-xs font-medium text-amber-900">
+                    อาหารที่เลือกรองรับได้ประมาณ {lunchCovered.toLocaleString()} คน แต่มีผู้เข้าร่วมและเจ้าหน้าที่ {totalPeople.toLocaleString()} คน — หากต้องการให้ครบทุกคนกรุณาปรับจำนวน (หรือกดถัดไปได้หากตั้งใจสั่งไม่ครบ)
+                  </div>
+                )}
 
-                {/* อาหารพิเศษ (ใช้เหมือนกันทุกวัน) */}
+                {/* อาหารพิเศษ / แพ้อาหาร (ใช้เหมือนกันทุกวัน) */}
                 <div className="space-y-3 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd]">
                   <p className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    อาหารพิเศษ (ถ้ามี){bookingDays > 1 ? " — ใช้เหมือนกันทุกวัน" : ""}
+                    อาหารพิเศษ / แพ้อาหาร (ถ้ามี){bookingDays > 1 ? " — ใช้เหมือนกันทุกวัน" : ""}
                   </p>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {([
                       ["diet_halal", "ฮาลาล"],
                       ["diet_vegetarian", "มังสวิรัติ"],
                       ["diet_jay", "เจ"],
+                      ["diet_allergy", "แพ้อาหาร"],
                     ] as const).map(([key, label]) => (
                       <div key={key} className="space-y-1">
-                        <label className="text-xs text-[#595963]">{label} (คน)</label>
+                        <label htmlFor={`diet-${key}`} className="text-xs text-[#595963]">{label} (คน)</label>
                         <input
+                          id={`diet-${key}`}
                           type="number"
                           min={0}
                           value={formData[key]}
@@ -2020,8 +2166,9 @@ export default function BookingWizardPage() {
                     ))}
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-[#595963]">แพ้อาหาร/ข้อจำกัดอื่น ๆ</label>
+                    <label htmlFor="diet-allergy-note" className="text-xs text-[#595963]">รายละเอียดการแพ้อาหาร/ข้อจำกัดอื่น ๆ</label>
                     <input
+                      id="diet-allergy-note"
                       type="text"
                       maxLength={500}
                       placeholder="เช่น แพ้กุ้ง 2 คน, ไม่ทานเนื้อวัว 3 คน"
@@ -2030,14 +2177,33 @@ export default function BookingWizardPage() {
                       className={INPUT_CLS}
                     />
                   </div>
-                  {dietTotal > (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0) && (
+
+                  {lunchCovered > 0 && dietTotal > 0 && !dietBreakdown.exceeds && (
+                    <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/80 space-y-1">
+                      <p className="text-xs sm:text-sm font-bold text-emerald-900">
+                        สรุปยอดจัดเตรียมอาหาร: อาหารปกติ {dietBreakdown.normalCount.toLocaleString()} คน + อาหารพิเศษ/แพ้อาหาร {dietBreakdown.totalSpecial.toLocaleString()} คน = รวม {dietBreakdown.totalHeadcount.toLocaleString()} คน
+                      </p>
+                      <p className="text-xs text-emerald-800/90">
+                        ระบบหักลบจากยอดอาหารที่สั่งให้อัตโนมัติ (คิดราคาตามยอดรวม {dietBreakdown.totalHeadcount.toLocaleString()} คนเท่าเดิม)
+                      </p>
+                    </div>
+                  )}
+
+                  {dietBreakdown.exceeds && (
+                    <p role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700">
+                      จำนวนอาหารพิเศษและแพ้อาหารรวม ({dietTotal.toLocaleString()} คน) มากกว่าจำนวนอาหารกลางวันที่สั่ง ({lunchCovered.toLocaleString()} คน) กรุณาปรับลดจำนวนหรือเพิ่มจำนวนอาหารหลัก
+                    </p>
+                  )}
+
+                  {lunchCovered === 0 && dietTotal > totalPeople && (
                     <p role="alert" className="text-xs font-medium text-amber-900">
                       จำนวนอาหารพิเศษรวม {dietTotal} คน มากกว่าจำนวนผู้เข้าร่วมและเจ้าหน้าที่ กรุณาตรวจสอบอีกครั้ง
                     </p>
                   )}
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
@@ -2049,7 +2215,7 @@ export default function BookingWizardPage() {
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-[#1e1e24]">หน้า 4: อาหารว่างและเครื่องดื่ม</h2>
               <p className="text-xs sm:text-sm text-[#595963] mt-1 font-medium">
-                เลือก &ldquo;ไม่ประสงค์&rdquo; หรือ &ldquo;ประสงค์&rdquo; (ราคารวม VAT แล้ว สามารถเลือกได้หลายรายการพร้อมกัน)
+                เลือก &ldquo;ไม่ประสงค์&rdquo; หรือ &ldquo;ประสงค์&rdquo; (ชุดอาหารว่างเลือกได้ 1 แบบต่อวัน และสามารถสั่งเครื่องดื่มเสริมคู่กันได้)
               </p>
               {perDayNote && <p className="text-xs sm:text-sm text-[#582c83] mt-1 font-bold">{perDayNote}</p>}
             </div>
@@ -2094,64 +2260,175 @@ export default function BookingWizardPage() {
               </label>
             </div>
 
-            {menu.wants_snacks && (
-              <div className="space-y-4 pt-4 border-t border-[#e6e2ea]">
-                <p className="text-xs font-bold text-[#582c83]">
-                  เลือกรายการของว่างและเครื่องดื่มที่ต้องการ:
-                </p>
+            {menu.wants_snacks && (() => {
+              const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+              const selectedSnackSetCode =
+                SNACK_SET_CODES.find((c) => (menu.snack_items[c] || 0) > 0) ??
+                SNACK_SET_CODES.find((c) => Object.prototype.hasOwnProperty.call(menu.snack_items, c)) ??
+                null;
+
+              const selectSnackSet = (code: string | null) => {
+                const nextDrinksOnly: Record<string, number> = {};
+                for (const dCode of SNACK_DRINK_CODES) {
+                  if ((menu.snack_items[dCode] || 0) > 0) {
+                    nextDrinksOnly[dCode] = menu.snack_items[dCode];
+                  }
+                }
+                if (code) {
+                  const defaultQty = code === "afternoon_tea" ? 1 : Math.max(1, totalPeople);
+                  nextDrinksOnly[code] = defaultQty;
+                }
+                patchMenu({ snack_items: nextDrinksOnly });
+              };
+
+              return (
+              <div className="space-y-5 pt-4 border-t border-[#e6e2ea]">
                 <p className="text-xs text-[#595963]">
-                  รวมผู้เข้าร่วมและเจ้าหน้าที่ {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน
+                  รวมผู้เข้าร่วมและเจ้าหน้าที่ {totalPeople.toLocaleString()} คน
                 </p>
 
-                <div className="grid grid-cols-1 gap-3">
-                  {[
-                    "tea1",
-                    "tea2",
-                    "water350",
-                    "water600",
-                    "juice",
-                    "afternoon_tea",
-                  ].map((code) => {
-                    const item = FOOD_CATALOG[code];
-                    const currentQty = menu.snack_items[code] || 0;
-
-                    return (
-                      <div
-                        key={code}
-                        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                          currentQty > 0
-                            ? "border-[#582c83] bg-[#f5f0fa]/60 shadow-2xs"
-                            : "border-[#e6e2ea] bg-white hover:bg-[#faf7fd]"
-                        }`}
+                {/* Group 1: Snack Set (mutually exclusive) */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs sm:text-sm font-bold text-[#582c83]">
+                      หมวด 1: ชุดอาหารว่าง / เบรก (เลือกได้ 1 แบบต่อวัน)
+                    </p>
+                    {selectedSnackSetCode && (
+                      <button
+                        type="button"
+                        onClick={() => selectSnackSet(null)}
+                        className="text-xs font-bold text-[#595963] hover:text-[#582c83] underline px-2 py-1 min-h-[44px] inline-flex items-center cursor-pointer"
                       >
-                        <div className="flex-1">
-                          <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
-                          <div className="text-xs text-[#595963] mt-1">
-                            ราคา: <strong className="text-[#582c83] font-bold">{item.unitPrice.toLocaleString()} บาท</strong> / {item.unit}
+                        ไม่รับชุดอาหารว่าง (สั่งเฉพาะเครื่องดื่ม)
+                      </button>
+                    )}
+                  </div>
+
+                  <div role="radiogroup" aria-label="ชุดอาหารว่าง" className="grid grid-cols-1 gap-3">
+                    {SNACK_SET_CODES.map((code) => {
+                      const item = foodCatalog[code] ?? FOOD_CATALOG[code];
+                      const isSelected = selectedSnackSetCode === code;
+                      const currentQty = menu.snack_items[code] || 0;
+
+                      return (
+                        <div
+                          key={code}
+                          role="radio"
+                          aria-checked={isSelected}
+                          tabIndex={0}
+                          onClick={() => {
+                            if (!isSelected) selectSnackSet(code);
+                          }}
+                          onKeyDown={(e) => {
+                            if ((e.key === "Enter" || e.key === " ") && !isSelected) {
+                              e.preventDefault();
+                              selectSnackSet(code);
+                            }
+                          }}
+                          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer touch-target ${
+                            isSelected
+                              ? "border-2 border-[#582c83] bg-[#f5f0fa]/70 ring-2 ring-[#582c83]/15 shadow-2xs"
+                              : "border-[#e6e2ea] bg-white hover:border-[#582c83]/40 hover:bg-[#faf7fd]"
+                          }`}
+                        >
+                          <div className="flex items-start gap-3 flex-1">
+                            <span
+                              aria-hidden="true"
+                              className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                isSelected ? "border-[#582c83]" : "border-[#8c8c96]"
+                              }`}
+                            >
+                              {isSelected && <span className="w-2 h-2 rounded-full bg-[#582c83]" />}
+                            </span>
+                            <div className="flex-1">
+                              <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
+                              <div className="text-xs text-[#595963] mt-1">
+                                ราคา: <strong className="text-[#582c83] font-bold">{item.unitPrice.toLocaleString()} บาท</strong> / {item.unit}
+                              </div>
+                            </div>
+                          </div>
+
+                          {isSelected && (
+                            <div
+                              className="flex items-center gap-3 shrink-0 pl-7 sm:pl-0"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <label htmlFor={`snack-qty-${code}`} className="text-xs font-medium text-[#595963]">
+                                จำนวน ({item.unit}):
+                              </label>
+                              <input
+                                id={`snack-qty-${code}`}
+                                type="number"
+                                min={0}
+                                value={currentQty}
+                                onChange={(e) => {
+                                  const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
+                                  patchMenu({
+                                    snack_items: {
+                                      ...menu.snack_items,
+                                      [code]: val,
+                                    },
+                                  });
+                                }}
+                                className="w-24 px-3 py-1.5 rounded-xl border border-[#582c83]/40 bg-white text-[#1e1e24] text-sm text-center touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-bold shadow-2xs"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Group 2: Extra Drinks (can be paired or ordered alone) */}
+                <div className="space-y-3 pt-2 border-t border-[#e6e2ea]">
+                  <p className="text-xs sm:text-sm font-bold text-[#582c83]">
+                    หมวด 2: เครื่องดื่มเสริม (สั่งเพิ่มคู่กับชุดอาหารว่างได้)
+                  </p>
+                  <div className="grid grid-cols-1 gap-3">
+                    {SNACK_DRINK_CODES.map((code) => {
+                      const item = foodCatalog[code] ?? FOOD_CATALOG[code];
+                      const currentQty = menu.snack_items[code] || 0;
+
+                      return (
+                        <div
+                          key={code}
+                          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                            currentQty > 0
+                              ? "border-[#582c83] bg-[#f5f0fa]/60 shadow-2xs"
+                              : "border-[#e6e2ea] bg-white hover:bg-[#faf7fd]"
+                          }`}
+                        >
+                          <div className="flex-1">
+                            <span className="font-bold text-sm text-[#1e1e24]">{item.name}</span>
+                            <div className="text-xs text-[#595963] mt-1">
+                              ราคา: <strong className="text-[#582c83] font-bold">{item.unitPrice.toLocaleString()} บาท</strong> / {item.unit}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            <label htmlFor={`snack-drink-${code}`} className="text-xs text-[#595963]">จำนวน ({item.unit}):</label>
+                            <input
+                              id={`snack-drink-${code}`}
+                              type="number"
+                              min={0}
+                              value={currentQty}
+                              onChange={(e) => {
+                                const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
+                                patchMenu({
+                                  snack_items: {
+                                    ...menu.snack_items,
+                                    [code]: val,
+                                  },
+                                });
+                              }}
+                              className="w-24 px-3 py-1.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm text-center touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-bold shadow-2xs"
+                            />
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-3 shrink-0">
-                          <label className="text-xs text-[#595963]">จำนวน ({item.unit}):</label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={currentQty}
-                            onChange={(e) => {
-                              const val = Math.min(2000, Math.max(0, Math.floor(Number(e.target.value) || 0))); // server limit
-                              patchMenu({
-                                snack_items: {
-                                  ...menu.snack_items,
-                                  [code]: val,
-                                },
-                              });
-                            }}
-                            className="w-24 px-3 py-1.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm text-center touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-bold shadow-2xs"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* เวลาเสิร์ฟ (ใช้เหมือนกันทุกวัน) */}
@@ -2175,7 +2452,8 @@ export default function BookingWizardPage() {
                   ))}
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
@@ -2248,7 +2526,7 @@ export default function BookingWizardPage() {
                       )}
                       {d && (
                         <p className="text-xs text-[#595963]">
-                          อาหารพิเศษ: {[d.halal ? `ฮาลาล ${d.halal}` : "", d.vegetarian ? `มังสวิรัติ ${d.vegetarian}` : "", d.jay ? `เจ ${d.jay}` : ""].filter(Boolean).join(", ") || "-"}
+                          อาหารพิเศษ: {[d.halal ? `ฮาลาล ${d.halal}` : "", d.vegetarian ? `มังสวิรัติ ${d.vegetarian}` : "", d.jay ? `เจ ${d.jay}` : "", d.allergy ? `แพ้อาหาร ${d.allergy}` : ""].filter(Boolean).join(", ") || "-"}
                           {d.allergy_note ? ` • ${d.allergy_note}` : ""}
                         </p>
                       )}
@@ -2342,7 +2620,13 @@ export default function BookingWizardPage() {
             {perDay ? (
               <div className="space-y-3 pt-2">
                 <span className="text-sm font-bold text-[#1e1e24]">รายละเอียดอาหารและเครื่องดื่มรายวัน</span>
-                {dayItems.map((list, i) => (
+                {dayItems.map((list, i) => {
+                  const dayLunchHeadcount = list.reduce(
+                    (sum, it) => sum + lunchHeadcountForItem(it.item.code, it.qty),
+                    0
+                  );
+                  const dayDietBreakdown = formatLunchDietBreakdown(dayLunchHeadcount, buildExtraDetails()?.diet);
+                  return (
                   <div key={i} className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-sm">
                     <div className="bg-[#f5f0fa] text-[#582c83] text-xs font-bold px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[#e6e2ea]">
                       <span>วันที่ {i + 1} • {formatThaiDateString(addDaysToDateStr(formData.booking_date, i))}</span>
@@ -2363,19 +2647,31 @@ export default function BookingWizardPage() {
                         </tbody>
                       </table>
                     )}
+                    {dayDietBreakdown && (
+                      <p className="px-4 py-2.5 text-xs font-medium text-emerald-900 bg-emerald-50/70 border-t border-[#e6e2ea]">
+                        สรุปจัดเตรียมอาหารกลางวัน: {dayDietBreakdown}
+                      </p>
+                    )}
                     {menuForDay(i).wants_snacks && snackTimeText && (
                       <p className="px-4 py-2.5 text-xs text-[#595963] border-t border-[#e6e2ea]">
                         เสิร์ฟอาหารว่าง: {snackTimeText} น.
                       </p>
                     )}
                   </div>
-                ))}
+                  );
+                })}
                 <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-[#faf8fd] border border-[#e6e2ea] text-sm font-bold">
                   <span className="text-[#1e1e24]">รวมค่าอาหารและเครื่องดื่มทุกวัน:</span>
                   <span className="text-[#582c83] font-black">{foodGrandTotal.toLocaleString()} บาท</span>
                 </div>
               </div>
-            ) : selectedItemsList.length > 0 ? (
+            ) : selectedItemsList.length > 0 ? (() => {
+              const lunchHeadcount = selectedItemsList.reduce(
+                (sum, it) => sum + lunchHeadcountForItem(it.item.code, it.qty),
+                0
+              );
+              const dietBreakdownText = formatLunchDietBreakdown(lunchHeadcount, buildExtraDetails()?.diet);
+              return (
               <div className="space-y-3 pt-2">
                 <span className="text-sm font-bold text-[#1e1e24]">รายละเอียดอาหารและเครื่องดื่มที่เลือก</span>
                 <div className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-sm">
@@ -2405,9 +2701,15 @@ export default function BookingWizardPage() {
                       </tr>
                     </tfoot>
                   </table>
+                  {dietBreakdownText && (
+                    <p className="px-4 py-2.5 text-xs font-medium text-emerald-900 bg-emerald-50/70 border-t border-[#e6e2ea]">
+                      สรุปจัดเตรียมอาหารกลางวัน: {dietBreakdownText}
+                    </p>
+                  )}
                 </div>
               </div>
-            ) : (
+              );
+            })() : (
               <div className="p-4 rounded-2xl bg-[#faf7fd] border border-[#e6e2ea] text-xs text-[#595963] text-center">
                 ไม่ประสงค์อาหารและเครื่องดื่ม
               </div>
@@ -2509,5 +2811,19 @@ export default function BookingWizardPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function BookingWizardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-[300px]">
+          <Loader2 className="w-8 h-8 animate-spin text-[#582c83]" />
+        </div>
+      }
+    >
+      <BookingWizardContent />
+    </Suspense>
   );
 }

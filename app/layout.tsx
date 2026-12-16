@@ -5,7 +5,8 @@ import { Footer } from "./components/Footer";
 import { verifySessionToken } from "../lib/auth";
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, LogIn, BarChart3, ShieldCheck, Search } from "lucide-react";
+import { LogIn, BarChart3, ShieldCheck, Search } from "lucide-react";
+import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
 
 export const metadata: Metadata = {
   title: "ระบบจองห้องประชุม | มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
@@ -66,15 +67,7 @@ export default async function RootLayout({
             </Link>
 
             <nav className="flex items-center gap-1.5 sm:gap-3 shrink-0" aria-label="เมนูหลัก">
-              <Link
-                href="/book"
-                className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl text-white bg-[#582c83] hover:bg-[#48236b] shadow-[0_2px_8px_rgba(88,44,131,0.22)] hover:shadow-[0_4px_14px_rgba(88,44,131,0.3)] transition-colors touch-target whitespace-nowrap"
-              >
-                <CalendarDays className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden min-[420px]:inline">จองห้องประชุม</span>
-                <span className="hidden min-[375px]:inline min-[420px]:hidden">จองห้อง</span>
-                <span className="min-[375px]:hidden">จอง</span>
-              </Link>
+              <BookingTypeDropdown variant="nav" />
               <Link
                 href="/status"
                 aria-label="เช็กสถานะการจอง"

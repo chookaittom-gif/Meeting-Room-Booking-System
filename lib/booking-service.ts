@@ -1,4 +1,5 @@
-import { FOOD_CATALOG, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, isSduEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, isSduEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
+import { getEffectiveFoodCatalog } from './food-catalog';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
 import type { BusyRange } from './availability';
 
@@ -205,6 +206,8 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
   for (const list of [payload.items, ...(payload.items_by_day ?? [])]) {
     if (list === undefined || list === null) continue;
     if (!Array.isArray(list) || list.length > 50) throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
+    const lunchCodes = new Set<string>();
+    const snackSetCodes = new Set<string>();
     for (const item of list) {
       if (!item || !has(FOOD_CATALOG, item.item_code)) {
         throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item?.item_code}`);
@@ -212,6 +215,18 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
       if (!isCount(item.quantity, 1, MAX_ITEM_QUANTITY)) {
         throw new ValidationError(`จำนวนของ ${FOOD_CATALOG[item.item_code].name} ต้องเป็นจำนวนเต็ม 1 – ${MAX_ITEM_QUANTITY.toLocaleString('en-US')}`);
       }
+      if (FOOD_CATALOG[item.item_code].category === 'lunch') {
+        lunchCodes.add(item.item_code);
+      }
+      if ((SNACK_SET_CODES as readonly string[]).includes(item.item_code)) {
+        snackSetCodes.add(item.item_code);
+      }
+    }
+    if (lunchCodes.size > 1) {
+      throw new ValidationError('สามารถเลือกอาหารกลางวันได้เพียง 1 ประเภทต่อวันเท่านั้น');
+    }
+    if (snackSetCodes.size > 1) {
+      throw new ValidationError('สามารถเลือกชุดอาหารว่างได้เพียง 1 แบบต่อวันเท่านั้น (สามารถสั่งเครื่องดื่มเสริมเพิ่มได้)');
     }
   }
 
@@ -261,13 +276,27 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
 
   const diet = payload.extra_details?.diet;
   if (diet) {
-    for (const k of ['halal', 'vegetarian', 'jay'] as const) {
+    for (const k of ['halal', 'vegetarian', 'jay', 'allergy'] as const) {
       const v = diet[k];
       if (v !== undefined && !isCount(v, 0, MAX_ITEM_QUANTITY)) {
         throw new ValidationError(`จำนวนอาหารพิเศษต้องเป็นจำนวนเต็ม 0 – ${MAX_ITEM_QUANTITY.toLocaleString('en-US')}`);
       }
     }
     if ((diet.allergy_note?.length ?? 0) > 500) throw new ValidationError('ข้อมูลการแพ้อาหารยาวเกินไป');
+    const dietTotal = (diet.halal || 0) + (diet.vegetarian || 0) + (diet.jay || 0) + (diet.allergy || 0);
+    if (dietTotal > 0) {
+      const itemLists = payload.items_by_day ?? [payload.items];
+      for (const list of itemLists) {
+        if (!Array.isArray(list)) continue;
+        const lunchHeadcount = list.reduce(
+          (sum, it) => sum + lunchHeadcountForItem(it.item_code, it.quantity),
+          0
+        );
+        if (lunchHeadcount > 0 && dietTotal > lunchHeadcount) {
+          throw new ValidationError(`จำนวนอาหารพิเศษและแพ้อาหารรวม (${dietTotal} คน) ต้องไม่เกินจำนวนอาหารกลางวันที่สั่ง (${lunchHeadcount} คน)`);
+        }
+      }
+    }
   }
   const times = payload.extra_details?.snack_times;
   if (times) {
@@ -312,7 +341,7 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
       }
     : null;
   const extra = {
-    ...(diet ? { diet: { halal: diet.halal, vegetarian: diet.vegetarian, jay: diet.jay, allergy_note: diet.allergy_note } } : {}),
+    ...(diet ? { diet: { halal: diet.halal, vegetarian: diet.vegetarian, jay: diet.jay, allergy: diet.allergy, allergy_note: diet.allergy_note } } : {}),
     ...(snacks ? { snack_times: { morning: snacks.morning, afternoon: snacks.afternoon } } : {}),
     ...(online ? { online_meeting: online } : {}),
   };
@@ -376,7 +405,10 @@ function insertItemsIf(db: D1Database, rows: { bookingId: string; item: Detailed
 /** SQL expression for when a booking starts holding the room (setup time, else start time). */
 export const OCCUPIED_FROM_SQL = 'COALESCE(setup_starts_at, starts_at)';
 
-export function calculateTotalPrice(items: { item_code: string; quantity: number }[]): {
+export function calculateTotalPrice(
+  items: { item_code: string; quantity: number }[],
+  catalog: Record<string, FoodItemCatalog> = FOOD_CATALOG
+): {
   total: number;
   detailedItems: { item_code: string; item_name: string; quantity: number; unit_price: number; subtotal: number }[];
 } {
@@ -384,7 +416,7 @@ export function calculateTotalPrice(items: { item_code: string; quantity: number
   const detailedItems = [];
 
   for (const item of items) {
-    const catalogItem = has(FOOD_CATALOG, item.item_code) ? FOOD_CATALOG[item.item_code] : undefined;
+    const catalogItem = has(catalog, item.item_code) ? catalog[item.item_code] : undefined;
     if (catalogItem) {
       const subtotal = catalogItem.unitPrice * item.quantity;
       total += subtotal;
@@ -469,12 +501,14 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
     return { booking: existing, isExisting: true };
   }
 
+  // 4. Load effective food catalog & calculate prices
+  const catalog = await getEffectiveFoodCatalog(db);
+
   if ((payload.days ?? 1) > 1) {
-    return createMultiDayBooking(db, payload, payload.days!);
+    return createMultiDayBooking(db, payload, payload.days!, catalog);
   }
 
-  // 4. Calculate prices
-  const { total, detailedItems } = calculateTotalPrice(payload.items || []);
+  const { total, detailedItems } = calculateTotalPrice(payload.items || [], catalog);
   const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
   const bookingId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
@@ -583,7 +617,8 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
 async function createMultiDayBooking(
   db: D1Database,
   payload: CreateBookingPayload,
-  days: number
+  days: number,
+  catalog: Record<string, FoodItemCatalog> = FOOD_CATALOG
 ): Promise<{ booking: BookingRecord; isExisting: boolean }> {
   const DAY = 86400;
   // s = when the room is held that day, e = event end. Setup happens once, before day 1 only.
@@ -610,7 +645,7 @@ async function createMultiDayBooking(
 
   // Menu per day: `items_by_day[i]` when provided, otherwise the shared `items` for every day.
   const dayCalcs = Array.from({ length: days }, (_, i) =>
-    calculateTotalPrice((payload.items_by_day ? payload.items_by_day[i] : payload.items) || [])
+    calculateTotalPrice((payload.items_by_day ? payload.items_by_day[i] : payload.items) || [], catalog)
   );
   const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type);
   const leadId = crypto.randomUUID();

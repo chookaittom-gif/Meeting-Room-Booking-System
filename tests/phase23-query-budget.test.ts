@@ -86,7 +86,7 @@ describe('Phase 23: D1 query budget per request', () => {
     const menu = [
       { item_code: 'tea1', quantity: 30 },
       { item_code: 'lunch_set', quantity: 30 },
-      { item_code: 'tea2', quantity: 30 },
+      { item_code: 'juice', quantity: 30 },
       { item_code: 'water600', quantity: 30 },
     ];
     const { db, counter } = counting(real);

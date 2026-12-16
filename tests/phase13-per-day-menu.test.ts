@@ -17,6 +17,7 @@ const H = 3600;
 
 const lunchSet = FOOD_CATALOG['lunch_set'].unitPrice; // 150
 const buffet200 = FOOD_CATALOG['buffet200'].unitPrice; // 200
+const tea1 = FOOD_CATALOG['tea1'].unitPrice; // 50
 
 describe('Phase 13: per-day food menus on multi-day bookings', () => {
   let db: D1Database;
@@ -56,7 +57,7 @@ describe('Phase 13: per-day food menus on multi-day bookings', () => {
     payload({
       items_by_day: [
         [{ item_code: 'lunch_set', quantity: 10 }], // day 1: 10 x 150
-        [{ item_code: 'buffet200', quantity: 5 }, { item_code: 'lunch_set', quantity: 2 }], // day 2: 5 x 200 + 2 x 150
+        [{ item_code: 'buffet200', quantity: 5 }, { item_code: 'tea1', quantity: 2 }], // day 2: 5 x 200 + 2 x 50
         [], // day 3: no food
       ],
     });
@@ -64,7 +65,7 @@ describe('Phase 13: per-day food menus on multi-day bookings', () => {
   it('13.1 stores each day with its own items and own total', async () => {
     await createBookingAtomic(db, perDayPayload());
     const rows = await dayRows();
-    expect(rows.map((r) => r.total_price_thb)).toEqual([10 * lunchSet, 5 * buffet200 + 2 * lunchSet, 0]);
+    expect(rows.map((r) => r.total_price_thb)).toEqual([10 * lunchSet, 5 * buffet200 + 2 * tea1, 0]);
 
     expect((await itemsOf(rows[0].id)).map((i) => [i.item_code, i.quantity])).toEqual([['lunch_set', 10]]);
     const day2 = await itemsOf(rows[1].id);
@@ -121,7 +122,7 @@ describe('Phase 13: per-day food menus on multi-day bookings', () => {
     );
     const data: any = await res.json();
     expect(res.status).toBe(200);
-    expect(data.booking.group_food_total_thb).toBe(10 * lunchSet + (5 * buffet200 + 2 * lunchSet));
+    expect(data.booking.group_food_total_thb).toBe(10 * lunchSet + (5 * buffet200 + 2 * tea1));
     // day-1 amount alone would be wrong for the group
     expect(data.booking.total_price_thb).toBe(10 * lunchSet);
   });
@@ -132,7 +133,7 @@ describe('Phase 13: per-day food menus on multi-day bookings', () => {
     await attachGroupMenus(db, b);
 
     expect(b.day_menus).toHaveLength(3);
-    expect(b.group_food_total_thb).toBe(10 * lunchSet + 5 * buffet200 + 2 * lunchSet);
+    expect(b.group_food_total_thb).toBe(10 * lunchSet + 5 * buffet200 + 2 * tea1);
     expect(groupFoodTotal(b)).toBe(b.group_food_total_thb);
 
     const text = formatCateringText(b);

@@ -19,7 +19,7 @@ export function parseExtraDetails(raw: string | null | undefined): BookingExtraD
   }
 }
 
-/** "ฮาลาล 3, มังสวิรัติ 2 • แพ้กุ้ง 1 คน" or null */
+/** "ฮาลาล 3, มังสวิรัติ 2, แพ้อาหาร 1 • แพ้กุ้ง 1 คน" or null */
 export function formatDietSummary(b: ExtraSource): string | null {
   const d = parseExtraDetails(b.extra_details)?.diet;
   if (!d) return null;
@@ -27,9 +27,27 @@ export function formatDietSummary(b: ExtraSource): string | null {
     d.halal ? `ฮาลาล ${d.halal}` : "",
     d.vegetarian ? `มังสวิรัติ ${d.vegetarian}` : "",
     d.jay ? `เจ ${d.jay}` : "",
+    d.allergy ? `แพ้อาหาร ${d.allergy}` : "",
   ].filter(Boolean).join(", ");
   const text = [counts, d.allergy_note || ""].filter(Boolean).join(" • ");
   return text || null;
+}
+
+export function getDietTotal(b: ExtraSource): number {
+  const d = parseExtraDetails(b.extra_details)?.diet;
+  if (!d) return 0;
+  return (d.halal || 0) + (d.vegetarian || 0) + (d.jay || 0) + (d.allergy || 0);
+}
+
+export function formatLunchDietBreakdown(
+  lunchHeadcount: number,
+  diet?: BookingExtraDetails["diet"] | null
+): string | null {
+  if (!diet || lunchHeadcount <= 0) return null;
+  const totalSpecial = (diet.halal || 0) + (diet.vegetarian || 0) + (diet.jay || 0) + (diet.allergy || 0);
+  if (totalSpecial <= 0) return null;
+  const normal = Math.max(0, lunchHeadcount - totalSpecial);
+  return `อาหารปกติ ${normal.toLocaleString()} + อาหารพิเศษ/แพ้อาหาร ${totalSpecial.toLocaleString()} = รวม ${lunchHeadcount.toLocaleString()} คน`;
 }
 
 /** "เช้า 10:00, บ่าย 14:30 น." or null */

@@ -150,6 +150,34 @@ export const FOOD_CATALOG: Record<string, FoodItemCatalog> = {
   },
 };
 
+export const LUNCH_ITEM_CODES = ['lunch_set', 'buffet150', 'buffet200', 'boxed', 'chinese_table', 'food_booth'] as const;
+export const SNACK_SET_CODES = ['tea1', 'tea2', 'afternoon_tea'] as const;
+export const SNACK_DRINK_CODES = ['water350', 'water600', 'juice'] as const;
+
+export function lunchHeadcountForItem(code: string, qty: number): number {
+  if (!qty || qty <= 0) return 0;
+  const item = FOOD_CATALOG[code];
+  if (!item || item.category !== 'lunch') return 0;
+  if (code === 'chinese_table') return qty * 8;
+  if (code === 'food_booth') return qty * 50;
+  return qty;
+}
+
+export function calculateLunchDietBreakdown(
+  lunchHeadcount: number,
+  diet?: { halal?: number; vegetarian?: number; jay?: number; allergy?: number } | null
+): { totalSpecial: number; normalCount: number; totalHeadcount: number; exceeds: boolean } {
+  const totalSpecial =
+    (diet?.halal || 0) +
+    (diet?.vegetarian || 0) +
+    (diet?.jay || 0) +
+    (diet?.allergy || 0);
+  const totalHeadcount = Math.max(0, lunchHeadcount);
+  const exceeds = totalHeadcount > 0 && totalSpecial > totalHeadcount;
+  const normalCount = Math.max(0, totalHeadcount - totalSpecial);
+  return { totalSpecial, normalCount, totalHeadcount, exceeds };
+}
+
 export interface RoomFeeInfo {
   dailyRate: number;
   deposit: number;
@@ -237,7 +265,7 @@ export interface BookingInvoiceInput {
 
 /** Stored as JSON in bookings.extra_details */
 export interface BookingExtraDetails {
-  diet?: { halal?: number; vegetarian?: number; jay?: number; allergy_note?: string };
+  diet?: { halal?: number; vegetarian?: number; jay?: number; allergy?: number; allergy_note?: string };
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
   online_meeting?: OnlineMeetingDetails;
 }

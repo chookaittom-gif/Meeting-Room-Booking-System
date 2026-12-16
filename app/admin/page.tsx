@@ -2,15 +2,16 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, TableLayout, MeetingType } from "@/lib/types";
+import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem } from "@/lib/types";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
 import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { AdminUserManagementModal } from "@/app/components/AdminUserManagementModal";
+import { FoodPriceManagementModal } from "@/app/components/FoodPriceManagementModal";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
-import { formatSetupTime, formatDietSummary, formatSnackTimes, onlineMeetingPlatformName, onlineMeetingUrl } from "@/lib/booking-extras";
+import { formatSetupTime, formatDietSummary, formatSnackTimes, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { isWeekendEpoch } from "@/lib/date-utils";
 import {
   ShieldCheck,
@@ -142,6 +143,7 @@ export default function AdminDashboardPage() {
   const [isTestingPing, setIsTestingPing] = useState(false);
   const [pingFeedback, setPingFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isUserManagementOpen, setIsUserManagementOpen] = useState(false);
+  const [isFoodPriceModalOpen, setIsFoodPriceModalOpen] = useState(false);
   const [isSessionExpiredModalOpen, setIsSessionExpiredModalOpen] = useState(false);
 
   const loadSettings = async () => {
@@ -509,6 +511,17 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {adminUser.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => setIsFoodPriceModalOpen(true)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95 cursor-pointer"
+              title="แก้ไขชื่อเมนูและราคาอาหาร"
+            >
+              <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>ตั้งค่าราคาอาหาร</span>
+            </button>
+          )}
           {adminUser.role === "superadmin" && (
             <button
               type="button"
@@ -1177,6 +1190,22 @@ export default function AdminDashboardPage() {
                   {setup && <p><span className="text-[#595963]">เข้าจัดเตรียม/ซ้อม:</span> {setup}</p>}
                   {snack && <p><span className="text-[#595963]">เสิร์ฟอาหารว่าง:</span> {snack}</p>}
                   {diet && <p><span className="text-[#595963]">อาหารพิเศษ:</span> {diet}</p>}
+                  {!menusDiffer(d.day_menus) && (() => {
+                    const dietObj = parseExtraDetails(d.extra_details)?.diet;
+                    const lunchHeadcount = Array.isArray(d.items)
+                      ? d.items.reduce(
+                          (sum: number, it: { item_code: string; quantity: number }) =>
+                            sum + lunchHeadcountForItem(it.item_code, it.quantity),
+                          0
+                        )
+                      : 0;
+                    const breakdown = formatLunchDietBreakdown(lunchHeadcount, dietObj);
+                    return breakdown ? (
+                      <p className="font-semibold text-emerald-800">
+                        <span className="text-[#595963] font-normal">ยอดจัดเตรียมอาหารกลางวัน:</span> {breakdown}
+                      </p>
+                    ) : null;
+                  })()}
                   {d.invoice_requested ? (
                     <div className="pt-1.5 mt-1.5 border-t border-[#e6e2ea] space-y-0.5">
                       <p className="font-bold text-[#1e1e24]">ออกใบเสร็จ/ใบแจ้งหนี้ในนาม</p>
@@ -1203,17 +1232,33 @@ export default function AdminDashboardPage() {
                       {m.items.length === 0 ? (
                         <p className="px-3 py-2.5 text-gray-500 italic">ไม่มีอาหารและเครื่องดื่ม</p>
                       ) : (
-                        <table className="w-full text-left">
-                          <tbody className="divide-y divide-[#e6e2ea]">
-                            {m.items.map((it: any, idx: number) => (
-                              <tr key={idx}>
-                                <td className="py-2 px-3 font-medium text-[#1e1e24]">{it.item_name}</td>
-                                <td className="py-2 px-3 text-center text-[#595963]">{it.quantity}</td>
-                                <td className="py-2 px-3 text-right font-bold text-[#1e1e24]">{it.subtotal.toLocaleString()}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                        <>
+                          <table className="w-full text-left">
+                            <tbody className="divide-y divide-[#e6e2ea]">
+                              {m.items.map((it: any, idx: number) => (
+                                <tr key={idx}>
+                                  <td className="py-2 px-3 font-medium text-[#1e1e24]">{it.item_name}</td>
+                                  <td className="py-2 px-3 text-center text-[#595963]">{it.quantity}</td>
+                                  <td className="py-2 px-3 text-right font-bold text-[#1e1e24]">{it.subtotal.toLocaleString()}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {(() => {
+                            const dietObj = parseExtraDetails(selectedBookingDetails.extra_details)?.diet;
+                            const dayHeadcount = m.items.reduce(
+                              (sum: number, it: { item_code: string; quantity: number }) =>
+                                sum + lunchHeadcountForItem(it.item_code, it.quantity),
+                              0
+                            );
+                            const dayBreakdown = formatLunchDietBreakdown(dayHeadcount, dietObj);
+                            return dayBreakdown ? (
+                              <p className="px-3 py-2 text-emerald-800 font-semibold bg-emerald-50/70 border-t border-[#e6e2ea]">
+                                จัดเตรียมอาหารกลางวัน: {dayBreakdown}
+                              </p>
+                            ) : null;
+                          })()}
+                        </>
                       )}
                     </div>
                   ))}
@@ -1342,6 +1387,12 @@ export default function AdminDashboardPage() {
           onClose={() => setIsUserManagementOpen(false)}
           currentAdmin={adminUser}
           onUserUpdated={checkAuth}
+        />
+      )}
+      {adminUser.role !== "staff" && (
+        <FoodPriceManagementModal
+          isOpen={isFoodPriceModalOpen}
+          onClose={() => setIsFoodPriceModalOpen(false)}
         />
       )}
 

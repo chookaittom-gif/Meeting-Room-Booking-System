@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { PublicCalendar } from "./components/PublicCalendar";
+import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
 import type { RoomId } from "@/lib/types";
 import {
   CalendarDays,
-  ArrowRight,
   MapPin,
   Users,
   Clock,
@@ -287,15 +286,9 @@ export default function HomePage() {
 
             {/* Quick Action Button */}
             <div className="pt-2 mt-auto">
-              <Link
-                href={`/book?room=${activeRoom}`}
-                className="w-full btn-primary touch-target text-sm font-bold shadow-md hover:shadow-lg transition-[transform,box-shadow]"
-              >
-                <span>เริ่มจองห้องประชุมนี้</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
+              <BookingTypeDropdown variant="cta" roomId={activeRoom} />
               <p className="text-xs text-center text-[#71717a] mt-2">
-                กรอกแบบฟอร์มออนไลน์ 5 ขั้นตอน สะดวกและรวดเร็ว
+                เลือกประเภทผู้จองและกรอกฟอร์มออนไลน์ 5 ขั้นตอน
               </p>
             </div>
           </div>
