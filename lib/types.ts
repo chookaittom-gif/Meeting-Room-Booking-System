@@ -263,11 +263,22 @@ export interface BookingInvoiceInput {
   branch?: string | null; // "สำนักงานใหญ่" or branch number; empty/null = organization has no branch
 }
 
+export type PaymentStatus = 'unpaid' | 'submitted' | 'verified' | 'rejected';
+
+export interface LayoutImageAttachment {
+  file_id: string;
+  file_url: string;
+  name: string;
+}
+
+export const MAX_LAYOUT_IMAGES = 3;
+
 /** Stored as JSON in bookings.extra_details */
 export interface BookingExtraDetails {
   diet?: { halal?: number; vegetarian?: number; jay?: number; allergy?: number; allergy_note?: string };
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
   online_meeting?: OnlineMeetingDetails;
+  layout_images?: LayoutImageAttachment[];
 }
 
 export type OnlineMeetingPlatform = 'zoom' | 'teams' | 'meet' | 'other';
@@ -357,6 +368,14 @@ export interface BookingRecord {
   extra_details?: string | null; // JSON BookingExtraDetails
   terms_accepted_at?: number | null;
   terms_version?: string | null;
+  payment_token?: string | null;
+  payment_status?: PaymentStatus;
+  payment_slip_file_id?: string | null;
+  payment_slip_url?: string | null;
+  payment_slip_uploaded_at?: number | null;
+  payment_note?: string | null;
+  payment_verified_at?: number | null;
+  payment_verified_by?: string | null;
   created_at: number;
   updated_at: number;
 }

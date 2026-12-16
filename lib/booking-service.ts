@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
 import { getEffectiveFoodCatalog } from './food-catalog';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
 import type { BusyRange } from './availability';
@@ -124,6 +124,22 @@ function validateShape(payload: CreateBookingPayload) {
     const om = extra.online_meeting;
     if (om && [om.platform, om.platform_other, om.url].some((v) => v !== undefined && v !== null && typeof v !== 'string')) {
       throw new ValidationError('รูปแบบข้อมูลการประชุมออนไลน์ไม่ถูกต้อง');
+    }
+    if (extra.layout_images !== undefined && extra.layout_images !== null) {
+      if (!Array.isArray(extra.layout_images) || extra.layout_images.length > MAX_LAYOUT_IMAGES) {
+        throw new ValidationError(`แนบรูปภาพตัวอย่างการจัดโต๊ะได้สูงสุด ${MAX_LAYOUT_IMAGES} รูป`);
+      }
+      for (const img of extra.layout_images) {
+        if (
+          !img ||
+          typeof img !== 'object' ||
+          typeof img.file_id !== 'string' ||
+          typeof img.file_url !== 'string' ||
+          typeof img.name !== 'string'
+        ) {
+          throw new ValidationError('รูปแบบข้อมูลภาพตัวอย่างการจัดโต๊ะไม่ถูกต้อง');
+        }
+      }
     }
   }
 }
@@ -317,6 +333,17 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
       throw new ValidationError('ลิงก์ประชุมต้องเป็น https:// ที่ถูกต้อง');
     }
   }
+  const layoutImages = payload.extra_details?.layout_images;
+  if (layoutImages && layoutImages.length > 0) {
+    for (const img of layoutImages) {
+      const fid = img.file_id.trim();
+      const furl = img.file_url.trim();
+      const name = img.name.trim();
+      if (!fid || fid.length > 160 || !name || name.length > 200 || !isValidMeetingUrl(furl)) {
+        throw new ValidationError('ข้อมูลภาพตัวอย่างการจัดโต๊ะไม่ถูกต้อง');
+      }
+    }
+  }
 }
 
 /** Column names + values for the organization / invoice / setup / extra fields (same order). */
@@ -337,12 +364,22 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
         ...(om.url?.trim() ? { url: om.url.trim() } : {}),
       }
     : null;
+  const layoutImages = payload.extra_details?.layout_images;
+  const cleanLayoutImages =
+    layoutImages && layoutImages.length > 0
+      ? layoutImages.map((img) => ({
+          file_id: img.file_id.trim(),
+          file_url: img.file_url.trim(),
+          name: img.name.trim(),
+        }))
+      : null;
   const extra = {
     ...(diet ? { diet: { halal: diet.halal, vegetarian: diet.vegetarian, jay: diet.jay, allergy: diet.allergy, allergy_note: diet.allergy_note } } : {}),
     ...(snacks ? { snack_times: { morning: snacks.morning, afternoon: snacks.afternoon } } : {}),
     ...(online ? { online_meeting: online } : {}),
+    ...(cleanLayoutImages ? { layout_images: cleanLayoutImages } : {}),
   };
-  const hasExtra = !!diet || !!snacks || !!online;
+  const hasExtra = !!diet || !!snacks || !!online || !!cleanLayoutImages;
   return [
     payload.organization_name?.trim() || null,
     payload.coordinator_email?.trim() || null,

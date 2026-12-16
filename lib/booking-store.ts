@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreateBookingPayload, FoodItemCatalog, FOOD_CATALOG, TableLayout, MeetingType, OnlineMeetingPlatform } from "./types";
+import { CreateBookingPayload, FoodItemCatalog, FOOD_CATALOG, TableLayout, MeetingType, OnlineMeetingPlatform, LayoutImageAttachment } from "./types";
 
 export type InvoiceBranchType = "" | "head" | "branch" | "none";
 
@@ -59,6 +59,7 @@ export interface BookingFormData {
   equipment_quantities?: Record<string, number>;
   equipment_other: string;
   equipment_notes: string;
+  layout_images: LayoutImageAttachment[];
 
   // Step 3 (Lunch)
   wants_lunch: boolean;
@@ -140,6 +141,7 @@ export function getDefaultFormData(): BookingFormData {
     equipment_quantities: { projector: 1, microphone: 1, computer: 1, name_plates: 10 },
     equipment_other: "",
     equipment_notes: "",
+    layout_images: [],
     wants_lunch: false,
     lunch_items: {},
     diet_halal: 0,

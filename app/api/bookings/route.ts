@@ -7,6 +7,7 @@ import {
 } from "@/lib/booking-service";
 import { sendLinePendingNotification, attachGroupMenus } from "@/lib/line-service";
 import { sendTelegramPendingNotification } from "@/lib/telegram-service";
+import { sendBookingReceivedEmail } from "@/lib/email-service";
 import { CreateBookingPayload, isValidEmail } from "@/lib/types";
 import { TERMS_VERSION } from "@/lib/terms";
 import { formatSnackTimes } from "@/lib/booking-extras";
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
         console.error("Non-blocking LINE pending notification failed:", lineErr);
       }
       await sendTelegramPendingNotification(db, booking.id); // never throws
+      await sendBookingReceivedEmail(db, booking.id, req.nextUrl?.origin); // never throws
     }
 
     return NextResponse.json({

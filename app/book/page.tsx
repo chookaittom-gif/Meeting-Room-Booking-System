@@ -9,7 +9,8 @@ import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRan
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
-import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe } from "lucide-react";
+import type { TableLayoutImageMap } from "@/lib/layout-images";
+import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
 const STEPS = [
   { id: 1, label: "ข้อมูลกิจกรรม", icon: Calendar },
@@ -131,6 +132,8 @@ function BookingWizardContent() {
   // Busy ranges of the event day, used only to grey out taken time slots (null = unknown: stay open, server decides)
   const [dayBusy, setDayBusy] = useState<BusyRange[] | null>(null);
   const [foodCatalog, setFoodCatalog] = useState<Record<string, FoodItemCatalog>>(FOOD_CATALOG);
+  const [layoutImages, setLayoutImages] = useState<TableLayoutImageMap>({});
+  const [previewLayout, setPreviewLayout] = useState<{ name: string; desc: string; url: string } | null>(null);
   const [customTime, setCustomTime] = useState(false); // show typed start/end fields next to the presets
   const [setupCustom, setSetupCustom] = useState(false); // show the typed setup time field
 
@@ -143,10 +146,26 @@ function BookingWizardContent() {
         if (!stale && cat) setFoodCatalog(cat);
       })
       .catch(() => {});
+    fetch("/api/layout-images")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const imgs = (j as { images?: TableLayoutImageMap } | null)?.images;
+        if (!stale && imgs) setLayoutImages(imgs);
+      })
+      .catch(() => {});
     return () => {
       stale = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!previewLayout) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewLayout(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [previewLayout]);
   useEffect(() => {
     setDayBusy(null);
     if (!formData.booking_date) return;
@@ -1656,6 +1675,33 @@ function BookingWizardContent() {
                         </div>
                       )}
                       <p className="text-xs text-[#595963] mt-2">{item.desc}</p>
+                      {layoutImages[item.id] && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setPreviewLayout({
+                              name: item.name,
+                              desc: item.desc,
+                              url: layoutImages[item.id]!.file_url,
+                            });
+                          }}
+                          className="mt-3 relative w-full h-28 rounded-xl overflow-hidden border border-[#e6e2ea] bg-[#faf7fd] group cursor-zoom-in block text-left"
+                          aria-label={`ดูภาพตัวอย่าง ${item.name} ขนาดใหญ่`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={layoutImages[item.id]!.file_url}
+                            alt={`ตัวอย่างการจัดโต๊ะ ${item.name}`}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                          />
+                          <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-bold inline-flex items-center gap-1">
+                            <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                            <span>คลิกเพื่อขยาย</span>
+                          </span>
+                        </button>
+                      )}
                       {overCap && (
                         <p className="text-xs font-medium text-amber-800 mt-2 flex items-start gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
@@ -2789,6 +2835,45 @@ function BookingWizardContent() {
           )}
         </div>
       </div>
+
+      {/* Lightbox Modal for Table Layout Example */}
+      {previewLayout && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`ภาพตัวอย่าง ${previewLayout.name}`}
+          onClick={() => setPreviewLayout(null)}
+        >
+          <div
+            className="max-w-3xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl border border-white/20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-[#e6e2ea] flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm sm:text-base text-[#1e1e24]">{previewLayout.name}</h3>
+                <p className="text-xs text-[#595963]">{previewLayout.desc}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewLayout(null)}
+                aria-label="ปิดภาพตัวอย่าง"
+                className="w-11 h-11 rounded-xl border border-[#e6e2ea] hover:bg-gray-50 text-[#595963] flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-3 bg-[#18181b] flex items-center justify-center max-h-[75vh]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewLayout.url}
+                alt={`ตัวอย่างการจัดโต๊ะ ${previewLayout.name}`}
+                className="max-h-[70vh] w-auto object-contain rounded-lg"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

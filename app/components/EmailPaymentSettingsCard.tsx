@@ -1,0 +1,265 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Loader2, Mail, Save, Send, Settings2 } from "lucide-react";
+
+interface EmailSettingsState {
+  configured: boolean;
+  provider?: "resend" | "gas" | null;
+  drive_configured?: boolean;
+  email_notify_enabled: boolean;
+  bank_info: {
+    bank_name: string;
+    account_name: string;
+    account_number: string;
+    note: string;
+  };
+}
+
+const inputCls =
+  "w-full min-h-[44px] px-3.5 rounded-xl border border-[#e4e2ea] bg-white text-sm text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#582c83] disabled:opacity-50";
+const btnCls =
+  "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:bg-[#f8f8fc] text-xs font-bold text-[#18181b] touch-target disabled:opacity-40 transition-colors shadow-2xs cursor-pointer";
+
+export function EmailPaymentSettingsCard() {
+  const [st, setSt] = useState<EmailSettingsState | null>(null);
+  const [open, setOpen] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [busy, setBusy] = useState<"" | "toggle" | "save" | "test">("");
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = async () => {
+    try {
+      const res = await fetch("/api/admin/email-settings");
+      const data = (await res.json()) as EmailSettingsState & { success?: boolean };
+      if (res.ok && data.success) setSt(data);
+    } catch {
+      // hidden until loaded
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  if (!st) return null;
+
+  const badge = !st.configured
+    ? { text: "ยังไม่ตั้งค่าอีเมล", cls: "bg-amber-50 text-amber-800 border-amber-200", dot: "bg-amber-500" }
+    : st.email_notify_enabled
+      ? {
+          text: st.provider === "resend" ? "เปิดใช้งาน (Resend)" : "เปิดใช้งาน (GAS)",
+          cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+          dot: "bg-emerald-500",
+        }
+      : { text: "ปิดใช้งาน", cls: "bg-gray-100 text-gray-600 border-gray-200", dot: "bg-gray-400" };
+
+  const toggleEmail = async () => {
+    setBusy("toggle");
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/email-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email_notify_enabled: !st.email_notify_enabled }),
+      });
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
+      setSt((prev) => (prev ? { ...prev, email_notify_enabled: data.email_notify_enabled } : prev));
+      setFeedback({ ok: true, text: data.email_notify_enabled ? "เปิดส่งอีเมลอัตโนมัติแล้ว" : "ปิดส่งอีเมลอัตโนมัติแล้ว" });
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "เกิดข้อผิดพลาด" });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const saveBankInfo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy("save");
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/email-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bank_info: st.bank_info }),
+      });
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok) throw new Error(data.error || "บันทึกข้อมูลบัญชีไม่สำเร็จ");
+      setSt((prev) => (prev ? { ...prev, bank_info: data.bank_info } : prev));
+      setFeedback({ ok: true, text: data.message || "บันทึกข้อมูลบัญชีโอนเงินเรียบร้อยแล้ว" });
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "เกิดข้อผิดพลาด" });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const sendTest = async () => {
+    setBusy("test");
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/email-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: testEmail.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as any;
+      if (!res.ok || !data.success) throw new Error(data.error || "ส่งอีเมลทดสอบไม่สำเร็จ");
+      setFeedback({ ok: true, text: data.message });
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "เกิดข้อผิดพลาด" });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <div className="card p-4 sm:p-5 bg-white border border-[#e4e2ea] space-y-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              st.configured && st.email_notify_enabled
+                ? "bg-[#f5f0fa] text-[#582c83] border-[#582c83]/20"
+                : "bg-gray-100 text-gray-500 border-gray-200"
+            }`}
+          >
+            <Mail className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-extrabold text-sm text-[#18181b]">
+                อีเมลอัตโนมัติ (Resend / GAS Bridge) & บัญชีรับโอนเงิน
+              </h3>
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${badge.cls}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
+                {badge.text}
+              </span>
+            </div>
+            <p className="text-xs text-[#52525b] mt-0.5 break-words">
+              ส่งอีเมลยืนยันคำขอ (รอบ 1) และแจ้งอนุมัติพร้อมลิงก์แนบสลิป/ใบเสร็จ (รอบ 2)
+              {st.bank_info.account_number ? ` · บัญชี ${st.bank_info.bank_name} ${st.bank_info.account_number}` : ""}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 self-end md:self-auto flex-wrap">
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={btnCls}>
+            <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ตั้งค่าบัญชี & ทดสอบ
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={st.email_notify_enabled}
+            onClick={toggleEmail}
+            disabled={busy === "toggle"}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#582c83] before:absolute before:-inset-2.5 before:rounded-full before:content-[''] ${
+              st.email_notify_enabled ? "bg-[#059669]" : "bg-gray-300"
+            }`}
+          >
+            <span className="sr-only">เปิดปิดการส่งอีเมลอัตโนมัติ</span>
+            <span
+              className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition duration-200 ${
+                st.email_notify_enabled ? "translate-x-5" : "translate-x-0"
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div
+          role="alert"
+          className={`p-3 rounded-xl border text-xs font-medium ${
+            feedback.ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-800"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {open && (
+        <div className="pt-3 border-t border-[#e4e2ea] space-y-4">
+          <form onSubmit={saveBankInfo} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label htmlFor="bank-name" className="text-xs font-bold text-[#52525b]">ชื่อธนาคาร</label>
+              <input
+                id="bank-name"
+                type="text"
+                placeholder="เช่น ธนาคารกรุงไทย"
+                value={st.bank_info.bank_name}
+                onChange={(e) => setSt({ ...st, bank_info: { ...st.bank_info, bank_name: e.target.value } })}
+                className={inputCls}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="bank-acc-name" className="text-xs font-bold text-[#52525b]">ชื่อบัญชี</label>
+              <input
+                id="bank-acc-name"
+                type="text"
+                placeholder="เช่น มหาวิทยาลัยสวนดุสิต"
+                value={st.bank_info.account_name}
+                onChange={(e) => setSt({ ...st, bank_info: { ...st.bank_info, account_name: e.target.value } })}
+                className={inputCls}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="bank-acc-no" className="text-xs font-bold text-[#52525b]">เลขที่บัญชี</label>
+              <input
+                id="bank-acc-no"
+                type="text"
+                placeholder="xxx-x-xxxxx-x"
+                value={st.bank_info.account_number}
+                onChange={(e) => setSt({ ...st, bank_info: { ...st.bank_info, account_number: e.target.value } })}
+                className={inputCls}
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <label htmlFor="bank-note" className="text-xs font-bold text-[#52525b]">หมายเหตุการโอนเงิน (แสดงในอีเมล)</label>
+              <input
+                id="bank-note"
+                type="text"
+                placeholder="เช่น กรุณาโอนเงินประกัน 50% ภายใน 3 วันหลังอนุมัติ"
+                value={st.bank_info.note}
+                onChange={(e) => setSt({ ...st, bank_info: { ...st.bank_info, note: e.target.value } })}
+                className={inputCls}
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={busy === "save"}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
+              >
+                {busy === "save" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>บันทึกข้อมูลบัญชี</span>
+              </button>
+            </div>
+          </form>
+
+          <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-[#e4e2ea]">
+            <input
+              type="email"
+              aria-label="อีเมลสำหรับทดสอบส่ง"
+              placeholder="กรอกอีเมลเพื่อทดสอบส่ง..."
+              value={testEmail}
+              onChange={(e) => setTestEmail(e.target.value)}
+              className={inputCls}
+            />
+            <button
+              type="button"
+              onClick={sendTest}
+              disabled={busy === "test" || !testEmail.trim()}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[#582c83]/30 bg-[#f5f0fa] hover:bg-[#ede5f7] text-[#582c83] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 touch-target disabled:opacity-50 cursor-pointer"
+            >
+              {busy === "test" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>ทดสอบส่งอีเมล</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

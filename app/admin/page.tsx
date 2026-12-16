@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem } from "@/lib/types";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
 import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
+import { EmailPaymentSettingsCard } from "@/app/components/EmailPaymentSettingsCard";
 import { AdminUserManagementModal } from "@/app/components/AdminUserManagementModal";
 import { FoodPriceManagementModal } from "@/app/components/FoodPriceManagementModal";
+import { LayoutImagesManagementModal } from "@/app/components/LayoutImagesManagementModal";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
@@ -34,6 +36,7 @@ import {
   Sparkles,
   Users,
   Trash2,
+  LayoutGrid,
   Download,
 } from "lucide-react";
 
@@ -144,6 +147,7 @@ export default function AdminDashboardPage() {
   const [pingFeedback, setPingFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isUserManagementOpen, setIsUserManagementOpen] = useState(false);
   const [isFoodPriceModalOpen, setIsFoodPriceModalOpen] = useState(false);
+  const [isLayoutImagesModalOpen, setIsLayoutImagesModalOpen] = useState(false);
   const [isSessionExpiredModalOpen, setIsSessionExpiredModalOpen] = useState(false);
 
   const loadSettings = async () => {
@@ -512,15 +516,26 @@ export default function AdminDashboardPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           {adminUser.role !== "staff" && (
-            <button
-              type="button"
-              onClick={() => setIsFoodPriceModalOpen(true)}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95 cursor-pointer"
-              title="แก้ไขชื่อเมนูและราคาอาหาร"
-            >
-              <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>ตั้งค่าราคาอาหาร</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsFoodPriceModalOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95 cursor-pointer"
+                title="แก้ไขชื่อเมนูและราคาอาหาร"
+              >
+                <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ตั้งค่าราคาอาหาร</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsLayoutImagesModalOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95 cursor-pointer"
+                title="อัปโหลดภาพตัวอย่างการจัดโต๊ะให้ผู้จองดู"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ตั้งค่าภาพผังโต๊ะ</span>
+              </button>
+            </>
           )}
           {adminUser.role === "superadmin" && (
             <button
@@ -628,6 +643,7 @@ export default function AdminDashboardPage() {
       )}
 
       {adminUser.role !== "staff" && <TelegramSettingsCard />}
+      {adminUser.role !== "staff" && <EmailPaymentSettingsCard />}
 
       {/* Stats Counter Bar (Aurora Telemetry HUD) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
@@ -1350,6 +1366,123 @@ export default function AdminDashboardPage() {
               );
             })()}
 
+            {/* Payment Slip & Verification */}
+            {(selectedBookingDetails.payment_slip_url || (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid")) && (
+              <div className="space-y-2.5 pt-2 border-t border-[#e6e2ea]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-bold text-xs text-[#582c83]">หลักฐานการชำระเงิน (สลิปโอนเงิน)</h4>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      selectedBookingDetails.payment_status === "verified"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : selectedBookingDetails.payment_status === "submitted"
+                          ? "bg-sky-50 text-sky-800 border-sky-200"
+                          : selectedBookingDetails.payment_status === "rejected"
+                            ? "bg-rose-50 text-rose-800 border-rose-200"
+                            : "bg-gray-100 text-gray-700 border-gray-200"
+                    }`}
+                  >
+                    {selectedBookingDetails.payment_status === "verified"
+                      ? "ยืนยันรับชำระเงินแล้ว"
+                      : selectedBookingDetails.payment_status === "submitted"
+                        ? "ส่งสลิปแล้ว • รอตรวจสอบ"
+                        : selectedBookingDetails.payment_status === "rejected"
+                          ? "ขอสลิปใหม่"
+                          : "รอชำระเงิน"}
+                  </span>
+                </div>
+
+                {selectedBookingDetails.payment_note && (
+                  <p className="text-xs text-[#595963]">หมายเหตุ: {selectedBookingDetails.payment_note}</p>
+                )}
+
+                {selectedBookingDetails.payment_slip_url && (
+                  <div className="space-y-2">
+                    <a
+                      href={selectedBookingDetails.payment_slip_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block rounded-2xl border border-[#e6e2ea] overflow-hidden bg-[#faf7fd]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={selectedBookingDetails.payment_slip_url}
+                        alt="สลิปโอนเงิน"
+                        className="max-h-64 object-contain"
+                      />
+                    </a>
+                  </div>
+                )}
+
+                {adminUser.role !== "staff" && selectedBookingDetails.status === "approved" && selectedBookingDetails.payment_slip_url && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isProcessingAction || selectedBookingDetails.payment_status === "verified"}
+                      onClick={async () => {
+                        setIsProcessingAction(true);
+                        try {
+                          const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ payment_status: "verified" }),
+                          });
+                          const data = (await res.json().catch(() => ({}))) as any;
+                          if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+                          setSelectedBookingDetails((prev: any) => (prev ? { ...prev, payment_status: "verified" } : prev));
+                          setReloadKey((k) => k + 1);
+                        } catch (err) {
+                          await dialog.alert({
+                            title: "เกิดข้อผิดพลาด",
+                            message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
+                            tone: "danger",
+                            confirmLabel: "รับทราบ",
+                            cancelLabel: "",
+                          });
+                        } finally {
+                          setIsProcessingAction(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
+                    >
+                      ยืนยันรับชำระเงิน
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isProcessingAction}
+                      onClick={async () => {
+                        setIsProcessingAction(true);
+                        try {
+                          const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ payment_status: "rejected" }),
+                          });
+                          const data = (await res.json().catch(() => ({}))) as any;
+                          if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+                          setSelectedBookingDetails((prev: any) => (prev ? { ...prev, payment_status: "rejected" } : prev));
+                          setReloadKey((k) => k + 1);
+                        } catch (err) {
+                          await dialog.alert({
+                            title: "เกิดข้อผิดพลาด",
+                            message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
+                            tone: "danger",
+                            confirmLabel: "รับทราบ",
+                            cancelLabel: "",
+                          });
+                        } finally {
+                          setIsProcessingAction(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
+                    >
+                      ขอสลิปใหม่
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Status History */}
             <div className="space-y-2 pt-2 border-t border-[#e6e2ea]">
               <h4 className="font-bold text-xs text-[#582c83]">ประวัติการเปลี่ยนสถานะ</h4>
@@ -1390,10 +1523,16 @@ export default function AdminDashboardPage() {
         />
       )}
       {adminUser.role !== "staff" && (
-        <FoodPriceManagementModal
-          isOpen={isFoodPriceModalOpen}
-          onClose={() => setIsFoodPriceModalOpen(false)}
-        />
+        <>
+          <FoodPriceManagementModal
+            isOpen={isFoodPriceModalOpen}
+            onClose={() => setIsFoodPriceModalOpen(false)}
+          />
+          <LayoutImagesManagementModal
+            isOpen={isLayoutImagesModalOpen}
+            onClose={() => setIsLayoutImagesModalOpen(false)}
+          />
+        </>
       )}
 
       {/* ── 8-Hour Session Expired Alert Modal ──────────────────────────────── */}

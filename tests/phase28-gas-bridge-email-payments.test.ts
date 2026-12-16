@@ -1,0 +1,475 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { setTestDatabase } from '../lib/db';
+import { createSessionToken } from './session';
+import { POST as bookingPOST } from '../app/api/bookings/route';
+import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
+import { GET as publicLayoutsGET } from '../app/api/layout-images/route';
+import {
+  GET as adminLayoutsGET,
+  POST as adminLayoutsPOST,
+  DELETE as adminLayoutsDELETE,
+} from '../app/api/admin/layout-images/route';
+import { GET as paymentGET, POST as paymentPOST } from '../app/api/payments/[token]/route';
+import { PATCH as adminPaymentPATCH } from '../app/api/admin/bookings/[id]/payment/route';
+import {
+  GET as emailSettingsGET,
+  PATCH as emailSettingsPATCH,
+  POST as emailSettingsPOST,
+} from '../app/api/admin/email-settings/route';
+import { CreateBookingPayload } from '../lib/types';
+
+// Tomorrow 09:00 Bangkok (02:00 UTC)
+const t = new Date();
+t.setUTCDate(t.getUTCDate() + 1);
+t.setUTCHours(2, 0, 0, 0);
+const nine = Math.floor(t.getTime() / 1000);
+const H = 3600;
+
+function withCheckDigit(first12: string): string {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (13 - i);
+  return first12 + String((11 - (sum % 11)) % 10);
+}
+const TAX_ID = withCheckDigit('010553600031');
+
+const SMALL_BASE64 = Buffer.from('fake-webp-bytes').toString('base64');
+
+describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment Slip Flow', () => {
+  let db: D1Database;
+  let adminToken: string;
+  let staffToken: string;
+  let gasCalls: any[];
+
+  beforeEach(async () => {
+    db = createMemoryD1Database();
+    applyAllMigrations(db);
+    setTestDatabase(db);
+    adminToken = await createSessionToken({
+      adminId: 'admin_user',
+      username: 'admin_user',
+      displayName: 'ผู้ดูแลระบบ',
+      role: 'admin',
+    });
+    staffToken = await createSessionToken({
+      adminId: 'staff_user',
+      username: 'staff_user',
+      displayName: 'ฝ่ายอาหาร',
+      role: 'staff',
+    });
+
+    process.env.GAS_BRIDGE_URL = 'https://script.google.com/macros/s/test-bridge/exec';
+    process.env.GAS_BRIDGE_SECRET = 'test-secret-123';
+    gasCalls = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        gasCalls.push(body);
+        if (body.action === 'upload_image') {
+          const id = `drive_file_${gasCalls.length}`;
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              fileId: id,
+              fileUrl: `https://lh3.googleusercontent.com/d/${id}`,
+              name: body.filename,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (body.action === 'send_email') {
+          return new Response(JSON.stringify({ ok: true, remainingQuota: 99 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ ok: false, error: 'unknown' }), { status: 400 });
+      })
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.GAS_BRIDGE_URL;
+    delete process.env.GAS_BRIDGE_SECRET;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.RESEND_FROM;
+  });
+
+  const bookingPayload = (o: Partial<CreateBookingPayload> = {}): CreateBookingPayload => ({
+    request_key: crypto.randomUUID(),
+    room_id: 'floor2',
+    activity_name: 'ประชุมวิชาการ',
+    coordinator_name: 'สมชาย ใจดี',
+    coordinator_phone: '0891234567',
+    coordinator_email: 'booker@example.com',
+    organization_name: 'สำนักงานสาธารณสุข',
+    accept_terms: true,
+    meeting_type: 'seminar',
+    attendees_count: 50,
+    staff_count: 5,
+    table_layout: 'cluster',
+    vvip_seats: 0,
+    vip_seats: 0,
+    starts_at: nine,
+    ends_at: nine + 3 * H,
+    items: [{ item_code: 'lunch_set', quantity: 50 }],
+    ...o,
+  });
+
+  it('28.1 admin uploads & deletes layout example image (blocking unauth/staff) and public GET exposes it', async () => {
+    // Unauth (401) and staff (403) cannot access admin layout images
+    expect((await adminLayoutsGET(new NextRequest('http://localhost:3000/api/admin/layout-images'))).status).toBe(401);
+    expect(
+      (
+        await adminLayoutsGET(
+          new NextRequest('http://localhost:3000/api/admin/layout-images', {
+            headers: { cookie: `admin_session=${staffToken}` },
+          })
+        )
+      ).status
+    ).toBe(403);
+
+    // Admin uploads cluster layout image to Drive layouts/
+    const upRes = await adminLayoutsPOST(
+      new NextRequest('http://localhost:3000/api/admin/layout-images', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({
+          layout: 'cluster',
+          filename: 'cluster.webp',
+          mimeType: 'image/webp',
+          base64: SMALL_BASE64,
+        }),
+      })
+    );
+    expect(upRes.status).toBe(200);
+    const upData = (await upRes.json()) as any;
+    expect(upData.images.cluster.file_url).toContain('https://lh3.googleusercontent.com/d/');
+    expect(gasCalls[0].action).toBe('upload_image');
+    expect(gasCalls[0].folder).toBe('layouts');
+    expect(gasCalls[0].secret).toBe('test-secret-123');
+
+    // Public GET returns uploaded thumbnail URL
+    const pubRes = await publicLayoutsGET();
+    expect(pubRes.status).toBe(200);
+    const pubData = (await pubRes.json()) as any;
+    expect(pubData.images.cluster.file_url).toBe(upData.images.cluster.file_url);
+
+    // Rejects invalid MIME
+    const badMime = await adminLayoutsPOST(
+      new NextRequest('http://localhost:3000/api/admin/layout-images', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({
+          layout: 'theater',
+          filename: 'doc.pdf',
+          mimeType: 'application/pdf',
+          base64: SMALL_BASE64,
+        }),
+      })
+    );
+    expect(badMime.status).toBe(400);
+
+    // Admin can delete layout image
+    const delRes = await adminLayoutsDELETE(
+      new NextRequest('http://localhost:3000/api/admin/layout-images', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ layout: 'cluster' }),
+      })
+    );
+    expect(delRes.status).toBe(200);
+    const delData = (await delRes.json()) as any;
+    expect(delData.images.cluster).toBeUndefined();
+
+    // Booking triggers Round 1 email
+    const bookRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload()),
+      })
+    );
+    expect(bookRes.status).toBe(200);
+    const bookData = (await bookRes.json()) as any;
+
+    const emailCall = gasCalls.find((c) => c.action === 'send_email');
+    expect(emailCall).toBeTruthy();
+    expect(emailCall.to).toBe('booker@example.com');
+    expect(emailCall.subject).toContain(bookData.booking.booking_code);
+  });
+
+  it('28.2 Round 2 email includes /pay link for paid bookings and omits slip link for 0-THB internal bookings', async () => {
+    // 1. Paid external booking
+    const resPaid = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload()),
+      })
+    );
+    const paidId = ((await resPaid.json()) as any).booking.id;
+
+    // 2. Free internal booking (next day, no food)
+    const resFree = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          bookingPayload({
+            meeting_type: 'internal',
+            starts_at: nine + 86400,
+            ends_at: nine + 86400 + 3 * H,
+            items: [],
+          })
+        ),
+      })
+    );
+    const freeId = ((await resFree.json()) as any).booking.id;
+
+    gasCalls = [];
+
+    // Approve paid booking -> generates payment_token & sends /pay?token=...
+    const appPaid = await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${paidId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: paidId }) }
+    );
+    expect(appPaid.status).toBe(200);
+    const paidRow = await db
+      .prepare('SELECT payment_token FROM bookings WHERE id = ?')
+      .bind(paidId)
+      .first<{ payment_token: string }>();
+    expect(paidRow?.payment_token).toBeTruthy();
+
+    const paidEmail = gasCalls.find((c) => c.action === 'send_email' && c.htmlBody.includes('/pay?token='));
+    expect(paidEmail).toBeTruthy();
+    expect(paidEmail.htmlBody).toContain(paidRow!.payment_token);
+
+    gasCalls = [];
+    // Approve free internal booking -> no /pay link
+    const appFree = await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${freeId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: freeId }) }
+    );
+    expect(appFree.status).toBe(200);
+    const freeEmail = gasCalls.find((c) => c.action === 'send_email');
+    expect(freeEmail).toBeTruthy();
+    expect(freeEmail.htmlBody).not.toContain('/pay?token=');
+  });
+
+  it('28.3 payment slip upload, receipt update, and admin verification flow', async () => {
+    const createRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload()),
+      })
+    );
+    const bookingId = ((await createRes.json()) as any).booking.id;
+
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${bookingId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: bookingId }) }
+    );
+
+    const row = await db
+      .prepare('SELECT payment_token FROM bookings WHERE id = ?')
+      .bind(bookingId)
+      .first<{ payment_token: string }>();
+    const token = row!.payment_token;
+
+    // GET /api/payments/[token]
+    const getRes = await paymentGET(new NextRequest(`http://localhost:3000/api/payments/${token}`), {
+      params: Promise.resolve({ token }),
+    });
+    expect(getRes.status).toBe(200);
+    const getData = (await getRes.json()) as any;
+    expect(getData.booking.payment_status).toBe('unpaid');
+
+    // Invalid tax ID is rejected
+    const badTax = await paymentPOST(
+      new NextRequest(`http://localhost:3000/api/payments/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'slip.webp',
+          mimeType: 'image/webp',
+          base64: SMALL_BASE64,
+          wants_invoice: true,
+          invoice_name: 'บริษัท ทดสอบ จำกัด',
+          invoice_address: '123 ถนนทดสอบ',
+          invoice_tax_id: '1234567890123',
+        }),
+      }),
+      { params: Promise.resolve({ token }) }
+    );
+    expect(badTax.status).toBe(400);
+
+    // Valid slip + invoice upload
+    const okPay = await paymentPOST(
+      new NextRequest(`http://localhost:3000/api/payments/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'slip.webp',
+          mimeType: 'image/webp',
+          base64: SMALL_BASE64,
+          payment_note: 'โอนมัดจำเรียบร้อย',
+          wants_invoice: true,
+          invoice_name: 'บริษัท ทดสอบ จำกัด',
+          invoice_address: '123 ถนนทดสอบ',
+          invoice_tax_id: TAX_ID,
+          invoice_branch: 'สำนักงานใหญ่',
+        }),
+      }),
+      { params: Promise.resolve({ token }) }
+    );
+    expect(okPay.status).toBe(200);
+    const payData = (await okPay.json()) as any;
+    expect(payData.payment_status).toBe('submitted');
+    expect(payData.payment_slip_url).toContain('https://lh3.googleusercontent.com/d/');
+
+    // Staff cannot verify payment (403)
+    const staffVerify = await adminPaymentPATCH(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${bookingId}/payment`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${staffToken}` },
+        body: JSON.stringify({ payment_status: 'verified' }),
+      }),
+      { params: Promise.resolve({ id: bookingId }) }
+    );
+    expect(staffVerify.status).toBe(403);
+
+    // Admin verifies payment (200)
+    const adminVerify = await adminPaymentPATCH(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${bookingId}/payment`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ payment_status: 'verified' }),
+      }),
+      { params: Promise.resolve({ id: bookingId }) }
+    );
+    expect(adminVerify.status).toBe(200);
+
+    // Cannot re-upload slip after verification (409)
+    const reUpload = await paymentPOST(
+      new NextRequest(`http://localhost:3000/api/payments/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'slip2.webp',
+          mimeType: 'image/webp',
+          base64: SMALL_BASE64,
+        }),
+      }),
+      { params: Promise.resolve({ token }) }
+    );
+    expect(reUpload.status).toBe(409);
+  });
+
+  it('28.4 email-settings route enforces admin/superadmin role and persists bank info + test email', async () => {
+    expect((await emailSettingsGET(new NextRequest('http://localhost:3000/api/admin/email-settings'))).status).toBe(401);
+    expect(
+      (
+        await emailSettingsGET(
+          new NextRequest('http://localhost:3000/api/admin/email-settings', {
+            headers: { cookie: `admin_session=${staffToken}` },
+          })
+        )
+      ).status
+    ).toBe(403);
+
+    const patchRes = await emailSettingsPATCH(
+      new NextRequest('http://localhost:3000/api/admin/email-settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({
+          email_notify_enabled: true,
+          bank_info: {
+            bank_name: 'ธนาคารกรุงไทย',
+            account_name: 'ม.สวนดุสิต ลำปาง',
+            account_number: '503-0-12345-6',
+            note: 'โอนภายใน 3 วัน',
+          },
+        }),
+      })
+    );
+    expect(patchRes.status).toBe(200);
+    const patchData = (await patchRes.json()) as any;
+    expect(patchData.bank_info.account_number).toBe('503-0-12345-6');
+
+    const testRes = await emailSettingsPOST(
+      new NextRequest('http://localhost:3000/api/admin/email-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ to: 'admin@example.com' }),
+      })
+    );
+    expect(testRes.status).toBe(200);
+    expect(gasCalls.some((c) => c.action === 'send_email' && c.to === 'admin@example.com')).toBe(true);
+  });
+
+  it('28.5 uses Resend API when RESEND_API_KEY is configured and reports provider=resend', async () => {
+    delete process.env.GAS_BRIDGE_URL;
+    delete process.env.GAS_BRIDGE_SECRET;
+    process.env.RESEND_API_KEY = 're_test_12345';
+    process.env.RESEND_FROM = 'Booking <booking@example.com>';
+
+    const resendCalls: Array<{ url: string; auth: string | null; body: any }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        resendCalls.push({
+          url: String(url),
+          auth: headers.get('Authorization'),
+          body: init?.body ? JSON.parse(String(init.body)) : {},
+        });
+        return new Response(JSON.stringify({ id: 'email_resend_1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      })
+    );
+
+    const getRes = await emailSettingsGET(
+      new NextRequest('http://localhost:3000/api/admin/email-settings', {
+        headers: { cookie: `admin_session=${adminToken}` },
+      })
+    );
+    const getData = (await getRes.json()) as any;
+    expect(getData.configured).toBe(true);
+    expect(getData.provider).toBe('resend');
+    expect(getData.drive_configured).toBe(false);
+
+    const bookRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload()),
+      })
+    );
+    expect(bookRes.status).toBe(200);
+    expect(resendCalls).toHaveLength(1);
+    expect(resendCalls[0].url).toBe('https://api.resend.com/emails');
+    expect(resendCalls[0].auth).toBe('Bearer re_test_12345');
+    expect(resendCalls[0].body.from).toBe('Booking <booking@example.com>');
+    expect(resendCalls[0].body.to).toEqual(['booker@example.com']);
+  });
+});

@@ -5,6 +5,7 @@ import { updateBookingStatus, StatusTransitionError, ValidationError } from "@/l
 import { sendLineApprovedNotification } from "@/lib/line-service";
 import type { BookingStatus } from "@/lib/types";
 import { sendTelegramApprovedNotification, sendTelegramClosedNotification } from "@/lib/telegram-service";
+import { sendBookingApprovedEmail } from "@/lib/email-service";
 
 export async function PATCH(
   req: NextRequest,
@@ -64,6 +65,7 @@ export async function PATCH(
         console.error("Non-blocking LINE notification failed:", lineErr);
       }
       await sendTelegramApprovedNotification(db, leadId); // never throws
+      await sendBookingApprovedEmail(db, leadId, req.nextUrl?.origin); // never throws
     } else if (to_status === "rejected" || to_status === "cancelled") {
       // Telegram only: LINE deliberately stays silent here. Never throws.
       await sendTelegramClosedNotification(db, leadId, {
