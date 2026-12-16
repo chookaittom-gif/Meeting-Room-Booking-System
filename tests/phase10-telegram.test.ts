@@ -9,6 +9,7 @@ import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
 import { PATCH as meetingTypePATCH } from '../app/api/bookings/[id]/meeting-type/route';
 import { encryptToken, decryptToken, pendingText, approvedText, pendingKeyboard, approvedKeyboard } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
+import { saveRoomFeeOverrides } from '../lib/room-fees';
 
 const TOKEN = '123456789:' + 'A'.repeat(35);
 const CHAT = '-1001234567890';
@@ -285,5 +286,17 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const id = await createId();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
     expect((await setType(id, 'wedding')).status).toBe(200);
+  });
+
+  it('10.16 a meeting type change uses overridden room fee catalog for old and new fees', async () => {
+    await save();
+    await saveRoomFeeOverrides(db, { floor2: { seminar: 18000, wedding: 24000 } });
+    const id = await createId({ items: [{ item_code: 'lunch_set', quantity: 20 }] });
+    calls.length = 0;
+    expect((await setType(id, 'wedding')).status).toBe(200);
+    expect(tgSends()).toHaveLength(1);
+    const { text } = tgSends()[0].body;
+    expect(text).toContain('ค่าห้อง/วัน: ฿18,000 → ฿24,000');
+    expect(text).toContain('เงินมัดจำ: ฿9,000 → ฿12,000');
   });
 });

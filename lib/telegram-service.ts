@@ -12,7 +12,8 @@ import {
   SITE_URL,
 } from "./line-service";
 import { notificationExtras } from "./booking-extras";
-import { MeetingType, ROOM_FEE_CATALOG } from "./types";
+import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo } from "./types";
+import { getEffectiveRoomFeeCatalog } from "./room-fees";
 
 // ---------- settings (system_settings key/value, no schema change) ----------
 
@@ -310,9 +311,13 @@ function closedText(b: BookingWithDetails, info: ClosedInfo): string {
 export type TypeChangeInfo = { from: MeetingType; byAdmin: string };
 
 /** Meeting type changed on a pending request: old -> new fees, no booker contact details. */
-function typeChangedText(b: BookingWithDetails, info: TypeChangeInfo): string {
+function typeChangedText(
+  b: BookingWithDetails,
+  info: TypeChangeInfo,
+  roomFeeCatalog: Record<string, Record<string, RoomFeeInfo>> = ROOM_FEE_CATALOG
+): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
-  const before = ROOM_FEE_CATALOG[b.room_id]?.[info.from];
+  const before = roomFeeCatalog[b.room_id]?.[info.from];
   const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
   const typeName = (t: string) => esc(MEETING_TYPE_NAMES[t] || t);
   return [
@@ -360,7 +365,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
           ? { text: approvedText(booking), reply_markup: approvedKeyboard() }
           : "status" in kind
             ? { text: closedText(booking, kind), reply_markup: closedKeyboard() }
-            : { text: typeChangedText(booking, kind), reply_markup: pendingKeyboard() };
+            : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard() };
     const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
