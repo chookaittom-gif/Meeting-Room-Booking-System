@@ -39,6 +39,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     activity_name: 'สัมมนาเครือข่าย',
     coordinator_name: 'ผู้ประสานงาน',
     coordinator_phone: '0891234567',
+    coordinator_email: 'coord@example.com',
     organization_name: 'สำนักงานสาธารณสุขจังหวัดลำปาง', accept_terms: true,
     meeting_type: 'seminar',
     attendees_count: 50,
@@ -234,15 +235,17 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     }
   });
 
-  it('14.10 internal bookings require @dusit.ac.th or *.dusit.ac.th email', async () => {
-    for (const badEmail of [undefined, '', 'user@gmail.com', 'user@notdusit.ac.th']) {
-      const res = await post(payload({ meeting_type: 'internal', coordinator_email: badEmail }));
-      expect(res.status).toBe(400);
+  it('14.10 POST /api/bookings requires a valid email for both internal and external bookings (any domain)', async () => {
+    for (const badEmail of [undefined, '', '   ', 'not-an-email']) {
+      expect((await post(payload({ meeting_type: 'internal', coordinator_email: badEmail }))).status).toBe(400);
+      expect((await post(payload({ meeting_type: 'seminar', coordinator_email: badEmail }))).status).toBe(400);
     }
-    const okRoot = await post(payload({ meeting_type: 'internal', coordinator_email: 'staff@dusit.ac.th' }));
+    const okNonSdu = await post(payload({ meeting_type: 'internal', coordinator_email: 'user@gmail.com' }));
+    expect(okNonSdu.status).toBe(200);
+    const okRoot = await post(payload({ room_id: 'floor7', meeting_type: 'internal', coordinator_email: 'staff@dusit.ac.th' }));
     expect(okRoot.status).toBe(200);
     const okSub = await post(payload({
-      room_id: 'floor7',
+      room_id: 'room2205',
       meeting_type: 'internal',
       coordinator_email: 'officer@lampang.dusit.ac.th',
     }));

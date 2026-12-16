@@ -98,7 +98,7 @@ describe('Phase 23: D1 query budget per request', () => {
         headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.9' },
         body: JSON.stringify({
           request_key: crypto.randomUUID(), room_id: 'floor2', activity_name: 'อบรม', coordinator_name: 'สุดา',
-          coordinator_phone: '0891234567', meeting_type: 'seminar', attendees_count: 30, staff_count: 0,
+          coordinator_phone: '0891234567', coordinator_email: 'suda@example.com', meeting_type: 'seminar', attendees_count: 30, staff_count: 0,
           table_layout: 'classroom', vvip_seats: 0, vip_seats: 0, starts_at: start, ends_at: start + 3 * 3600,
           days: MAX_BOOKING_DAYS, items: menu, items_by_day: Array.from({ length: MAX_BOOKING_DAYS }, () => menu),
           organization_name: 'หน่วยงาน', accept_terms: true,

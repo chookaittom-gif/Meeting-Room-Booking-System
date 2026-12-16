@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, isSduEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl } from './types';
 import { getEffectiveFoodCatalog } from './food-catalog';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
 import type { BusyRange } from './availability';
@@ -243,9 +243,6 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
   const email = payload.coordinator_email?.trim();
   if (email && !isValidEmail(email)) {
     throw new ValidationError('รูปแบบอีเมลไม่ถูกต้อง');
-  }
-  if (payload.meeting_type === 'internal' && (!email || !isSduEmail(email))) {
-    throw new ValidationError('การจองในนามหน่วยงานภายในมหาวิทยาลัย ต้องใช้อีเมล @dusit.ac.th หรือ *.dusit.ac.th');
   }
 
   const inv = payload.invoice;

@@ -19,6 +19,7 @@ function bookingPayload() {
     organization_name: "หน่วยงานทดสอบ E2E",
     accept_terms: true,
     coordinator_phone: "0891234567",
+    coordinator_email: "e2e@example.com",
     coordinator_line_id: "e2e_test_line",
     meeting_type: "seminar",
     attendees_count: 60,

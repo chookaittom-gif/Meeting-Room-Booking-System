@@ -32,6 +32,7 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
       coordinator_name: 'อาจารย์สุดา รักเรียน',
       organization_name: 'หน่วยงานทดสอบ', accept_terms: true,
       coordinator_phone: '0891234567',
+      coordinator_email: 'suda@example.com',
       coordinator_line_id: 'suda_line',
       meeting_type: 'seminar',
       attendees_count: 60,

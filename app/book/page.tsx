@@ -8,8 +8,8 @@ import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isSduEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
-import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, RefreshCw } from "lucide-react";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, MeetingType, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe } from "lucide-react";
 
 const STEPS = [
   { id: 1, label: "ข้อมูลกิจกรรม", icon: Calendar },
@@ -231,7 +231,7 @@ function BookingWizardContent() {
               <span>
                 <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</span>
                 <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
-                  เฉพาะบุคลากรที่มีอีเมล @dusit.ac.th (ยกเว้นค่าห้องและเงินประกัน)
+                  สำหรับบุคลากรและหน่วยงานภายใน (ยกเว้นค่าห้องและเงินประกัน)
                 </span>
               </span>
             </button>
@@ -455,12 +455,13 @@ function BookingWizardContent() {
         setErrorMsg("เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลักและขึ้นต้นด้วย 0 (เช่น 0812345678)");
         return false;
       }
-      if (formData.coordinator_email.trim() && !isValidEmail(formData.coordinator_email.trim())) {
-        setErrorMsg("รูปแบบอีเมลไม่ถูกต้อง");
+      const trimmedEmail = formData.coordinator_email.trim();
+      if (!trimmedEmail) {
+        setErrorMsg("กรุณากรอกอีเมลสำหรับรับข้อมูลยืนยันการจอง");
         return false;
       }
-      if (isInternal && !isSduEmail(formData.coordinator_email.trim())) {
-        setErrorMsg("การจองในนามหน่วยงานภายในมหาวิทยาลัย ต้องกรอกอีเมล @dusit.ac.th หรือ *.dusit.ac.th");
+      if (!isValidEmail(trimmedEmail)) {
+        setErrorMsg("รูปแบบอีเมลไม่ถูกต้อง");
         return false;
       }
       if (wantsInvoice) {
@@ -997,45 +998,28 @@ function BookingWizardContent() {
               </div>
             </div>
 
-            {/* Active requester type summary banner + quick switch */}
-            <div className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            {/* Active requester type summary banner */}
+            <div className={`rounded-2xl border p-3.5 sm:p-4 flex items-start gap-2.5 ${
               isInternal
                 ? "bg-[#f5f0fa] border-[#582c83]/25"
                 : "bg-amber-50/70 border-amber-200"
             }`}>
-              <div className="flex items-start gap-2.5">
-                <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  isInternal ? "bg-white text-[#582c83] border border-[#582c83]/20" : "bg-white text-amber-700 border border-amber-200"
-                }`}>
-                  {isInternal ? <Building2 className="w-4 h-4" aria-hidden="true" /> : <Globe className="w-4 h-4" aria-hidden="true" />}
-                </span>
-                <div>
-                  <p className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    กำลังจองในสิทธิ์: {isInternal ? "หน่วยงานภายใน ม.สวนดุสิต" : "หน่วยงานภายนอก / บุคคลทั่วไป"}
-                  </p>
-                  <p className="text-xs text-[#595963] mt-0.5">
-                    {isInternal
-                      ? "บุคลากร @dusit.ac.th (ยกเว้นค่าห้องและเงินประกัน)"
-                      : "คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)"}
-                  </p>
-                </div>
+              <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                isInternal ? "bg-white text-[#582c83] border border-[#582c83]/20" : "bg-white text-amber-700 border border-amber-200"
+              }`}>
+                {isInternal ? <Building2 className="w-4 h-4" aria-hidden="true" /> : <Globe className="w-4 h-4" aria-hidden="true" />}
+              </span>
+              <div>
+                <p className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  กำลังจองในสิทธิ์: {isInternal ? "หน่วยงานภายใน ม.สวนดุสิต" : "หน่วยงานภายนอก / บุคคลทั่วไป"}
+                </p>
+                <p className="text-xs text-[#595963] mt-0.5">
+                  {isInternal
+                    ? "สำหรับบุคลากรภายใน (ยกเว้นค่าห้องและเงินประกัน)"
+                    : "คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)"}
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => selectBookingOrgType(isInternal ? "external" : "internal")}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#e6e2ea] bg-white hover:bg-[#faf7fd] hover:border-[#582c83]/40 text-xs font-bold text-[#582c83] touch-target shrink-0 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>เปลี่ยนประเภท</span>
-              </button>
             </div>
-            {isInternal && (
-              <p role="note" className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                {!isSduEmail(formData.coordinator_email.trim())
-                  ? "กรุณากรอกอีเมล @dusit.ac.th หรือ *.dusit.ac.th ในช่องอีเมลด้านล่าง (หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ)"
-                  : "หากตรวจพบว่าไม่ใช่หน่วยงานภายใน เจ้าหน้าที่จะปรับเป็นอัตราปกติ"}
-              </p>
-            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1.5">
@@ -1125,28 +1109,23 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  {isInternal ? (
-                    <>อีเมลมหาวิทยาลัย (@dusit.ac.th) <span className="text-red-500">*</span></>
-                  ) : (
-                    "อีเมล (ถ้ามี)"
-                  )}
+                <label htmlFor="coordinator-email" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  อีเมล <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id="coordinator-email"
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder={isInternal ? "name@dusit.ac.th" : "name@example.com"}
+                  placeholder="name@example.com"
                   value={formData.coordinator_email}
                   onChange={(e) => updateFormData({ coordinator_email: e.target.value })}
-                  aria-required={isInternal}
+                  aria-required="true"
                   className={INPUT_CLS}
                 />
-                {isInternal && (
-                  <p className="text-xs text-[#595963]">
-                    ต้องใช้อีเมล @dusit.ac.th หรือ *.dusit.ac.th เพื่อยืนยันสิทธิ์ภายใน
-                  </p>
-                )}
+                <p className="text-xs text-[#595963]">
+                  ใช้สำหรับรับอีเมลยืนยันรายละเอียดการจองและแจ้งผลการอนุมัติ
+                </p>
               </div>
 
               <div className="sm:col-span-2 space-y-1.5">

@@ -7,7 +7,7 @@ import {
 } from "@/lib/booking-service";
 import { sendLinePendingNotification, attachGroupMenus } from "@/lib/line-service";
 import { sendTelegramPendingNotification } from "@/lib/telegram-service";
-import { CreateBookingPayload } from "@/lib/types";
+import { CreateBookingPayload, isValidEmail } from "@/lib/types";
 import { TERMS_VERSION } from "@/lib/terms";
 import { formatSnackTimes } from "@/lib/booking-extras";
 import { clientIdOf, hashClientKey, releaseAttempt, takeAttempt } from "@/lib/rate-limit";
@@ -27,9 +27,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Public form: organization name is required for every new booking
+    // Public form: organization name, valid email, and terms/PDPA are required
     if (typeof body?.organization_name !== "string" || !body.organization_name.trim()) {
       throw new ValidationError("จำเป็นต้องระบุชื่อหน่วยงาน/องค์กร");
+    }
+
+    const email = typeof body?.coordinator_email === "string" ? body.coordinator_email.trim() : "";
+    if (!email || !isValidEmail(email)) {
+      throw new ValidationError("กรุณากรอกอีเมลที่ถูกต้องสำหรับรับข้อมูลยืนยันการจอง");
     }
 
     // Public form: terms + PDPA must be accepted. Acceptance time/version are set here, never taken from the client.

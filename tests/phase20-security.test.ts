@@ -91,7 +91,7 @@ describe('Phase 20: session revocation and rate limits', () => {
           headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '10.0.0.9' },
           body: JSON.stringify({
             request_key: `rl-${i}`, room_id: i % 2 ? 'floor2' : 'floor7', activity_name: 'a',
-            organization_name: 'o', accept_terms: true, coordinator_name: 'c', coordinator_phone: '0891234567',
+            organization_name: 'o', accept_terms: true, coordinator_name: 'c', coordinator_phone: '0891234567', coordinator_email: 'c@example.com',
             meeting_type: 'seminar', attendees_count: 20, staff_count: 0, table_layout: 'classroom', vvip_seats: 0, vip_seats: 0,
             starts_at: nine + Math.floor(i / 2) * 86400, ends_at: nine + Math.floor(i / 2) * 86400 + 3 * 3600, items: [], ...extra,
           }),
