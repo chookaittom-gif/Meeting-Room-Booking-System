@@ -984,9 +984,13 @@ export default function AdminDashboardPage() {
                                 const res = await fetch("/api/admin/email-settings");
                                 if (res.ok) {
                                   const cfg = (await res.json().catch(() => null)) as any;
-                                  if (cfg?.email_notify_enabled !== false && !cfg?.bank_info?.account_number?.trim()) {
+                                  if (
+                                    cfg?.email_notify_enabled !== false &&
+                                    !cfg?.bank_info?.account_number?.trim() &&
+                                    !cfg?.bank_info?.qr_code_url?.trim()
+                                  ) {
                                     bankWarning =
-                                      "\n\n⚠️ ยังไม่ได้ตั้งค่าเลขที่บัญชีโอนเงิน อีเมลอนุมัติจะไม่แสดงข้อมูลบัญชี (ตั้งค่าได้ที่ส่วนตั้งค่าอีเมลและบัญชีโอนเงิน)";
+                                      "\n\n⚠️ ยังไม่ได้ตั้งค่าเลขที่บัญชีหรือ QR Code รับโอนเงิน อีเมลอนุมัติจะไม่แสดงช่องทางโอนเงิน (ตั้งค่าได้ที่ส่วนตั้งค่าอีเมลและบัญชีโอนเงิน)";
                                   }
                                 }
                               } catch {

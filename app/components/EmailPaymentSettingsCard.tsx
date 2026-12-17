@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Loader2, Mail, Save, Send, Settings2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Loader2, Mail, QrCode, Save, Send, Settings2, Trash2, Upload } from "lucide-react";
+import { compressImageForUpload, formatFileSize } from "@/lib/image-compress";
 
 interface EmailSettingsState {
   configured: boolean;
@@ -13,6 +14,8 @@ interface EmailSettingsState {
     account_name: string;
     account_number: string;
     note: string;
+    qr_code_url: string;
+    qr_code_file_id: string;
   };
 }
 
@@ -25,8 +28,9 @@ export function EmailPaymentSettingsCard() {
   const [st, setSt] = useState<EmailSettingsState | null>(null);
   const [open, setOpen] = useState(false);
   const [testEmail, setTestEmail] = useState("");
-  const [busy, setBusy] = useState<"" | "toggle" | "save" | "test">("");
+  const [busy, setBusy] = useState<"" | "toggle" | "save" | "test" | "qr_upload" | "qr_delete">("");
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const qrInputRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     try {
@@ -114,6 +118,67 @@ export function EmailPaymentSettingsCard() {
     }
   };
 
+  const uploadQrCode = async (file: File) => {
+    setBusy("qr_upload");
+    setFeedback(null);
+    try {
+      const compressed = await compressImageForUpload(file, {
+        maxDimension: 1200,
+        quality: 0.92,
+        baseName: "payment_qr",
+      });
+      const res = await fetch("/api/admin/email-settings/qr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: compressed.fileName,
+          mimeType: compressed.mimeType,
+          base64: compressed.base64,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        bank_info?: EmailSettingsState["bank_info"];
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.bank_info) {
+        throw new Error(data.error || "อัปโหลด QR Code ไม่สำเร็จ");
+      }
+      setSt((prev) => (prev ? { ...prev, bank_info: data.bank_info! } : prev));
+      setFeedback({
+        ok: true,
+        text: `${data.message || "อัปโหลด QR Code เรียบร้อยแล้ว"} (${formatFileSize(compressed.originalSize)} → ${formatFileSize(compressed.compressedSize)})`,
+      });
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการอัปโหลด QR Code" });
+    } finally {
+      setBusy("");
+      if (qrInputRef.current) qrInputRef.current.value = "";
+    }
+  };
+
+  const deleteQrCode = async () => {
+    setBusy("qr_delete");
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/email-settings/qr", { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as {
+        bank_info?: EmailSettingsState["bank_info"];
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.bank_info) {
+        throw new Error(data.error || "ลบ QR Code ไม่สำเร็จ");
+      }
+      setSt((prev) => (prev ? { ...prev, bank_info: data.bank_info! } : prev));
+      setFeedback({ ok: true, text: data.message || "ลบ QR Code เรียบร้อยแล้ว" });
+    } catch (err) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบ QR Code" });
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <div className="card p-4 sm:p-5 bg-white border border-[#e4e2ea] space-y-4">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -140,6 +205,7 @@ export function EmailPaymentSettingsCard() {
             <p className="text-xs text-[#52525b] mt-0.5 break-words">
               ส่งอีเมลยืนยันคำขอ (รอบ 1) และแจ้งอนุมัติพร้อมลิงก์แนบสลิป/ใบเสร็จ (รอบ 2)
               {st.bank_info.account_number ? ` · บัญชี ${st.bank_info.bank_name} ${st.bank_info.account_number}` : ""}
+              {st.bank_info.qr_code_url ? " · มี QR Code" : ""}
             </p>
           </div>
         </div>
@@ -238,6 +304,93 @@ export function EmailPaymentSettingsCard() {
               </button>
             </div>
           </form>
+
+          {/* Payment QR Code Section */}
+          <div className="rounded-2xl border border-[#e4e2ea] bg-[#faf8fd] p-4 flex flex-col sm:flex-row items-center sm:items-start gap-4">
+            <div className="w-36 h-36 rounded-xl border border-[#e4e2ea] bg-white p-2 flex items-center justify-center shrink-0 overflow-hidden">
+              {st.bank_info.qr_code_url ? (
+                <a
+                  href={st.bank_info.qr_code_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="เปิดดูภาพ QR Code ขนาดเต็ม"
+                  className="w-full h-full flex items-center justify-center"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={st.bank_info.qr_code_url}
+                    alt="QR Code รับโอนเงิน"
+                    className="max-w-full max-h-full object-contain rounded-lg"
+                  />
+                </a>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center gap-1.5 text-[#71717a] px-2">
+                  <QrCode className="w-8 h-8 text-[#582c83]/45" aria-hidden="true" />
+                  <span className="text-[11px] font-medium leading-tight">ยังไม่มีรูป QR Code</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+              <div>
+                <h4 className="text-xs sm:text-sm font-extrabold text-[#18181b]">
+                  QR Code รับโอนเงิน (แสดงในอีเมลอนุมัติและหน้าแนบสลิป)
+                </h4>
+                <p className="text-xs text-[#52525b] mt-0.5 leading-relaxed">
+                  รองรับไฟล์ PNG, JPG หรือ WebP ขนาดไม่เกิน 2 MB (ทางเลือกเสริมสำหรับ PromptPay หรือ QR บัญชีธนาคาร)
+                </p>
+                {st.drive_configured === false && (
+                  <p className="text-xs font-medium text-amber-800 mt-1">
+                    ยังไม่ได้เชื่อมต่อ Google Drive Bridge (GAS_BRIDGE_URL / GAS_BRIDGE_SECRET) จึงยังไม่สามารถอัปโหลดรูปได้
+                  </p>
+                )}
+              </div>
+
+              <input
+                ref={qrInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                aria-label="เลือกไฟล์รูป QR Code รับโอนเงิน"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadQrCode(file);
+                }}
+              />
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={busy !== "" || st.drive_configured === false}
+                  onClick={() => qrInputRef.current?.click()}
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-[#582c83]/30 bg-white hover:bg-[#f5f0fa] text-[#582c83] text-xs font-bold touch-target disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  {busy === "qr_upload" ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Upload className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>{st.bank_info.qr_code_url ? "เปลี่ยนรูป QR Code" : "อัปโหลด QR Code"}</span>
+                </button>
+
+                {st.bank_info.qr_code_url && (
+                  <button
+                    type="button"
+                    disabled={busy !== ""}
+                    onClick={deleteQrCode}
+                    className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold touch-target disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {busy === "qr_delete" ? (
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>ลบ QR Code</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
 
           <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-[#e4e2ea]">
             <input

@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
 import {
+  formatBankHtml,
+  formatBankText,
+  renderEmailShell,
+} from "@/lib/email-service";
+import {
   getActiveEmailProvider,
   getEmailAndPaymentSettings,
   getGasBridgeConfig,
@@ -81,6 +86,8 @@ export async function PATCH(req: NextRequest) {
         account_name?: string;
         account_number?: string;
         note?: string;
+        qr_code_url?: string;
+        qr_code_file_id?: string;
       };
     } = {};
 
@@ -100,6 +107,8 @@ export async function PATCH(req: NextRequest) {
         account_name: typeof body.bank_info.account_name === "string" ? body.bank_info.account_name : undefined,
         account_number: typeof body.bank_info.account_number === "string" ? body.bank_info.account_number : undefined,
         note: typeof body.bank_info.note === "string" ? body.bank_info.note : undefined,
+        qr_code_url: typeof body.bank_info.qr_code_url === "string" ? body.bank_info.qr_code_url : undefined,
+        qr_code_file_id: typeof body.bank_info.qr_code_file_id === "string" ? body.bank_info.qr_code_file_id : undefined,
       };
     }
 
@@ -127,11 +136,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "กรุณาระบุอีเมลปลายทางที่ถูกต้อง" }, { status: 400 });
     }
 
+    const settings = await getEmailAndPaymentSettings(auth.db);
+    const senderLabel = auth.session.displayName || auth.session.username;
+    const bankHtml = formatBankHtml(settings.bank_info);
+    const bankText = formatBankText(settings.bank_info);
+    const htmlBody = renderEmailShell(
+      "ทดสอบระบบส่งอีเมล",
+      "ทดสอบการแสดงผล",
+      `<p>สวัสดีครับ</p>
+      <p>นี่คืออีเมลทดสอบจาก <strong>ระบบจองห้องประชุม ม.สวนดุสิต ศูนย์การศึกษาลำปาง</strong> โดยผู้ดูแลระบบ (${senderLabel})</p>
+      ${bankHtml || `<p style="font-size:13px;color:#71717a;">(ยังไม่ได้ตั้งค่าข้อมูลบัญชีหรือ QR Code รับโอนเงิน)</p>`}`
+    );
+    const textBody = `ทดสอบส่งอีเมลสำเร็จโดย ${senderLabel}${bankText}`;
+
     const res = await sendEmailViaGasBridge({
       to,
       subject: "[ทดสอบ] ระบบส่งอีเมล ระบบจองห้องประชุม ม.สวนดุสิต ศูนย์ลำปาง",
-      textBody: `ทดสอบส่งอีเมลสำเร็จโดย ${auth.session.displayName || auth.session.username}`,
-      htmlBody: `<p>สวัสดีครับ</p><p>นี่คืออีเมลทดสอบจาก <strong>ระบบจองห้องประชุม ม.สวนดุสิต ศูนย์การศึกษาลำปาง</strong> โดยผู้ดูแลระบบ (${auth.session.displayName || auth.session.username})</p>`,
+      textBody,
+      htmlBody,
     });
 
     if (!res.ok) {

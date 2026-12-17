@@ -18,6 +18,10 @@ import {
   PATCH as emailSettingsPATCH,
   POST as emailSettingsPOST,
 } from '../app/api/admin/email-settings/route';
+import {
+  POST as emailQrPOST,
+  DELETE as emailQrDELETE,
+} from '../app/api/admin/email-settings/qr/route';
 import { CreateBookingPayload } from '../lib/types';
 import { computePaymentDeadline } from '../lib/email-service';
 
@@ -695,5 +699,194 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(
       computePaymentDeadline(bkkEpoch('2027-01-10T09:00:00+07:00'), bkkMs('2026-12-30T10:00:00+07:00'))
     ).toEqual({ dateText: '2 มกราคม 2570', timeText: '23:59 น.', capped: false });
+  });
+
+  it('28.7 Round 1 email includes full Step 5 summary (project, phone, setup, seats, equipment, online, diet, snacks, cost breakdown, itemized table, invoice)', async () => {
+    const res = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          bookingPayload({
+            room_id: 'floor7',
+            project_name: 'โครงการพัฒนาบุคลากร 2569',
+            meeting_type: 'seminar',
+            vvip_seats: 2,
+            vip_seats: 6,
+            setup_starts_at: nine - 2 * H,
+            equipment_needed: JSON.stringify({
+              items: ['โปรเจ็คเตอร์', 'Wi-Fi (15 บัญชี)'],
+              other: 'ปลั๊กพ่วง 2 ชุด',
+              notes: 'เตรียมไมค์ลอย 2 ตัว',
+            }),
+            extra_details: {
+              diet: { halal: 5, vegetarian: 2, allergy: 1, allergy_note: 'แพ้ถั่วลิสง' },
+              snack_times: { morning: '10:00', afternoon: '14:30' },
+              online_meeting: { platform: 'zoom', url: 'https://zoom.us/j/123456789' },
+            },
+            items: [
+              { item_code: 'lunch_set', quantity: 50 },
+              { item_code: 'tea1', quantity: 55 },
+            ],
+            invoice: {
+              name: 'บริษัท ตัวอย่าง จำกัด',
+              address: '99 ถ.พหลโยธิน ลำปาง',
+              tax_id: TAX_ID,
+              branch: 'สำนักงานใหญ่',
+            },
+          })
+        ),
+      })
+    );
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as any;
+    const emailCall = gasCalls.find((c) => c.action === 'send_email');
+    expect(emailCall).toBeTruthy();
+
+    for (const expected of [
+      'โครงการพัฒนาบุคลากร 2569',
+      '0891234567',
+      '07:00 น.',
+      'VVIP: 2 | VIP: 6',
+      'Wi-Fi (15 บัญชี)',
+      'ปลั๊กพ่วง 2 ชุด',
+      'เตรียมไมค์ลอย 2 ตัว',
+      'https://zoom.us/j/123456789',
+      'ฮาลาล 5',
+      'แพ้ถั่วลิสง',
+      'เช้า 10:00, บ่าย 14:30 น.',
+      'อาหารปกติ 42 + อาหารพิเศษ/แพ้อาหาร 8 = รวม 50 คน',
+      'ค่าบำรุงสถานที่/ค่าห้อง',
+      'ค่าอาหารและเครื่องดื่ม',
+      'เงินมัดจำการจองห้อง',
+      'บริษัท ตัวอย่าง จำกัด',
+      TAX_ID,
+      `/status?code=${encodeURIComponent(data.booking.booking_code)}`,
+    ]) {
+      expect(emailCall.htmlBody).toContain(expected);
+      expect(emailCall.textBody).toContain(expected);
+    }
+    expect(emailCall.htmlBody).toContain('<th');
+    expect(emailCall.htmlBody).toContain('ราคา/หน่วย');
+  });
+
+  it('28.8 superadmin uploads/deletes payment QR Code and it appears in Round 2 email, test email, and /api/payments/[token]', async () => {
+    expect((await emailQrPOST(new NextRequest('http://localhost:3000/api/admin/email-settings/qr', { method: 'POST' }))).status).toBe(401);
+    for (const token of [adminToken, staffToken]) {
+      expect(
+        (
+          await emailQrPOST(
+            new NextRequest('http://localhost:3000/api/admin/email-settings/qr', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
+              body: JSON.stringify({ filename: 'qr.png', mimeType: 'image/png', base64: SMALL_BASE64 }),
+            })
+          )
+        ).status
+      ).toBe(403);
+    }
+
+    const upRes = await emailQrPOST(
+      new NextRequest('http://localhost:3000/api/admin/email-settings/qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
+        body: JSON.stringify({ filename: 'ktb-qr.png', mimeType: 'image/png', base64: SMALL_BASE64 }),
+      })
+    );
+    expect(upRes.status).toBe(200);
+    const upData = (await upRes.json()) as any;
+    const qrUrl = upData.bank_info.qr_code_url as string;
+    expect(qrUrl).toContain('https://lh3.googleusercontent.com/d/');
+    expect(gasCalls[0].action).toBe('upload_image');
+    expect(gasCalls[0].folder).toBe('layouts');
+    expect(gasCalls[0].filename).toContain('payment_qr_');
+
+    // Test email renders the uploaded QR Code
+    gasCalls = [];
+    const testRes = await emailSettingsPOST(
+      new NextRequest('http://localhost:3000/api/admin/email-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
+        body: JSON.stringify({ to: 'admin@example.com' }),
+      })
+    );
+    expect(testRes.status).toBe(200);
+    const testEmailCall = gasCalls.find((c) => c.action === 'send_email');
+    expect(testEmailCall.htmlBody).toContain(qrUrl);
+    expect(testEmailCall.htmlBody).toContain('เปิดดูภาพ QR Code');
+    expect(testEmailCall.textBody).toContain(qrUrl);
+
+    // Create paid booking & free booking
+    const paidRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload()),
+      })
+    );
+    const paidId = ((await paidRes.json()) as any).booking.id as string;
+    const freeRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          bookingPayload({
+            starts_at: nine + 86400,
+            ends_at: nine + 86400 + 3 * H,
+            meeting_type: 'internal',
+            items: [],
+          })
+        ),
+      })
+    );
+    const freeId = ((await freeRes.json()) as any).booking.id as string;
+
+    // Approve paid booking -> Round 2 email includes QR Code & /api/payments/[token] exposes it
+    gasCalls = [];
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${paidId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: paidId }) }
+    );
+    const paidEmail = gasCalls.find((c) => c.action === 'send_email');
+    expect(paidEmail.htmlBody).toContain(qrUrl);
+    expect(paidEmail.htmlBody).toContain('สแกน QR Code เพื่อโอนชำระเงิน');
+    expect(paidEmail.textBody).toContain(qrUrl);
+
+    const paidRow = await db.prepare('SELECT payment_token FROM bookings WHERE id = ?').bind(paidId).first<{ payment_token: string }>();
+    const payGet = await paymentGET(new NextRequest(`http://localhost:3000/api/payments/${paidRow!.payment_token}`), {
+      params: Promise.resolve({ token: paidRow!.payment_token }),
+    });
+    expect(payGet.status).toBe(200);
+    const payGetData = (await payGet.json()) as any;
+    expect(payGetData.bank_info.qr_code_url).toBe(qrUrl);
+
+    // Approve free internal booking -> hides QR Code & bank info
+    gasCalls = [];
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${freeId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: freeId }) }
+    );
+    const freeEmail = gasCalls.find((c) => c.action === 'send_email');
+    expect(freeEmail.htmlBody).not.toContain(qrUrl);
+    expect(freeEmail.textBody).not.toContain(qrUrl);
+
+    // Delete QR Code -> clears qr_code_url
+    const delRes = await emailQrDELETE(
+      new NextRequest('http://localhost:3000/api/admin/email-settings/qr', {
+        method: 'DELETE',
+        headers: { cookie: `admin_session=${superadminToken}` },
+      })
+    );
+    expect(delRes.status).toBe(200);
+    const delData = (await delRes.json()) as any;
+    expect(delData.bank_info.qr_code_url).toBe('');
   });
 });

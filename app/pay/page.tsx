@@ -51,6 +51,8 @@ interface BankInfo {
   account_name: string;
   account_number: string;
   note: string;
+  qr_code_url?: string;
+  qr_code_file_id?: string;
 }
 
 const INPUT_CLS =
@@ -325,19 +327,43 @@ function PayPageContent() {
           </div>
         </div>
 
-        {/* Bank Info */}
-        {(bankInfo.bank_name || bankInfo.account_number || bankInfo.account_name) && (
-          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1 text-xs sm:text-sm text-amber-950">
-            <p className="font-bold flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-amber-700" aria-hidden="true" />
-              ช่องทางโอนชำระเงิน
-            </p>
-            {bankInfo.bank_name && <p>ธนาคาร: <strong>{bankInfo.bank_name}</strong></p>}
-            {bankInfo.account_name && <p>ชื่อบัญชี: <strong>{bankInfo.account_name}</strong></p>}
-            {bankInfo.account_number && (
-              <p>เลขที่บัญชี: <strong className="font-mono text-base">{bankInfo.account_number}</strong></p>
+        {/* Bank Info & Payment QR */}
+        {(bankInfo.bank_name || bankInfo.account_number || bankInfo.account_name || bankInfo.qr_code_url) && (
+          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-amber-950">
+            <div className="space-y-1 flex-1 min-w-0">
+              <p className="font-bold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                ช่องทางโอนชำระเงิน
+              </p>
+              {bankInfo.bank_name && <p>ธนาคาร: <strong>{bankInfo.bank_name}</strong></p>}
+              {bankInfo.account_name && <p>ชื่อบัญชี: <strong>{bankInfo.account_name}</strong></p>}
+              {bankInfo.account_number && (
+                <p>เลขที่บัญชี: <strong className="font-mono text-base break-all">{bankInfo.account_number}</strong></p>
+              )}
+              {bankInfo.note && <p className="text-xs text-amber-800">{bankInfo.note}</p>}
+            </div>
+
+            {bankInfo.qr_code_url && (
+              <div className="flex flex-col items-center shrink-0">
+                <div className="w-44 h-44 sm:w-40 sm:h-40 rounded-2xl bg-white border border-amber-200 p-2.5 flex items-center justify-center shadow-2xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={bankInfo.qr_code_url}
+                    alt="QR Code สำหรับโอนชำระเงิน"
+                    className="max-w-full max-h-full object-contain rounded-lg"
+                  />
+                </div>
+                <p className="text-[11px] font-medium text-amber-900 mt-1.5">สแกน QR Code เพื่อโอนชำระเงิน</p>
+                <a
+                  href={bankInfo.qr_code_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-bold text-[#582c83] underline min-h-[44px] inline-flex items-center px-2"
+                >
+                  เปิดดูภาพเต็ม / บันทึก QR
+                </a>
+              </div>
             )}
-            {bankInfo.note && <p className="text-xs text-amber-800">{bankInfo.note}</p>}
           </div>
         )}
 

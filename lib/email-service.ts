@@ -3,12 +3,23 @@ import {
   bookingGrandTotal,
   BookingWithDetails,
   formatBookingSchedule,
-  formatCateringText,
+  groupFoodTotal,
   MEETING_TYPE_NAMES,
+  menusDiffer,
   ROOM_NAMES,
   SITE_URL,
   TABLE_LAYOUT_NAMES,
 } from "./line-service";
+import {
+  formatDietSummary,
+  formatLunchDietBreakdown,
+  formatOnlineMeeting,
+  formatSetupTime,
+  formatSnackTimes,
+  onlineMeetingUrl,
+  parseExtraDetails,
+} from "./booking-extras";
+import { isValidMeetingUrl, lunchHeadcountForItem, type BookingExtraDetails } from "./types";
 import { getActiveEmailProvider, getEmailAndPaymentSettings, PaymentBankInfo, sendEmailViaGasBridge } from "./gas-bridge";
 
 function escHtml(v: string | null | undefined): string {
@@ -47,7 +58,15 @@ export async function ensurePaymentToken(db: D1Database, leadBookingId: string):
   return after?.payment_token || token;
 }
 
-interface EmailBookingRow extends BookingWithDetails {
+interface EmailBookingItem {
+  item_code: string;
+  item_name: string;
+  quantity: number;
+  unit_price?: number;
+  subtotal: number;
+}
+
+interface EmailBookingRow extends Omit<BookingWithDetails, "items"> {
   coordinator_email?: string | null;
   invoice_requested?: number;
   invoice_name?: string | null;
@@ -55,6 +74,7 @@ interface EmailBookingRow extends BookingWithDetails {
   invoice_tax_id?: string | null;
   invoice_branch?: string | null;
   payment_token?: string | null;
+  items?: EmailBookingItem[];
 }
 
 async function fetchBookingForEmail(db: D1Database, leadBookingId: string): Promise<EmailBookingRow | null> {
@@ -65,15 +85,15 @@ async function fetchBookingForEmail(db: D1Database, leadBookingId: string): Prom
   if (!booking) return null;
 
   const { results } = await db
-    .prepare("SELECT item_code, item_name, quantity, subtotal FROM booking_items WHERE booking_id = ?")
+    .prepare("SELECT item_code, item_name, quantity, unit_price, subtotal FROM booking_items WHERE booking_id = ?")
     .bind(leadBookingId)
-    .all<{ item_code: string; item_name: string; quantity: number; subtotal: number }>();
+    .all<EmailBookingItem>();
   booking.items = results || [];
   await attachGroupMenus(db, booking);
   return booking;
 }
 
-function renderEmailShell(title: string, badge: string, bodyHtml: string): string {
+export function renderEmailShell(title: string, badge: string, bodyHtml: string): string {
   return `<!doctype html>
 <html lang="th">
 <body style="margin:0;padding:24px;background:#f5f3f9;font-family:'Sarabun','Noto Sans Thai',sans-serif;color:#18181b;">
@@ -156,25 +176,126 @@ function formatPaymentTerms(
   return { html, text };
 }
 
-function formatBankHtml(bank: PaymentBankInfo): string {
-  if (!bank.bank_name && !bank.account_number && !bank.account_name) return "";
+export function formatBankHtml(bank: PaymentBankInfo): string {
+  const qrUrl = bank.qr_code_url && isValidMeetingUrl(bank.qr_code_url) ? bank.qr_code_url : "";
+  if (!bank.bank_name && !bank.account_number && !bank.account_name && !qrUrl) return "";
   return `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;">
     <div style="font-weight:bold;color:#582c83;margin-bottom:6px;">ข้อมูลบัญชีสำหรับโอนชำระเงิน</div>
     ${bank.bank_name ? `<div>ธนาคาร: <strong>${escHtml(bank.bank_name)}</strong></div>` : ""}
     ${bank.account_name ? `<div>ชื่อบัญชี: <strong>${escHtml(bank.account_name)}</strong></div>` : ""}
     ${bank.account_number ? `<div>เลขที่บัญชี: <strong style="font-family:monospace;font-size:15px;">${escHtml(bank.account_number)}</strong></div>` : ""}
     ${bank.note ? `<div style="margin-top:4px;font-size:12px;color:#595963;">${escHtml(bank.note)}</div>` : ""}
+    ${
+      qrUrl
+        ? `<div style="margin-top:12px;text-align:center;">
+      <div style="display:inline-block;background:#ffffff;padding:12px;border-radius:12px;border:1px solid #e4e2ea;">
+        <img src="${escHtml(qrUrl)}" alt="QR Code สำหรับโอนชำระเงิน" width="200" style="display:block;width:200px;max-width:100%;height:auto;border-radius:8px;" />
+      </div>
+      <div style="margin-top:6px;font-size:12px;color:#595963;">สแกน QR Code เพื่อโอนชำระเงิน</div>
+      <div style="margin-top:4px;">
+        <a href="${escHtml(qrUrl)}" target="_blank" rel="noopener noreferrer" style="color:#582c83;font-size:12px;font-weight:bold;text-decoration:underline;">เปิดดูภาพ QR Code</a>
+      </div>
+    </div>`
+        : ""
+    }
   </div>`;
 }
 
-function formatBankText(bank: PaymentBankInfo): string {
-  if (!bank.bank_name && !bank.account_number && !bank.account_name) return "";
+export function formatBankText(bank: PaymentBankInfo): string {
+  const qrUrl = bank.qr_code_url && isValidMeetingUrl(bank.qr_code_url) ? bank.qr_code_url : "";
+  if (!bank.bank_name && !bank.account_number && !bank.account_name && !qrUrl) return "";
   const lines = ["ข้อมูลบัญชีสำหรับโอนชำระเงิน:"];
   if (bank.bank_name) lines.push(`ธนาคาร: ${bank.bank_name}`);
   if (bank.account_name) lines.push(`ชื่อบัญชี: ${bank.account_name}`);
   if (bank.account_number) lines.push(`เลขที่บัญชี: ${bank.account_number}`);
   if (bank.note) lines.push(`หมายเหตุ: ${bank.note}`);
+  if (qrUrl) lines.push(`QR Code สำหรับโอนเงิน: ${qrUrl}`);
   return `\n${lines.join("\n")}`;
+}
+
+function parseEquipmentSummary(raw: string | null | undefined): { summary: string | null; notes: string | null } {
+  if (!raw) return { summary: null, notes: null };
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const items = Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items.join(", ") : "";
+    const other = parsed.other ? `อื่นๆ: ${parsed.other}` : "";
+    const combined = [items, other].filter(Boolean).join(" | ");
+    return {
+      summary: combined || null,
+      notes: parsed.notes ? String(parsed.notes) : null,
+    };
+  } catch {
+    return { summary: String(raw), notes: null };
+  }
+}
+
+function renderDetailRow(label: string, valueHtml: string, isFirst = false): string {
+  const border = isFirst ? "" : "border-top:1px solid #f0eef5;";
+  return `<tr><td style="padding:7px 8px 7px 0;color:#595963;width:150px;vertical-align:top;${border}">${escHtml(label)}</td><td style="padding:7px 0;vertical-align:top;${border}">${valueHtml}</td></tr>`;
+}
+
+function renderFoodTableBlock(
+  items: EmailBookingItem[],
+  opts: {
+    heading?: string;
+    totalLabel: string;
+    totalValue: number;
+    diet?: BookingExtraDetails["diet"] | null;
+  }
+): { html: string; text: string } {
+  if (!items || items.length === 0) {
+    return { html: "", text: "" };
+  }
+  const rowsHtml = items
+    .map((it) => {
+      const unit = it.unit_price ?? (it.quantity > 0 ? Math.round(it.subtotal / it.quantity) : 0);
+      return `<tr>
+        <td style="padding:8px 6px;border-top:1px solid #f0eef5;">${escHtml(it.item_name)}</td>
+        <td style="padding:8px 6px;border-top:1px solid #f0eef5;text-align:right;white-space:nowrap;">${it.quantity.toLocaleString()}</td>
+        <td style="padding:8px 6px;border-top:1px solid #f0eef5;text-align:right;white-space:nowrap;">${unit.toLocaleString()}</td>
+        <td style="padding:8px 6px;border-top:1px solid #f0eef5;text-align:right;font-weight:bold;white-space:nowrap;">${it.subtotal.toLocaleString()}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const lunchHeadcount = items.reduce((sum, it) => sum + lunchHeadcountForItem(it.item_code, it.quantity), 0);
+  const breakdown = formatLunchDietBreakdown(lunchHeadcount, opts.diet);
+
+  const html = `
+    ${opts.heading ? `<div style="font-size:13px;font-weight:bold;color:#582c83;margin:10px 0 6px;">${escHtml(opts.heading)}</div>` : ""}
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid #e4e2ea;border-radius:10px;">
+      <thead>
+        <tr style="background:#faf8fd;color:#595963;">
+          <th style="padding:8px 6px;text-align:left;">รายการ</th>
+          <th style="padding:8px 6px;text-align:right;">จำนวน</th>
+          <th style="padding:8px 6px;text-align:right;">ราคา/หน่วย</th>
+          <th style="padding:8px 6px;text-align:right;">รวม (บาท)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+        <tr style="background:#faf8fd;">
+          <td colspan="3" style="padding:8px 6px;border-top:1px solid #e4e2ea;font-weight:bold;color:#18181b;">${escHtml(opts.totalLabel)}</td>
+          <td style="padding:8px 6px;border-top:1px solid #e4e2ea;text-align:right;font-weight:bold;color:#582c83;">${opts.totalValue.toLocaleString()} บาท</td>
+        </tr>
+      </tbody>
+    </table>
+    ${
+      breakdown
+        ? `<div style="margin-top:8px;padding:8px 12px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:12px;color:#065f46;">สรุปจัดเตรียมอาหารกลางวัน: ${escHtml(breakdown)}</div>`
+        : ""
+    }`;
+
+  const textLines: string[] = [];
+  if (opts.heading) textLines.push(opts.heading);
+  for (const it of items) {
+    const unit = it.unit_price ?? (it.quantity > 0 ? Math.round(it.subtotal / it.quantity) : 0);
+    textLines.push(`- ${it.item_name} × ${it.quantity} (@${unit.toLocaleString()} = ${it.subtotal.toLocaleString()} บาท)`);
+  }
+  textLines.push(`${opts.totalLabel}: ${opts.totalValue.toLocaleString()} บาท`);
+  if (breakdown) textLines.push(`สรุปจัดเตรียมอาหารกลางวัน: ${breakdown}`);
+
+  return { html, text: textLines.join("\n") };
 }
 
 /** Email Round 1: Sent immediately after booking submission with full booking summary & status lookup link. */
@@ -201,44 +322,220 @@ export async function sendBookingReceivedEmail(
     const schedule = `${sched.dateStr} (${sched.timeStr})`;
     const layoutName = TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout;
     const meetingName = MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type;
-    const catering = formatCateringText(b);
+    const days = b.days_total && b.days_total > 1 ? b.days_total : 1;
+    const roomTotal = (b.room_fee_thb ?? 0) * days;
+    const foodTotal = groupFoodTotal(b);
     const totalDue = bookingGrandTotal(b);
+    const deposit = b.deposit_thb ?? 0;
+    const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
+
+    const setupTime = formatSetupTime(b);
+    const dietSummary = formatDietSummary(b);
+    const snackTimes = formatSnackTimes(b);
+    const onlineMeetingText = formatOnlineMeeting(b);
+    const onlineUrl = onlineMeetingUrl(b);
+    const eq = parseEquipmentSummary(b.equipment_needed);
+    const extraDiet = parseExtraDetails(b.extra_details)?.diet ?? null;
     const statusUrl = `${baseUrl}/status?code=${encodeURIComponent(b.booking_code)}`;
+
+    // 1. Activity & Coordinator section
+    const activityRows = [
+      renderDetailRow("รหัสการจอง", `<strong style="color:#582c83;">${escHtml(b.booking_code)}</strong>`, true),
+      renderDetailRow("กิจกรรม", `<strong>${escHtml(b.activity_name)}</strong>`),
+      ...(b.project_name ? [renderDetailRow("โครงการ", escHtml(b.project_name))] : []),
+      renderDetailRow("ลักษณะงาน", escHtml(meetingName)),
+      ...(b.organization_name ? [renderDetailRow("หน่วยงาน", escHtml(b.organization_name))] : []),
+      renderDetailRow(
+        "ผู้ประสานงาน",
+        `${escHtml(b.coordinator_name)}${b.coordinator_phone ? ` (โทร ${escHtml(b.coordinator_phone)})` : ""}`
+      ),
+      renderDetailRow("อีเมล", escHtml(to)),
+    ].join("");
+
+    // 2. Room & Schedule section
+    const onlineValueHtml = onlineMeetingText
+      ? onlineUrl
+        ? `${escHtml(onlineMeetingText.split(" – ")[0])} – <a href="${escHtml(onlineUrl)}" target="_blank" rel="noopener noreferrer" style="color:#582c83;text-decoration:underline;word-break:break-all;">${escHtml(onlineUrl)}</a>`
+        : escHtml(onlineMeetingText)
+      : "";
+    const equipValueHtml = eq.summary
+      ? `${escHtml(eq.summary)}${eq.notes ? `<div style="margin-top:2px;font-size:12px;color:#595963;">หมายเหตุ: ${escHtml(eq.notes)}</div>` : ""}`
+      : "";
+
+    const roomRows = [
+      renderDetailRow("ห้องประชุม", `<strong>${escHtml(roomName)}</strong>`, true),
+      renderDetailRow("วันและเวลา", escHtml(schedule)),
+      ...(setupTime ? [renderDetailRow("เข้าจัดเตรียม/ซ้อม", escHtml(setupTime))] : []),
+      ...(onlineValueHtml ? [renderDetailRow("ประชุมออนไลน์", onlineValueHtml)] : []),
+      ...(dietSummary ? [renderDetailRow("อาหารพิเศษ/แพ้อาหาร", escHtml(dietSummary))] : []),
+      ...(snackTimes ? [renderDetailRow("เวลาเสิร์ฟอาหารว่าง", escHtml(snackTimes))] : []),
+      renderDetailRow(
+        "จำนวนผู้เข้าร่วม",
+        `ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${totalPeople} คน`
+      ),
+      renderDetailRow(
+        "ผังโต๊ะ / ที่นั่งพิเศษ",
+        `${escHtml(layoutName)} • VVIP: ${b.vvip_seats ?? 0} | VIP: ${b.vip_seats ?? 0}`
+      ),
+      ...(equipValueHtml ? [renderDetailRow("อุปกรณ์และสิ่งอำนวยความสะดวก", equipValueHtml)] : []),
+    ].join("");
+
+    // 3. Cost Breakdown section
+    const depositBannerHtml =
+      deposit > 0
+        ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13px;color:#92400e;">
+            เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong>${days > 1 ? " (ครั้งเดียว)" : ""}
+          </div>`
+        : b.meeting_type === "internal"
+          ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:13px;color:#065f46;">
+              <strong>สิทธิ์การใช้งานภายในองค์กร:</strong> ยกเว้นเงินมัดจำ (0 บาท)
+            </div>`
+          : "";
+
+    // 4. Food & Beverage table(s)
+    let foodHtml = "";
+    let foodText = "";
+    if (b.day_menus && menusDiffer(b.day_menus)) {
+      const blocks = b.day_menus
+        .filter((m) => m.items.length > 0)
+        .map((m) =>
+          renderFoodTableBlock(m.items, {
+            heading: `วันที่ ${m.day_index}`,
+            totalLabel: `รวมค่าอาหารวันที่ ${m.day_index}`,
+            totalValue: m.total_price_thb,
+            diet: extraDiet,
+          })
+        );
+      if (blocks.length > 0) {
+        foodHtml = blocks.map((blk) => blk.html).join("");
+        foodText = blocks.map((blk) => blk.text).join("\n\n");
+      }
+    } else if (b.items && b.items.length > 0) {
+      const perDaySum = b.items.reduce((s, it) => s + it.subtotal, 0);
+      const totalLabel =
+        days > 1
+          ? `รวมค่าอาหารและเครื่องดื่ม (${perDaySum.toLocaleString()} บาท/วัน × ${days} วัน)`
+          : "รวมค่าอาหารและเครื่องดื่ม";
+      const blk = renderFoodTableBlock(b.items, {
+        totalLabel,
+        totalValue: foodTotal,
+        diet: extraDiet,
+      });
+      foodHtml = blk.html;
+      foodText = blk.text;
+    }
+
+    // 5. Invoice section (only when requested)
+    const invoiceHtml = b.invoice_requested
+      ? `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #e4e2ea;font-size:13px;">
+          <div style="font-weight:bold;color:#582c83;margin-bottom:6px;">ข้อมูลออกใบเสร็จรับเงินที่ระบุไว้</div>
+          <div>ชื่อ/หน่วยงาน: <strong>${escHtml(b.invoice_name)}</strong>${b.invoice_branch ? ` (${escHtml(b.invoice_branch)})` : ""}</div>
+          <div>เลขประจำตัวผู้เสียภาษี: ${escHtml(b.invoice_tax_id)}</div>
+          ${b.invoice_address ? `<div>ที่อยู่: ${escHtml(b.invoice_address)}</div>` : ""}
+        </div>`
+      : "";
 
     const bodyHtml = `
       <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
       <p>ระบบได้รับคำขอจองห้องประชุมของท่านเรียบร้อยแล้ว ขณะนี้อยู่ระหว่างรอผู้ดูแลระบบตรวจสอบและอนุมัติ</p>
-      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
-        <tr><td style="padding:8px 0;color:#595963;width:140px;">รหัสการจอง</td><td style="padding:8px 0;font-weight:bold;color:#582c83;">${escHtml(b.booking_code)}</td></tr>
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">กิจกรรม</td><td style="padding:8px 0;font-weight:bold;border-top:1px solid #f0eef5;">${escHtml(b.activity_name)}</td></tr>
-        ${b.organization_name ? `<tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">หน่วยงาน</td><td style="padding:8px 0;border-top:1px solid #f0eef5;">${escHtml(b.organization_name)}</td></tr>` : ""}
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">ห้องประชุม</td><td style="padding:8px 0;border-top:1px solid #f0eef5;">${escHtml(roomName)}</td></tr>
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">วันและเวลา</td><td style="padding:8px 0;border-top:1px solid #f0eef5;">${escHtml(schedule)}</td></tr>
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">ประเภท / ผังโต๊ะ</td><td style="padding:8px 0;border-top:1px solid #f0eef5;">${escHtml(meetingName)} • ${escHtml(layoutName)}</td></tr>
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">จำนวนผู้เข้าร่วม</td><td style="padding:8px 0;border-top:1px solid #f0eef5;">ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} คน</td></tr>
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">อาหารและเครื่องดื่ม</td><td style="padding:8px 0;border-top:1px solid #f0eef5;white-space:pre-line;">${escHtml(catering)}</td></tr>
-        <tr><td style="padding:8px 0;color:#595963;border-top:1px solid #f0eef5;">ประมาณการค่าใช้จ่าย</td><td style="padding:8px 0;font-weight:bold;color:#582c83;border-top:1px solid #f0eef5;">${totalDue.toLocaleString()} บาท</td></tr>
-      </table>
+
+      <div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #e4e2ea;">
+        <div style="font-weight:bold;color:#582c83;margin-bottom:6px;">ข้อมูลกิจกรรมและผู้ประสานงาน</div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">${activityRows}</table>
+      </div>
+
+      <div style="margin-top:14px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #e4e2ea;">
+        <div style="font-weight:bold;color:#582c83;margin-bottom:6px;">ห้องและช่วงเวลา</div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">${roomRows}</table>
+      </div>
+
+      <div style="margin-top:14px;padding:14px 16px;border-radius:12px;background:#ffffff;border:1px solid #e4e2ea;">
+        <div style="font-weight:bold;color:#582c83;margin-bottom:8px;">สรุปประมาณการค่าใช้จ่าย</div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <tr>
+            <td style="padding:5px 0;color:#595963;">ค่าบำรุงสถานที่/ค่าห้อง (${days} วัน)</td>
+            <td style="padding:5px 0;text-align:right;font-weight:bold;">${roomTotal.toLocaleString()} บาท</td>
+          </tr>
+          <tr>
+            <td style="padding:5px 0;color:#595963;border-top:1px solid #f0eef5;">ค่าอาหารและเครื่องดื่ม</td>
+            <td style="padding:5px 0;text-align:right;font-weight:bold;border-top:1px solid #f0eef5;">${foodTotal.toLocaleString()} บาท</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 0 4px;font-weight:bold;color:#18181b;border-top:1px solid #e4e2ea;">ยอดรวมทั้งสิ้น (รวม VAT)</td>
+            <td style="padding:8px 0 4px;text-align:right;font-weight:bold;font-size:15px;color:#582c83;border-top:1px solid #e4e2ea;">${totalDue.toLocaleString()} บาท</td>
+          </tr>
+        </table>
+        ${depositBannerHtml}
+      </div>
+
+      ${
+        foodHtml
+          ? `<div style="margin-top:14px;">
+              <div style="font-weight:bold;color:#18181b;margin-bottom:6px;">รายละเอียดอาหารและเครื่องดื่มที่เลือก</div>
+              ${foodHtml}
+            </div>`
+          : ""
+      }
+
+      ${invoiceHtml}
+
       <div style="margin-top:20px;text-align:center;">
         <a href="${escHtml(statusUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">ตรวจสอบสถานะการจอง</a>
       </div>`;
 
     const subject = `[ระบบจองห้องประชุม] ยืนยันรับคำขอจอง ${b.booking_code} - ${b.activity_name}`;
-    const textBody = [
+    const textLines = [
       `เรียน คุณ${b.coordinator_name}`,
       `ระบบได้รับคำขอจองห้องประชุมรหัส ${b.booking_code} เรียบร้อยแล้ว`,
+      ``,
+      `[ข้อมูลกิจกรรมและผู้ประสานงาน]`,
+      `รหัสการจอง: ${b.booking_code}`,
       `กิจกรรม: ${b.activity_name}`,
-      `ห้อง: ${roomName}`,
-      `วันเวลา: ${schedule}`,
-      `ประมาณการค่าใช้จ่าย: ${totalDue.toLocaleString()} บาท`,
+      ...(b.project_name ? [`โครงการ: ${b.project_name}`] : []),
+      `ลักษณะงาน: ${meetingName}`,
+      ...(b.organization_name ? [`หน่วยงาน: ${b.organization_name}`] : []),
+      `ผู้ประสานงาน: ${b.coordinator_name}${b.coordinator_phone ? ` (โทร ${b.coordinator_phone})` : ""}`,
+      `อีเมล: ${to}`,
+      ``,
+      `[ห้องและช่วงเวลา]`,
+      `ห้องประชุม: ${roomName}`,
+      `วันและเวลา: ${schedule}`,
+      ...(setupTime ? [`เข้าจัดเตรียม/ซ้อม: ${setupTime}`] : []),
+      ...(onlineMeetingText ? [`ประชุมออนไลน์: ${onlineMeetingText}`] : []),
+      ...(dietSummary ? [`อาหารพิเศษ/แพ้อาหาร: ${dietSummary}`] : []),
+      ...(snackTimes ? [`เวลาเสิร์ฟอาหารว่าง: ${snackTimes}`] : []),
+      `จำนวนผู้เข้าร่วม: ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${totalPeople} คน`,
+      `ผังโต๊ะ: ${layoutName} | VVIP: ${b.vvip_seats ?? 0} | VIP: ${b.vip_seats ?? 0}`,
+      ...(eq.summary ? [`อุปกรณ์: ${eq.summary}${eq.notes ? ` (หมายเหตุ: ${eq.notes})` : ""}`] : []),
+      ``,
+      `[สรุปประมาณการค่าใช้จ่าย]`,
+      `ค่าบำรุงสถานที่/ค่าห้อง: ${roomTotal.toLocaleString()} บาท`,
+      `ค่าอาหารและเครื่องดื่ม: ${foodTotal.toLocaleString()} บาท`,
+      `ยอดรวมทั้งสิ้น (รวม VAT): ${totalDue.toLocaleString()} บาท`,
+      ...(deposit > 0
+        ? [`เงินมัดจำการจองห้อง: ${deposit.toLocaleString()} บาท${days > 1 ? " (ครั้งเดียว)" : ""}`]
+        : b.meeting_type === "internal"
+          ? [`สิทธิ์การใช้งานภายในองค์กร: ยกเว้นเงินมัดจำ (0 บาท)`]
+          : []),
+      ...(foodText ? [``, `[รายละเอียดอาหารและเครื่องดื่มที่เลือก]`, foodText] : []),
+      ...(b.invoice_requested
+        ? [
+            ``,
+            `[ข้อมูลออกใบเสร็จรับเงิน]`,
+            `${b.invoice_name || ""}${b.invoice_branch ? ` (${b.invoice_branch})` : ""}`,
+            `เลขประจำตัวผู้เสียภาษี: ${b.invoice_tax_id || ""}`,
+            ...(b.invoice_address ? [`ที่อยู่: ${b.invoice_address}`] : []),
+          ]
+        : []),
+      ``,
       `เช็กสถานะ: ${statusUrl}`,
-    ].join("\n");
+    ];
 
     return await sendEmailViaGasBridge({
       to,
       subject,
       htmlBody: renderEmailShell("ยืนยันรับคำขอจองห้องประชุม", `รหัส ${b.booking_code} • รออนุมัติ`, bodyHtml),
-      textBody,
+      textBody: textLines.join("\n"),
     });
   } catch (err) {
     console.error("Non-blocking Round 1 email failed:", err);

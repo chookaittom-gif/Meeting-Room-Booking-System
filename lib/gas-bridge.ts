@@ -11,6 +11,8 @@ export interface PaymentBankInfo {
   account_name: string;
   account_number: string;
   note: string;
+  qr_code_url: string;
+  qr_code_file_id: string;
 }
 
 export const DEFAULT_PAYMENT_BANK_INFO: PaymentBankInfo = {
@@ -18,6 +20,8 @@ export const DEFAULT_PAYMENT_BANK_INFO: PaymentBankInfo = {
   account_name: "",
   account_number: "",
   note: "",
+  qr_code_url: "",
+  qr_code_file_id: "",
 };
 
 export const DEFAULT_RESEND_FROM = "ระบบจองห้องประชุม <onboarding@resend.dev>";
@@ -100,6 +104,11 @@ export async function getEmailAndPaymentSettings(db: D1Database): Promise<{
           account_name: typeof parsed.account_name === "string" ? parsed.account_name : "",
           account_number: typeof parsed.account_number === "string" ? parsed.account_number : "",
           note: typeof parsed.note === "string" ? parsed.note : "",
+          qr_code_url:
+            typeof parsed.qr_code_url === "string" && isValidMeetingUrl(parsed.qr_code_url.trim())
+              ? parsed.qr_code_url.trim()
+              : "",
+          qr_code_file_id: typeof parsed.qr_code_file_id === "string" ? parsed.qr_code_file_id : "",
         };
       }
     } catch {
@@ -118,11 +127,18 @@ export async function saveEmailAndPaymentSettings(
     await setSetting(db, EMAIL_NOTIFY_ENABLED_KEY, patch.email_notify_enabled ? "1" : "0");
   }
   if (patch.bank_info) {
+    const rawQrUrl =
+      patch.bank_info.qr_code_url !== undefined
+        ? patch.bank_info.qr_code_url.trim().slice(0, 500)
+        : current.bank_info.qr_code_url;
+    const nextQrUrl = rawQrUrl === "" ? "" : isValidMeetingUrl(rawQrUrl) ? rawQrUrl : current.bank_info.qr_code_url;
     const nextBank: PaymentBankInfo = {
       bank_name: (patch.bank_info.bank_name ?? current.bank_info.bank_name).trim().slice(0, 120),
       account_name: (patch.bank_info.account_name ?? current.bank_info.account_name).trim().slice(0, 160),
       account_number: (patch.bank_info.account_number ?? current.bank_info.account_number).trim().slice(0, 60),
       note: (patch.bank_info.note ?? current.bank_info.note).trim().slice(0, 400),
+      qr_code_url: nextQrUrl,
+      qr_code_file_id: (patch.bank_info.qr_code_file_id ?? current.bank_info.qr_code_file_id).trim().slice(0, 200),
     };
     await setSetting(db, PAYMENT_BANK_INFO_KEY, JSON.stringify(nextBank));
   }
