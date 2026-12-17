@@ -48,8 +48,10 @@ export async function PATCH(
     }
 
     const leadId = target.booking_group_id ?? target.id;
-    const note = typeof body.payment_note === "string" ? body.payment_note.trim().slice(0, 500) : null;
+    const trimmedNote = typeof body.payment_note === "string" ? body.payment_note.trim().slice(0, 500) : "";
+    const note = trimmedNote || null;
     const now = Math.floor(Date.now() / 1000);
+    const verifiedAt = body.payment_status === "verified" ? now : null;
 
     await db
       .prepare(
@@ -64,7 +66,7 @@ export async function PATCH(
       .bind(
         body.payment_status,
         note,
-        body.payment_status === "verified" ? now : null,
+        verifiedAt,
         body.payment_status === "verified" ? session.adminId : null,
         now,
         leadId
@@ -74,6 +76,8 @@ export async function PATCH(
     return NextResponse.json({
       success: true,
       payment_status: body.payment_status,
+      payment_note: note,
+      payment_verified_at: verifiedAt,
       message:
         body.payment_status === "verified"
           ? "ยืนยันรับชำระเงินเรียบร้อยแล้ว"

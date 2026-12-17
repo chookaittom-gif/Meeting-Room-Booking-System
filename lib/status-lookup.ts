@@ -1,4 +1,4 @@
-import type { BookingRecord } from './types';
+import type { BookingRecord, PaymentStatus } from './types';
 import { baseBookingCode } from './types';
 import { attachGroupMenus, formatCateringText, type DayMenu } from './line-service';
 import { formatSnackTimes } from './booking-extras';
@@ -29,6 +29,9 @@ export interface PublicBookingStatus {
   deposit_thb: number;
   grand_total_thb: number;
   reject_reason: string | null;
+  payment_status: PaymentStatus;
+  payment_note: string | null;
+  payment_verified_at: number | null;
 }
 
 export type LookupResult =
@@ -108,6 +111,9 @@ export async function lookupBookingStatus(
     rejectReason = h?.reason ?? null;
   }
 
+  const paymentStatus: PaymentStatus = (row.payment_status as PaymentStatus) || 'unpaid';
+  const showPaymentNote = paymentStatus === 'rejected' || paymentStatus === 'verified';
+
   return {
     kind: 'ok',
     booking: {
@@ -126,6 +132,9 @@ export async function lookupBookingStatus(
       deposit_thb: row.deposit_thb ?? 0,
       grand_total_thb: roomFeeTotal + foodTotal,
       reject_reason: rejectReason,
+      payment_status: paymentStatus,
+      payment_note: showPaymentNote ? (row.payment_note ?? null) : null,
+      payment_verified_at: paymentStatus === 'verified' ? (row.payment_verified_at ?? null) : null,
     },
   };
 }

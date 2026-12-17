@@ -34,6 +34,7 @@ export interface BookingWithDetails {
   organization_name?: string | null;
   setup_starts_at?: number | null;
   extra_details?: string | null;
+  payment_note?: string | null;
 }
 
 export const ROOM_NAMES: Record<string, string> = {
@@ -1102,5 +1103,54 @@ export async function sendLineTestPing(
     return push.ok ? { success: true } : { success: false, error: push.errorText ?? "" };
   } catch (err: any) {
     return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Notifies the admin LINE group when a booker uploads a payment slip (non-throwing, no PII/invoice fields).
+ */
+export async function sendLinePaymentSlipNotification(
+  db: D1Database,
+  bookingId: string
+): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
+  try {
+    const enabled = await isLineNotifyEnabled(db);
+    if (!enabled) {
+      return { success: true, skipped: true };
+    }
+    const { token, groupId } = await getLineCredentials();
+    if (!token || !groupId) {
+      return { success: false, error: "LINE credentials missing in server environment" };
+    }
+    const booking = await db
+      .prepare("SELECT * FROM bookings WHERE id = ?")
+      .bind(bookingId)
+      .first<BookingWithDetails>();
+    if (!booking) {
+      return { success: false, error: `Booking not found: ${bookingId}` };
+    }
+    await attachGroupMenus(db, booking);
+
+    const { dateStr, timeStr } = formatBookingSchedule(booking);
+    const grandTotal = bookingGrandTotal(booking);
+    const note = (booking.payment_note ?? "").trim().slice(0, 200);
+    const lines = [
+      "💳 แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)",
+      `รหัสการจอง: ${booking.booking_code}`,
+      `กิจกรรม: ${booking.activity_name}`,
+      ...(booking.organization_name ? [`หน่วยงาน: ${booking.organization_name}`] : []),
+      `ห้อง: ${ROOM_NAMES[booking.room_id] || booking.room_id}`,
+      `วันที่: ${dateStr} (${timeStr})`,
+      `ยอดรวม: ${formatFeeDisplay(grandTotal, booking.meeting_type)}`,
+      ...(booking.deposit_thb ? [`เงินมัดจำ: ${booking.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
+      ...(note ? [`หมายเหตุ: ${note}`] : []),
+      `ตรวจสอบสลิป: ${SITE_URL}/admin`,
+    ];
+
+    const push = await pushLineMessage(token, groupId, { type: "text", text: lines.join("\n") });
+    return push.ok ? { success: true } : { success: false, error: push.errorText ?? "" };
+  } catch (err: any) {
+    console.error("sendLinePaymentSlipNotification error:", err);
+    return { success: false, error: err?.message ?? "LINE slip notification failed" };
   }
 }

@@ -188,4 +188,45 @@ describe('Phase 17: public booking status lookup', () => {
     const b = ((await (await lookup({ code: noFood.booking_code, phone_last4: LAST4 })).json()) as any).booking;
     expect(b.catering_items).toBeNull();
   });
+
+  it('17.11 exposes payment_status and admin payment_note (rejected/verified) without leaking token or slip url', async () => {
+    const b = await make();
+    await updateBookingStatus(db, b.id, 'pending', 'approved', 'a1');
+    await db
+      .prepare(
+        `UPDATE bookings SET
+           payment_token = 'secret-pay-token-1234',
+           payment_status = 'submitted',
+           payment_slip_url = 'https://lh3.googleusercontent.com/d/secret-slip',
+           payment_note = 'หมายเหตุผู้โอน'
+         WHERE id = ?`
+      )
+      .bind(b.id)
+      .run();
+
+    const submitted = ((await (await lookup({ code: b.booking_code, phone_last4: LAST4 })).json()) as any).booking;
+    expect(submitted.payment_status).toBe('submitted');
+    expect(submitted.payment_note).toBeNull();
+    expect(submitted.payment_verified_at).toBeNull();
+    expect(JSON.stringify(submitted)).not.toContain('secret-pay-token-1234');
+    expect(JSON.stringify(submitted)).not.toContain('secret-slip');
+
+    await db
+      .prepare(`UPDATE bookings SET payment_status = 'rejected', payment_note = 'สลิปเบลอ อ่านยอดไม่ชัด' WHERE id = ?`)
+      .bind(b.id)
+      .run();
+    const rejected = ((await (await lookup({ code: b.booking_code, phone_last4: LAST4 })).json()) as any).booking;
+    expect(rejected.payment_status).toBe('rejected');
+    expect(rejected.payment_note).toBe('สลิปเบลอ อ่านยอดไม่ชัด');
+    expect(rejected.payment_verified_at).toBeNull();
+
+    await db
+      .prepare(`UPDATE bookings SET payment_status = 'verified', payment_note = 'รับเงินสดหน้าเคาน์เตอร์', payment_verified_at = 1797500000 WHERE id = ?`)
+      .bind(b.id)
+      .run();
+    const verified = ((await (await lookup({ code: b.booking_code, phone_last4: LAST4 })).json()) as any).booking;
+    expect(verified.payment_status).toBe('verified');
+    expect(verified.payment_note).toBe('รับเงินสดหน้าเคาน์เตอร์');
+    expect(verified.payment_verified_at).toBe(1797500000);
+  });
 });

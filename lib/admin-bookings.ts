@@ -21,8 +21,12 @@ function buildWhere(params: URLSearchParams, withStatus: boolean) {
 
   const status = params.get("status");
   if (withStatus && status && status !== "all") {
-    sql += " AND b.status = ?";
-    bindings.push(status);
+    if (status === "payment_submitted") {
+      sql += " AND b.status = 'approved' AND b.payment_status = 'submitted'";
+    } else {
+      sql += " AND b.status = ?";
+      bindings.push(status);
+    }
   }
   const roomId = params.get("room_id");
   if (roomId && roomId !== "all") {
@@ -108,17 +112,24 @@ export async function getAdminBookingsPage(db: D1Database, params: URLSearchPara
   const base = buildWhere(params, false);
   const countRows = await allRows(
     db,
-    `SELECT b.status, COUNT(*) AS n FROM bookings b JOIN rooms r ON b.room_id = r.id WHERE ${base.sql} GROUP BY b.status`,
+    `SELECT b.status, COUNT(*) AS n, SUM(CASE WHEN b.status = 'approved' AND b.payment_status = 'submitted' THEN 1 ELSE 0 END) AS payment_submitted FROM bookings b JOIN rooms r ON b.room_id = r.id WHERE ${base.sql} GROUP BY b.status`,
     base.bindings
   );
   const counts: StatusCounts = { all: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0 };
+  let paymentSubmittedCount = 0;
   for (const row of countRows) {
     counts[row.status as (typeof STATUSES)[number]] = row.n;
     counts.all += row.n;
+    paymentSubmittedCount += Number(row.payment_submitted ?? 0);
   }
 
   const status = params.get("status");
-  const total = status && status !== "all" ? counts[status as (typeof STATUSES)[number]] ?? 0 : counts.all;
+  const total =
+    status && status !== "all"
+      ? status === "payment_submitted"
+        ? paymentSubmittedCount
+        : counts[status as (typeof STATUSES)[number]] ?? 0
+      : counts.all;
   const requested = Math.floor(Number(params.get("page"))) || 1;
   const page = Math.min(Math.max(requested, 1), Math.max(Math.ceil(total / ADMIN_PAGE_SIZE), 1));
 
@@ -142,7 +153,7 @@ export async function getAdminBookingsPage(db: D1Database, params: URLSearchPara
     for (const b of bookings) b.history = historyByBooking.get(b.id) ?? [];
   }
 
-  return { bookings, total, page, page_size: ADMIN_PAGE_SIZE, counts };
+  return { bookings, total, page, page_size: ADMIN_PAGE_SIZE, counts, payment_submitted_count: paymentSubmittedCount };
 }
 
 /** Every booking matching the filters, ordered by date of use. 3 queries. */

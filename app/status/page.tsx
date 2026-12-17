@@ -7,6 +7,8 @@ import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { formatSetupTime } from "@/lib/booking-extras";
 import { getRoomName } from "@/lib/types";
 
+import type { PaymentStatus } from "@/lib/types";
+
 const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> = {
   pending: {
     label: "รอการอนุมัติ",
@@ -30,6 +32,29 @@ const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> 
   },
 };
 
+const PAYMENT_STATUS_VIEW: Record<PaymentStatus, { label: string; hint: string; cls: string }> = {
+  unpaid: {
+    label: "รอชำระเงิน",
+    hint: "คำขอได้รับการอนุมัติแล้ว กรุณาชำระเงินและแนบสลิปผ่านลิงก์ในอีเมลอนุมัติ",
+    cls: "bg-amber-50 text-amber-900 border-amber-300",
+  },
+  submitted: {
+    label: "รอตรวจสอบสลิป",
+    hint: "ได้รับหลักฐานการโอนเงินแล้ว เจ้าหน้าที่กำลังตรวจสอบความถูกต้อง",
+    cls: "bg-sky-50 text-sky-900 border-sky-300",
+  },
+  verified: {
+    label: "ชำระเงินเรียบร้อย",
+    hint: "ยืนยันรับชำระเงินเรียบร้อยแล้ว การจองสมบูรณ์",
+    cls: "bg-emerald-50 text-emerald-900 border-emerald-300",
+  },
+  rejected: {
+    label: "ขอสลิปใหม่",
+    hint: "สลิปไม่ผ่านการตรวจสอบ กรุณาแนบสลิปใหม่ผ่านลิงก์ในอีเมลอนุมัติ",
+    cls: "bg-rose-50 text-rose-900 border-rose-300",
+  },
+};
+
 interface PublicStatus {
   booking_code: string;
   status: string;
@@ -46,6 +71,9 @@ interface PublicStatus {
   deposit_thb: number;
   grand_total_thb: number;
   reject_reason: string | null;
+  payment_status?: PaymentStatus;
+  payment_note?: string | null;
+  payment_verified_at?: number | null;
 }
 
 export default function BookingStatusPage() {
@@ -91,6 +119,11 @@ export default function BookingStatusPage() {
   };
 
   const view = result ? STATUS_VIEW[result.status] ?? { label: result.status, hint: "", cls: "bg-gray-100 text-gray-700 border-gray-300" } : null;
+  const hasPaymentDue = result ? result.grand_total_thb > 0 || result.deposit_thb > 0 : false;
+  const paymentView =
+    result && result.status === "approved" && hasPaymentDue
+      ? PAYMENT_STATUS_VIEW[result.payment_status ?? "unpaid"] ?? PAYMENT_STATUS_VIEW.unpaid
+      : null;
   const days = result?.days_total ?? 1;
 
   return (
@@ -164,17 +197,45 @@ export default function BookingStatusPage() {
 
       {result && view && (
         <section aria-live="polite" className="bg-white/90 rounded-3xl border border-white/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_48px_rgba(88,44,131,0.06)]">
-          <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#e6e2ea]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6e2ea]">
             <span className="font-mono font-bold text-base text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-3 py-1 rounded-xl break-all">
               {result.booking_code}
             </span>
-            <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold border ${view.cls}`}>{view.label}</span>
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold border ${view.cls}`}>{view.label}</span>
+              {paymentView && (
+                <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold border ${paymentView.cls}`}>{paymentView.label}</span>
+              )}
+            </div>
           </div>
 
-          {view.hint && <p className="text-xs sm:text-sm text-[#595963]">{view.hint}</p>}
+          {result.status === "approved" ? (
+            paymentView ? (
+              <p className="text-xs sm:text-sm text-[#595963]">
+                {paymentView.hint}
+                {result.payment_status === "verified" && result.payment_verified_at
+                  ? ` (ยืนยันเมื่อ ${formatThaiEpochDate(result.payment_verified_at)})`
+                  : ""}
+              </p>
+            ) : (
+              <p className="text-xs sm:text-sm text-[#595963]">คำขอได้รับการอนุมัติแล้ว (ไม่มีค่าใช้จ่าย)</p>
+            )
+          ) : (
+            view.hint && <p className="text-xs sm:text-sm text-[#595963]">{view.hint}</p>
+          )}
           {result.status === "rejected" && result.reject_reason && (
             <p className="text-xs sm:text-sm text-rose-900 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
               <strong>เหตุผล:</strong> {result.reject_reason}
+            </p>
+          )}
+          {result.status === "approved" && hasPaymentDue && result.payment_status === "rejected" && result.payment_note && (
+            <p className="text-xs sm:text-sm text-rose-900 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
+              <strong>เหตุผลจากเจ้าหน้าที่:</strong> {result.payment_note}
+            </p>
+          )}
+          {result.status === "approved" && hasPaymentDue && result.payment_status === "verified" && result.payment_note && (
+            <p className="text-xs text-[#595963]">
+              <strong>หมายเหตุการชำระเงิน:</strong> {result.payment_note}
             </p>
           )}
 

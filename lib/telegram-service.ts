@@ -337,11 +337,30 @@ function typeChangedText(
   ].join("\n");
 }
 
+/** Payment slip uploaded: notify admins to verify (no booker contact or invoice PII). */
+function paymentSubmittedText(b: BookingWithDetails): string {
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const note = (b.payment_note ?? "").trim().slice(0, 200);
+  return [
+    "💳 <b>PAYMENT · แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)</b>",
+    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
+    "",
+    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
+    `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+    `📅 วันที่: ${esc(dateStr)}`,
+    `⏰ เวลา: ${esc(timeStr)}`,
+    `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
+    ...(b.deposit_thb ? [`💵 เงินมัดจำ: ${b.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
+    ...(note ? [`📝 หมายเหตุ: ${esc(note)}`] : []),
+  ].join("\n");
+}
+
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
 
-async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
+async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | "payment_submitted" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
   try {
     const cfg = await getSendConfig(db);
     if (!cfg) return { success: true, skipped: true };
@@ -363,9 +382,11 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         ? { text: pendingText(booking), reply_markup: pendingKeyboard() }
         : kind === "approved"
           ? { text: approvedText(booking), reply_markup: approvedKeyboard() }
-          : "status" in kind
-            ? { text: closedText(booking, kind), reply_markup: closedKeyboard() }
-            : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard() };
+          : kind === "payment_submitted"
+            ? { text: paymentSubmittedText(booking), reply_markup: pendingKeyboard() }
+            : "status" in kind
+              ? { text: closedText(booking, kind), reply_markup: closedKeyboard() }
+              : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard() };
     const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
@@ -375,6 +396,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
 
 export const sendTelegramPendingNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "pending");
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
+export const sendTelegramPaymentSlipNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_submitted");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
 export const sendTelegramTypeChangedNotification = (db: D1Database, bookingId: string, info: TypeChangeInfo) => sendBookingMessage(db, bookingId, info);

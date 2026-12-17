@@ -51,6 +51,17 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: st
   cancelled: { label: "ยกเลิก", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
 };
 
+const PAYMENT_BADGE_CONFIG: Record<string, { label: string; modalLabel: string; cls: string }> = {
+  verified: { label: "ชำระเงินแล้ว", modalLabel: "ยืนยันรับชำระเงินแล้ว", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  submitted: { label: "รอตรวจสลิป", modalLabel: "ส่งสลิปแล้ว • รอตรวจสอบ", cls: "bg-sky-50 text-sky-800 border-sky-200" },
+  rejected: { label: "ขอสลิปใหม่", modalLabel: "ขอสลิปใหม่", cls: "bg-rose-50 text-rose-800 border-rose-200" },
+  unpaid: { label: "รอชำระเงิน", modalLabel: "รอชำระเงิน", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+};
+
+function bookingHasPaymentDue(b: any): boolean {
+  return ((b?.room_fee_thb || 0) * (b?.days_total || 1) + groupFoodTotal(b) + (b?.deposit_thb || 0)) > 0;
+}
+
 function formatThaiDate(epochSec: number): string {
   const d = new Date(epochSec * 1000);
   const bangkok = new Date(d.getTime() + 7 * 3600 * 1000);
@@ -125,7 +136,7 @@ export default function AdminDashboardPage() {
   const PAGE_SIZE = 10;
   const [currentPage, setCurrentPage] = useState(1);
   const [totalBookings, setTotalBookings] = useState(0);
-  const [stats, setStats] = useState({ all: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0 });
+  const [stats, setStats] = useState({ all: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0, payment_submitted: 0 });
   const [appliedSearch, setAppliedSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -138,6 +149,7 @@ export default function AdminDashboardPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<any>(null);
+  const [paymentActionNote, setPaymentActionNote] = useState("");
   const [isGeneratingPayLink, setIsGeneratingPayLink] = useState(false);
   const [copiedPayLinkId, setCopiedPayLinkId] = useState<string | null>(null);
   const dialog = useAlertDialog();
@@ -295,7 +307,7 @@ export default function AdminDashboardPage() {
       if (requestId !== latestRequest.current) return; // a newer filter or page already asked
       setBookings(data.bookings || []);
       setTotalBookings(data.total || 0);
-      if (data.counts) setStats(data.counts);
+      if (data.counts) setStats({ ...data.counts, payment_submitted: data.payment_submitted_count ?? 0 });
       if (data.page) setCurrentPage(data.page); // server clamps, e.g. after deleting the last row of a page
     } catch (err) {
       console.error(err);
@@ -664,10 +676,11 @@ export default function AdminDashboardPage() {
       {adminUser.role === "superadmin" && <EmailPaymentSettingsCard />}
 
       {/* Stats Counter Bar (Aurora Telemetry HUD) */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {[
           { id: "all", label: "ทั้งหมด", count: stats.all, color: "text-[#582c83]", dot: "bg-[#582c83]", pulse: false },
-          { id: "pending", label: "รอการอนุมัติ", count: stats.pending, color: "text-amber-600", dot: "bg-amber-500", pulse: true },
+          { id: "pending", label: "รอการอนุมัติ", count: stats.pending, color: "text-amber-600", dot: "bg-amber-500", pulse: stats.pending > 0 },
+          { id: "payment_submitted", label: "รอตรวจสลิป", count: stats.payment_submitted ?? 0, color: "text-sky-600", dot: "bg-sky-500", pulse: (stats.payment_submitted ?? 0) > 0 },
           { id: "approved", label: "อนุมัติแล้ว", count: stats.approved, color: "text-emerald-600", dot: "bg-emerald-500", pulse: false },
           { id: "rejected", label: "ไม่อนุมัติ", count: stats.rejected, color: "text-rose-600", dot: "bg-rose-500", pulse: false },
           { id: "cancelled", label: "ยกเลิก", count: stats.cancelled, color: "text-gray-600", dot: "bg-gray-400", pulse: false },
@@ -675,9 +688,7 @@ export default function AdminDashboardPage() {
           <button
             key={st.id}
             onClick={() => changeFilter(setStatusFilter, st.id)}
-            className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-colors ${
-              st.id === "all" ? "col-span-2 sm:col-span-1" : "col-span-1"
-            } ${
+            className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-colors col-span-1 ${
               statusFilter === st.id
                 ? "bg-gradient-to-br from-white to-[#faf7fd] border-[#582c83] ring-2 ring-[#582c83]/30 shadow-md"
                 : "bg-white/85 backdrop-blur-xl border-white/80 hover:border-[#582c83]/30 hover:bg-white shadow-[0_4px_20px_rgba(88,44,131,0.03)]"
@@ -687,8 +698,8 @@ export default function AdminDashboardPage() {
               <span className="text-xs font-bold text-[#595963] block">{st.label}</span>
               {st.pulse ? (
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${st.id === "payment_submitted" ? "bg-sky-400" : "bg-amber-400"}`}></span>
+                  <span className={`relative inline-flex rounded-full h-2 w-2 ${st.dot}`}></span>
                 </span>
               ) : (
                 <span className={`inline-block w-2 h-2 rounded-full ${st.dot}`}></span>
@@ -816,11 +827,19 @@ export default function AdminDashboardPage() {
               >
                 {/* Header row */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6e2ea]">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.text} ${cfg.border} shadow-2xs`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
                       {cfg.label}
                     </span>
+                    {b.status === "approved" && (bookingHasPaymentDue(b) || b.payment_slip_url) && (() => {
+                      const pCfg = PAYMENT_BADGE_CONFIG[b.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
+                      return (
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${pCfg.cls}`}>
+                          {pCfg.label}
+                        </span>
+                      );
+                    })()}
                     <span className="text-xs font-bold text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-2.5 py-1 rounded-xl">
                       {b.room_name}
                     </span>
@@ -954,7 +973,10 @@ export default function AdminDashboardPage() {
                 {/* Actions row */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#e6e2ea]">
                   <button
-                    onClick={() => setSelectedBookingDetails(b)}
+                    onClick={() => {
+                      setPaymentActionNote("");
+                      setSelectedBookingDetails(b);
+                    }}
                     className="text-xs font-bold text-[#582c83] hover:underline flex items-center gap-1.5 touch-target transition-colors"
                   >
                     <Utensils className="w-3.5 h-3.5 text-[#582c83]" />
@@ -1164,7 +1186,10 @@ export default function AdminDashboardPage() {
                 <span className="font-mono text-xs text-[#582c83] font-bold bg-[#f5f0fa] border border-[#582c83]/15 px-2.5 py-0.5 rounded-lg">{selectedBookingDetails.booking_code}</span>
               </div>
               <button
-                onClick={() => setSelectedBookingDetails(null)}
+                onClick={() => {
+                  setPaymentActionNote("");
+                  setSelectedBookingDetails(null);
+                }}
                 className="w-8 h-8 rounded-xl flex items-center justify-center text-gray-400 hover:bg-gray-100 touch-target"
               >
                 <X className="w-5 h-5" />
@@ -1412,39 +1437,27 @@ export default function AdminDashboardPage() {
 
             {/* Payment Slip & Verification */}
             {(() => {
-              const hasPaymentDue =
-                ((selectedBookingDetails.room_fee_thb || 0) * (selectedBookingDetails.days_total || 1) +
-                  groupFoodTotal(selectedBookingDetails) +
-                  (selectedBookingDetails.deposit_thb || 0)) > 0;
+              const hasPaymentDue = bookingHasPaymentDue(selectedBookingDetails);
               const canManagePayLink =
                 adminUser.role !== "staff" && selectedBookingDetails.status === "approved" && hasPaymentDue;
+              const canVerifyPayment =
+                adminUser.role !== "staff" &&
+                selectedBookingDetails.status === "approved" &&
+                (hasPaymentDue || Boolean(selectedBookingDetails.payment_slip_url));
               const showPaymentSection =
                 selectedBookingDetails.payment_slip_url ||
                 (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid") ||
                 canManagePayLink;
               if (!showPaymentSection) return null;
+              const modalPayCfg = PAYMENT_BADGE_CONFIG[selectedBookingDetails.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
               return (
               <div className="space-y-2.5 pt-2 border-t border-[#e6e2ea]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="font-bold text-xs text-[#582c83]">หลักฐานการชำระเงิน (สลิปโอนเงิน)</h4>
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                      selectedBookingDetails.payment_status === "verified"
-                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                        : selectedBookingDetails.payment_status === "submitted"
-                          ? "bg-sky-50 text-sky-800 border-sky-200"
-                          : selectedBookingDetails.payment_status === "rejected"
-                            ? "bg-rose-50 text-rose-800 border-rose-200"
-                            : "bg-gray-100 text-gray-700 border-gray-200"
-                    }`}
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${modalPayCfg.cls}`}
                   >
-                    {selectedBookingDetails.payment_status === "verified"
-                      ? "ยืนยันรับชำระเงินแล้ว"
-                      : selectedBookingDetails.payment_status === "submitted"
-                        ? "ส่งสลิปแล้ว • รอตรวจสอบ"
-                        : selectedBookingDetails.payment_status === "rejected"
-                          ? "ขอสลิปใหม่"
-                          : "รอชำระเงิน"}
+                    {modalPayCfg.modalLabel}
                   </span>
                 </div>
 
@@ -1540,70 +1553,120 @@ export default function AdminDashboardPage() {
                   </div>
                 )}
 
-                {adminUser.role !== "staff" && selectedBookingDetails.status === "approved" && selectedBookingDetails.payment_slip_url && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isProcessingAction || selectedBookingDetails.payment_status === "verified"}
-                      onClick={async () => {
-                        setIsProcessingAction(true);
-                        try {
-                          const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ payment_status: "verified" }),
-                          });
-                          const data = (await res.json().catch(() => ({}))) as any;
-                          if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
-                          setSelectedBookingDetails((prev: any) => (prev ? { ...prev, payment_status: "verified" } : prev));
-                          setReloadKey((k) => k + 1);
-                        } catch (err) {
-                          await dialog.alert({
-                            title: "เกิดข้อผิดพลาด",
-                            message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
-                            tone: "danger",
-                            confirmLabel: "รับทราบ",
-                            cancelLabel: "",
-                          });
-                        } finally {
-                          setIsProcessingAction(false);
-                        }
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
-                    >
-                      ยืนยันรับชำระเงิน
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isProcessingAction}
-                      onClick={async () => {
-                        setIsProcessingAction(true);
-                        try {
-                          const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                            method: "PATCH",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ payment_status: "rejected" }),
-                          });
-                          const data = (await res.json().catch(() => ({}))) as any;
-                          if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
-                          setSelectedBookingDetails((prev: any) => (prev ? { ...prev, payment_status: "rejected" } : prev));
-                          setReloadKey((k) => k + 1);
-                        } catch (err) {
-                          await dialog.alert({
-                            title: "เกิดข้อผิดพลาด",
-                            message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
-                            tone: "danger",
-                            confirmLabel: "รับทราบ",
-                            cancelLabel: "",
-                          });
-                        } finally {
-                          setIsProcessingAction(false);
-                        }
-                      }}
-                      className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
-                    >
-                      ขอสลิปใหม่
-                    </button>
+                {canVerifyPayment && (
+                  <div className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      value={paymentActionNote}
+                      onChange={(e) => setPaymentActionNote(e.target.value)}
+                      maxLength={500}
+                      aria-label="หมายเหตุการชำระเงิน หรือเหตุผลขอสลิปใหม่"
+                      placeholder="หมายเหตุการชำระเงิน / เหตุผลขอสลิปใหม่ (เช่น ชำระเงินสด, สลิปไม่ชัด)"
+                      className="w-full px-3.5 py-2 rounded-xl border border-[#e6e2ea] bg-white text-xs text-[#1e1e24] placeholder:text-[#8e8e99] focus:outline-none focus:ring-2 focus:ring-[#582c83] min-h-[44px]"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={isProcessingAction || selectedBookingDetails.payment_status === "verified"}
+                        onClick={async () => {
+                          setIsProcessingAction(true);
+                          try {
+                            const note = paymentActionNote.trim();
+                            const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                payment_status: "verified",
+                                ...(note ? { payment_note: note } : {}),
+                              }),
+                            });
+                            const data = (await res.json().catch(() => ({}))) as any;
+                            if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+                            setSelectedBookingDetails((prev: any) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    payment_status: "verified",
+                                    payment_note: data.payment_note ?? prev.payment_note,
+                                    payment_verified_at: data.payment_verified_at ?? prev.payment_verified_at,
+                                  }
+                                : prev
+                            );
+                            setPaymentActionNote("");
+                            setReloadKey((k) => k + 1);
+                          } catch (err) {
+                            await dialog.alert({
+                              title: "เกิดข้อผิดพลาด",
+                              message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
+                              tone: "danger",
+                              confirmLabel: "รับทราบ",
+                              cancelLabel: "",
+                            });
+                          } finally {
+                            setIsProcessingAction(false);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
+                      >
+                        ยืนยันรับชำระเงิน
+                      </button>
+                      {(selectedBookingDetails.payment_slip_url ||
+                        selectedBookingDetails.payment_status === "submitted" ||
+                        selectedBookingDetails.payment_status === "verified") && (
+                        <button
+                          type="button"
+                          disabled={isProcessingAction}
+                          onClick={async () => {
+                            const reason = paymentActionNote.trim();
+                            if (!reason) {
+                              await dialog.alert({
+                                title: "กรุณาระบุเหตุผล",
+                                message: "กรุณากรอกเหตุผลที่ขอสลิปใหม่ (เช่น สลิปไม่ชัด หรือยอดโอนไม่ครบ) เพื่อแสดงให้ผู้จองเห็น",
+                                tone: "info",
+                                confirmLabel: "รับทราบ",
+                                cancelLabel: "",
+                              });
+                              return;
+                            }
+                            setIsProcessingAction(true);
+                            try {
+                              const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ payment_status: "rejected", payment_note: reason }),
+                              });
+                              const data = (await res.json().catch(() => ({}))) as any;
+                              if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+                              setSelectedBookingDetails((prev: any) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      payment_status: "rejected",
+                                      payment_note: data.payment_note ?? reason,
+                                      payment_verified_at: null,
+                                    }
+                                  : prev
+                              );
+                              setPaymentActionNote("");
+                              setReloadKey((k) => k + 1);
+                            } catch (err) {
+                              await dialog.alert({
+                                title: "เกิดข้อผิดพลาด",
+                                message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
+                                tone: "danger",
+                                confirmLabel: "รับทราบ",
+                                cancelLabel: "",
+                              });
+                            } finally {
+                              setIsProcessingAction(false);
+                            }
+                          }}
+                          className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
+                        >
+                          ขอสลิปใหม่
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1631,7 +1694,10 @@ export default function AdminDashboardPage() {
 
             <div className="flex justify-end pt-2">
               <button
-                onClick={() => setSelectedBookingDetails(null)}
+                onClick={() => {
+                  setPaymentActionNote("");
+                  setSelectedBookingDetails(null);
+                }}
                 className="px-5 py-2 rounded-xl bg-white border border-[#e6e2ea] text-xs font-bold text-[#1e1e24] hover:bg-gray-50 touch-target transition-colors"
               >
                 ปิดหน้าต่าง

@@ -24,6 +24,8 @@ import {
 } from '../app/api/admin/email-settings/qr/route';
 import { CreateBookingPayload } from '../lib/types';
 import { computePaymentDeadline } from '../lib/email-service';
+import { getAdminBookingsPage } from '../lib/admin-bookings';
+import { saveTelegramConfig } from '../lib/telegram-service';
 
 // Tomorrow 09:00 Bangkok (02:00 UTC)
 const t = new Date();
@@ -109,6 +111,9 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     delete process.env.GAS_BRIDGE_SECRET;
     delete process.env.RESEND_API_KEY;
     delete process.env.RESEND_FROM;
+    delete process.env.LINE_CHANNEL_ACCESS_TOKEN;
+    delete process.env.LINE_GROUP_ID;
+    delete process.env.TELEGRAM_ENCRYPTION_KEY;
   });
 
   const bookingPayload = (o: Partial<CreateBookingPayload> = {}): CreateBookingPayload => ({
@@ -888,5 +893,187 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(delRes.status).toBe(200);
     const delData = (await delRes.json()) as any;
     expect(delData.bank_info.qr_code_url).toBe('');
+  });
+
+  it('28.9 admin list counts & filters payment_submitted and supports offline verification without slip', async () => {
+    const create = async (offsetDays: number) => {
+      const res = await bookingPOST(
+        new NextRequest('http://localhost:3000/api/bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            bookingPayload({
+              starts_at: nine + offsetDays * 86400,
+              ends_at: nine + offsetDays * 86400 + 3 * H,
+            })
+          ),
+        })
+      );
+      return ((await res.json()) as any).booking.id as string;
+    };
+
+    const idSubmitted = await create(1);
+    const idOffline = await create(2);
+    for (const id of [idSubmitted, idOffline]) {
+      await statusPATCH(
+        new NextRequest(`http://localhost:3000/api/bookings/${id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+          body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+        }),
+        { params: Promise.resolve({ id }) }
+      );
+    }
+
+    const row = await db.prepare('SELECT payment_token FROM bookings WHERE id = ?').bind(idSubmitted).first<{ payment_token: string }>();
+    await paymentPOST(
+      new NextRequest(`http://localhost:3000/api/payments/${row!.payment_token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: 'slip.webp', mimeType: 'image/webp', base64: SMALL_BASE64 }),
+      }),
+      { params: Promise.resolve({ token: row!.payment_token }) }
+    );
+
+    const filtered = await getAdminBookingsPage(db, new URLSearchParams('status=payment_submitted'));
+    expect(filtered.payment_submitted_count).toBe(1);
+    expect(filtered.total).toBe(1);
+    expect(filtered.bookings.map((b) => b.id)).toEqual([idSubmitted]);
+
+    // Verify offline booking without a slip URL, with note
+    const offlinePatch = await adminPaymentPATCH(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${idOffline}/payment`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ payment_status: 'verified', payment_note: 'รับเงินสดหน้าเคาน์เตอร์' }),
+      }),
+      { params: Promise.resolve({ id: idOffline }) }
+    );
+    expect(offlinePatch.status).toBe(200);
+    const offlineData = (await offlinePatch.json()) as any;
+    expect(offlineData.payment_status).toBe('verified');
+    expect(offlineData.payment_note).toBe('รับเงินสดหน้าเคาน์เตอร์');
+
+    // Empty payment_note preserves existing note via COALESCE
+    const emptyNoteReject = await adminPaymentPATCH(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${idOffline}/payment`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ payment_status: 'rejected', payment_note: '   ' }),
+      }),
+      { params: Promise.resolve({ id: idOffline }) }
+    );
+    expect(emptyNoteReject.status).toBe(200);
+    const afterRow = await db
+      .prepare('SELECT payment_status, payment_note, payment_verified_at FROM bookings WHERE id = ?')
+      .bind(idOffline)
+      .first<{ payment_status: string; payment_note: string | null; payment_verified_at: number | null }>();
+    expect(afterRow?.payment_status).toBe('rejected');
+    expect(afterRow?.payment_note).toBe('รับเงินสดหน้าเคาน์เตอร์');
+    expect(afterRow?.payment_verified_at).toBeNull();
+  });
+
+  it('28.10 notifies LINE and Telegram on slip upload without leaking email or invoice PII', async () => {
+    process.env.LINE_CHANNEL_ACCESS_TOKEN = 'line-test-token';
+    process.env.LINE_GROUP_ID = 'C_test_group';
+    const tgKey = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    process.env.TELEGRAM_ENCRYPTION_KEY = tgKey;
+
+    await db.prepare(`INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('line_notify_enabled', '1', 0)`).run();
+    await saveTelegramConfig(db, '123456:TEST_TG_TOKEN', '-100999', 'test_bot', tgKey);
+
+    const linePayloads: any[] = [];
+    const tgPayloads: any[] = [];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        if (url.includes('api.line.me/v2/bot/message/push')) {
+          linePayloads.push(body);
+          return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (url.includes('api.telegram.org/bot')) {
+          tgPayloads.push(body);
+          return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        gasCalls.push(body);
+        if (body.action === 'upload_image') {
+          const id = `drive_file_${gasCalls.length}`;
+          return new Response(
+            JSON.stringify({ ok: true, fileId: id, fileUrl: `https://lh3.googleusercontent.com/d/${id}`, name: body.filename }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (body.action === 'send_email') {
+          return new Response(JSON.stringify({ ok: true, remainingQuota: 99 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ ok: false }), { status: 400 });
+      })
+    );
+
+    const res = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          bookingPayload({
+            coordinator_email: 'private-booker@example.com',
+            invoice: { name: 'หน่วยงานลับ', address: '999 ที่อยู่ลับ', tax_id: TAX_ID, branch: 'สำนักงานใหญ่' },
+          })
+        ),
+      })
+    );
+    const created = ((await res.json()) as any).booking;
+
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${created.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: created.id }) }
+    );
+
+    const row = await db.prepare('SELECT payment_token FROM bookings WHERE id = ?').bind(created.id).first<{ payment_token: string }>();
+    linePayloads.length = 0;
+    tgPayloads.length = 0;
+
+    const slipRes = await paymentPOST(
+      new NextRequest(`http://localhost:3000/api/payments/${row!.payment_token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'slip.webp',
+          mimeType: 'image/webp',
+          base64: SMALL_BASE64,
+          payment_note: 'โอนผ่าน SCB',
+        }),
+      }),
+      { params: Promise.resolve({ token: row!.payment_token }) }
+    );
+    expect(slipRes.status).toBe(200);
+
+    expect(linePayloads).toHaveLength(1);
+    const lineText = JSON.stringify(linePayloads[0]);
+    expect(lineText).toContain(created.booking_code);
+    expect(lineText).toContain('ประชุมวิชาการ');
+    expect(lineText).toContain('โอนผ่าน SCB');
+    expect(lineText).not.toContain('private-booker@example.com');
+    expect(lineText).not.toContain(TAX_ID);
+
+    expect(tgPayloads).toHaveLength(1);
+    const tgText = String(tgPayloads[0].text ?? '');
+    expect(tgText).toContain(created.booking_code);
+    expect(tgText).toContain('ประชุมวิชาการ');
+    expect(tgText).toContain('โอนผ่าน SCB');
+    expect(tgText).not.toContain('private-booker@example.com');
+    expect(tgText).not.toContain(TAX_ID);
   });
 });

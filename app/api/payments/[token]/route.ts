@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getEmailAndPaymentSettings, uploadImageViaGasBridge } from "@/lib/gas-bridge";
-import { attachGroupMenus, bookingGrandTotal, ROOM_NAMES } from "@/lib/line-service";
+import { attachGroupMenus, bookingGrandTotal, ROOM_NAMES, sendLinePaymentSlipNotification } from "@/lib/line-service";
+import { sendTelegramPaymentSlipNotification } from "@/lib/telegram-service";
 import { isValidThaiTaxId, PaymentStatus } from "@/lib/types";
 import { clientIdOf, hashClientKey, takeAttempt } from "@/lib/rate-limit";
 
@@ -254,6 +255,12 @@ export async function POST(
         b.id
       )
       .run();
+
+    // Notify admin channels (non-blocking: upload succeeds even if notification fails)
+    await Promise.allSettled([
+      sendLinePaymentSlipNotification(db, b.id),
+      sendTelegramPaymentSlipNotification(db, b.id),
+    ]).catch((err) => console.error("Slip notification error:", err));
 
     return NextResponse.json({
       success: true,
