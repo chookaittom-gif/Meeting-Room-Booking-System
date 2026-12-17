@@ -63,7 +63,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
           {variant === "cta" ? (
             <span>เริ่มจองห้องประชุมนี้</span>
           ) : (
-            <span>จองห้องประชุม</span>
+            <span>จองห้อง<span className="hidden min-[360px]:inline">ประชุม</span></span>
           )}
         </span>
         <ChevronDown
