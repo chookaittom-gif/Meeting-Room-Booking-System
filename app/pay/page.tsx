@@ -482,21 +482,51 @@ function PayPageContent() {
                 <input
                   type="checkbox"
                   checked={wantsInvoice}
-                  onChange={(e) => setWantsInvoice(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setWantsInvoice(checked);
+                    if (checked && !invoiceName.trim()) {
+                      setInvoiceName((booking.organization_name || booking.coordinator_name || "").trim());
+                    }
+                  }}
                   className="w-5 h-5 accent-[#582c83]"
                 />
                 <span className="text-sm font-bold text-[#1e1e24] flex items-center gap-1.5">
                   <Receipt className="w-4 h-4 text-[#582c83]" aria-hidden="true" />
-                  ต้องการใบเสร็จรับเงินในนามหน่วยงาน
+                  ต้องการใบเสร็จรับเงิน
                 </span>
               </label>
 
               {wantsInvoice && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#e6e2ea]">
-                  <div className="sm:col-span-2 space-y-1">
-                    <label htmlFor="pay-inv-name" className="text-xs font-bold text-[#1e1e24]">
-                      ชื่อสำหรับออกใบเสร็จ <span className="text-red-500">*</span>
-                    </label>
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="pay-inv-name" className="text-xs font-bold text-[#1e1e24]">
+                        ชื่อสำหรับออกใบเสร็จ <span className="text-red-500">*</span>
+                      </label>
+                      {(booking.organization_name || booking.coordinator_name) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {booking.organization_name && (
+                            <button
+                              type="button"
+                              onClick={() => setInvoiceName(booking.organization_name || "")}
+                              className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px] rounded-lg border border-[#e6e2ea] bg-white hover:bg-[#f5f0fa] text-xs font-bold text-[#582c83] cursor-pointer transition-colors"
+                            >
+                              ใช้ชื่อหน่วยงาน
+                            </button>
+                          )}
+                          {booking.coordinator_name && (
+                            <button
+                              type="button"
+                              onClick={() => setInvoiceName(booking.coordinator_name || "")}
+                              className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px] rounded-lg border border-[#e6e2ea] bg-white hover:bg-[#f5f0fa] text-xs font-bold text-[#582c83] cursor-pointer transition-colors"
+                            >
+                              ใช้ชื่อผู้ประสานงาน
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     <input
                       id="pay-inv-name"
                       type="text"
@@ -521,7 +551,7 @@ function PayPageContent() {
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="pay-inv-tax" className="text-xs font-bold text-[#1e1e24]">
-                      เลขประจำตัวผู้เสียภาษี (13 หลัก) <span className="text-red-500">*</span>
+                      เลขประจำตัวผู้เสียภาษี / เลขบัตรประชาชน (13 หลัก) <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="pay-inv-tax"
