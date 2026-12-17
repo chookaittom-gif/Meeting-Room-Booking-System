@@ -32,6 +32,8 @@ interface RoomDetail {
   layouts: string[];
   imageSrc?: string;
   imageAlt: string;
+  imageWidth?: number;
+  imageHeight?: number;
 }
 
 const ROOM_DATA: Record<RoomId, RoomDetail> = {
@@ -51,6 +53,8 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     ],
     layouts: ["Theater (250)", "Classroom (150)", "Cluster (80)", "U-Shape (50)", "Boardroom (40)", "Hollow Square (60)"],
     imageSrc: "/images/room-floor2.jpg",
+    imageWidth: 1024,
+    imageHeight: 576,
     imageAlt: "ภาพบรรยากาศห้องประชุมชั้น 2 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   floor7: {
@@ -69,6 +73,8 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     ],
     layouts: ["Theater (450)", "Classroom (250)", "Cluster (150)", "U-Shape (80)", "Boardroom (50)", "Hollow Square (80)"],
     imageSrc: "/images/room-floor7.jpg",
+    imageWidth: 1024,
+    imageHeight: 576,
     imageAlt: "ภาพบรรยากาศห้องประชุมชั้น 7 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   room2205: {
@@ -87,6 +93,8 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     ],
     layouts: ["Theater (60)", "Classroom (45)", "Cluster (36)", "U-Shape (30)", "Boardroom (30)", "Hollow Square (30)"],
     imageSrc: "/images/room-2205.jpg",
+    imageWidth: 1024,
+    imageHeight: 682,
     imageAlt: "ภาพบรรยากาศห้องประชุม OWL มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   aviation4: {
@@ -100,6 +108,8 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
     layouts: ["Boardroom (40)"],
     imageSrc: "/images/room-aviation4.webp",
+    imageWidth: 1024,
+    imageHeight: 768,
     imageAlt: "ภาพบรรยากาศห้องประชุมอาคารปฏิบัติการการบริการการบิน ชั้น 4 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   teak: {
@@ -113,6 +123,8 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
     layouts: ["Boardroom (30)"],
     imageSrc: "/images/room-teak.jpg",
+    imageWidth: 1024,
+    imageHeight: 768,
     imageAlt: "ภาพบรรยากาศห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
 };
@@ -139,28 +151,29 @@ export default function HomePage() {
         <div className="lg:col-span-8 card overflow-hidden flex flex-col justify-between">
           {/* Room Banner Preview + Switcher (below image so tabs never cover photo/banners) */}
           <div className="relative">
-            <div className="relative w-full overflow-hidden aspect-[16/9] bg-[#f8f8fc]">
+            <div className="relative w-full overflow-hidden bg-[#f8f8fc]">
               {currentRoom.imageSrc ? (
               <Image
                 key={currentRoom.id}
                 src={currentRoom.imageSrc}
                 alt={currentRoom.imageAlt}
-                fill
-                className="object-contain object-center"
+                width={currentRoom.imageWidth ?? 1024}
+                height={currentRoom.imageHeight ?? 576}
+                className="w-full h-auto block"
                 priority
-                sizes="(max-width: 1024px) 100vw, 680px"
+                sizes="(max-width: 1024px) 100vw, 850px"
               />
               ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[#582c83]"><Building className="w-12 h-12" aria-hidden="true" /><span className="text-sm font-bold px-4 text-center">{currentRoom.title}</span></div>
+                <div className="aspect-[16/9] w-full flex flex-col items-center justify-center gap-2 text-[#582c83]"><Building className="w-12 h-12" aria-hidden="true" /><span className="text-sm font-bold px-4 text-center">{currentRoom.title}</span></div>
               )}
 
               {/* Top Bar on Image: Location Badge & Status */}
-              <div className="absolute top-3 left-3 right-3 sm:top-3.5 sm:left-3.5 sm:right-3.5 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 text-[#582c83] text-xs font-bold rounded-full shadow-sm border border-white/60">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  สวนดุสิต ศูนย์การศึกษาลำปาง
+              <div className="absolute top-2 left-2 right-2 sm:top-3.5 sm:left-3.5 sm:right-3.5 flex items-center justify-between gap-1.5 sm:gap-2">
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 bg-white/95 text-[#582c83] text-[10px] sm:text-xs font-bold rounded-full shadow-sm border border-white/60 min-w-0">
+                  <MapPin className="w-3 sm:w-3.5 h-3 sm:h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">สวนดุสิต ศูนย์การศึกษาลำปาง</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/95 text-emerald-700 text-xs font-bold rounded-full shadow-sm border border-white/60">
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 bg-white/95 text-emerald-700 text-[10px] sm:text-xs font-bold rounded-full shadow-sm border border-white/60 shrink-0 whitespace-nowrap">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
                   เปิดรับจองออนไลน์
                 </span>

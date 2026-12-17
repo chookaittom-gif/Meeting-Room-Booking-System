@@ -41,7 +41,7 @@ export default async function RootLayout({
 
         {/* Header Navigation */}
         <header className="w-full bg-white border-b border-[#e4e2ea] sticky top-0 z-40 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-0 flex items-center justify-between" style={{ minHeight: "64px" }}>
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-0 flex items-center justify-between gap-2" style={{ minHeight: "64px" }}>
             <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 touch-target" aria-label="หน้าหลัก ระบบจองห้องประชุม">
               <div
                 className="relative w-10 h-10 shrink-0 rounded-[10px] bg-white border border-[#e4e2ea] shadow-2xs flex items-center justify-center overflow-hidden"
@@ -56,7 +56,7 @@ export default async function RootLayout({
                   priority
                 />
               </div>
-              <div className="flex flex-col leading-tight min-w-0">
+              <div className="hidden min-[480px]:flex flex-col leading-tight min-w-0">
                 <span className="font-extrabold text-xs min-[400px]:text-sm sm:text-lg text-[#582c83] tracking-tight whitespace-nowrap truncate">
                   ระบบจองห้องประชุม
                 </span>
@@ -66,7 +66,7 @@ export default async function RootLayout({
               </div>
             </Link>
 
-            <nav className="flex items-center gap-1.5 sm:gap-3 shrink-0" aria-label="เมนูหลัก">
+            <nav className="flex items-center gap-1 sm:gap-3 shrink-0" aria-label="เมนูหลัก">
               <BookingTypeDropdown variant="nav" />
               <Link
                 href="/status"

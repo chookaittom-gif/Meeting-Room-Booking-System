@@ -55,7 +55,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
         className={
           variant === "cta"
             ? "w-full btn-primary touch-target text-sm font-bold shadow-md hover:shadow-lg transition-[transform,box-shadow] justify-between px-5"
-            : "inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl text-white bg-[#582c83] hover:bg-[#48236b] shadow-[0_2px_8px_rgba(88,44,131,0.22)] hover:shadow-[0_4px_14px_rgba(88,44,131,0.3)] transition-colors touch-target whitespace-nowrap cursor-pointer"
+            : "inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl text-white bg-[#582c83] hover:bg-[#48236b] shadow-[0_2px_8px_rgba(88,44,131,0.22)] hover:shadow-[0_4px_14px_rgba(88,44,131,0.3)] transition-colors touch-target whitespace-nowrap cursor-pointer"
         }
       >
         <span className="inline-flex items-center gap-1.5">
@@ -63,11 +63,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
           {variant === "cta" ? (
             <span>เริ่มจองห้องประชุมนี้</span>
           ) : (
-            <>
-              <span className="hidden min-[420px]:inline">จองห้องประชุม</span>
-              <span className="hidden min-[375px]:inline min-[420px]:hidden">จองห้อง</span>
-              <span className="min-[375px]:hidden">จอง</span>
-            </>
+            <span>จองห้องประชุม</span>
           )}
         </span>
         <ChevronDown
@@ -81,10 +77,10 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
           id={menuId}
           role="menu"
           aria-label="เลือกประเภทผู้ขอใช้สถานที่"
-          className={`absolute z-50 mt-2 rounded-2xl bg-white border border-[#e4e2ea] shadow-[0_12px_32px_rgba(24,24,27,0.14)] p-2 space-y-1.5 ${
+          className={`z-50 rounded-2xl bg-white border border-[#e4e2ea] shadow-[0_12px_32px_rgba(24,24,27,0.14)] p-2 space-y-1.5 ${
             variant === "cta"
-              ? "left-0 right-0"
-              : "right-0 w-72 sm:w-80 max-w-[calc(100vw-2rem)]"
+              ? "absolute left-0 right-0 mt-2"
+              : "fixed left-4 right-4 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
           }`}
         >
           <p className="px-3 pt-1 pb-0.5 text-[11px] font-bold text-[#71717a]">
