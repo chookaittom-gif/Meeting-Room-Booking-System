@@ -221,7 +221,7 @@ export function EmailPaymentSettingsCard() {
               <input
                 id="bank-note"
                 type="text"
-                placeholder="เช่น กรุณาโอนเงินมัดจำภายใน 3 วันหลังอนุมัติ"
+                placeholder="หมายเหตุเพิ่มเติม (ถ้ามี) — ระบบแสดงเงื่อนไขชำระภายใน 3 วันและวันครบกำหนดให้อัตโนมัติ"
                 value={st.bank_info.note}
                 onChange={(e) => setSt({ ...st, bank_info: { ...st.bank_info, note: e.target.value } })}
                 className={inputCls}

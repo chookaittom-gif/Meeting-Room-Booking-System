@@ -19,6 +19,7 @@ import {
   POST as emailSettingsPOST,
 } from '../app/api/admin/email-settings/route';
 import { CreateBookingPayload } from '../lib/types';
+import { computePaymentDeadline } from '../lib/email-service';
 
 // Tomorrow 09:00 Bangkok (02:00 UTC)
 const t = new Date();
@@ -296,9 +297,17 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(paidEmail).toBeTruthy();
     expect(paidEmail.htmlBody).toContain(paidRow!.payment_token);
     expect(paidEmail.htmlBody).toContain('000-1-23456-7');
+    expect(paidEmail.htmlBody).toContain('เงื่อนไขการชำระเงิน');
+    expect(paidEmail.htmlBody).toContain('กำหนดชำระ:');
+    expect(paidEmail.htmlBody).toContain('ครบกำหนดวันที่');
+    expect(paidEmail.htmlBody).toContain('อัปโหลดสลิปการโอนเงินในระบบจอง');
+    expect(paidEmail.htmlBody).toContain('ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น');
     expect(paidEmail.textBody).toContain('ธนาคารกรุงไทย');
     expect(paidEmail.textBody).toContain('000-1-23456-7');
     expect(paidEmail.textBody).toContain(paidRow!.payment_token);
+    expect(paidEmail.textBody).toContain('เงื่อนไขการชำระเงิน');
+    expect(paidEmail.textBody).toContain('กำหนดชำระ:');
+    expect(paidEmail.textBody).toContain('ครบกำหนดวันที่');
 
     gasCalls = [];
     // Approve free internal booking -> no /pay link
@@ -314,7 +323,9 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     const freeEmail = gasCalls.find((c) => c.action === 'send_email');
     expect(freeEmail).toBeTruthy();
     expect(freeEmail.htmlBody).not.toContain('/pay?token=');
+    expect(freeEmail.htmlBody).not.toContain('เงื่อนไขการชำระเงิน');
     expect(freeEmail.textBody).not.toContain('/pay?token=');
+    expect(freeEmail.textBody).not.toContain('เงื่อนไขการชำระเงิน');
     expect(freeEmail.textBody).not.toContain('000-1-23456-7');
   });
 
@@ -659,5 +670,30 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(secondRes.status).toBe(200);
     const secondData = (await secondRes.json()) as any;
     expect(secondData.payment_token).toBe(firstData.payment_token);
+  });
+
+  it('28.6 computePaymentDeadline handles normal (+3d 23:59), near-event cap, same-day cap, and year rollover in Bangkok timezone', () => {
+    const bkkEpoch = (isoBkk: string) => Math.floor(Date.parse(isoBkk) / 1000);
+    const bkkMs = (isoBkk: string) => Date.parse(isoBkk);
+
+    expect(
+      computePaymentDeadline(bkkEpoch('2026-12-25T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
+    ).toEqual({ dateText: '20 ธันวาคม 2569', timeText: '23:59 น.', capped: false });
+
+    expect(
+      computePaymentDeadline(bkkEpoch('2026-12-20T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
+    ).toEqual({ dateText: '19 ธันวาคม 2569', timeText: '23:59 น.', capped: true });
+
+    expect(
+      computePaymentDeadline(bkkEpoch('2026-12-18T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
+    ).toEqual({ dateText: '17 ธันวาคม 2569', timeText: '23:59 น.', capped: true });
+
+    expect(
+      computePaymentDeadline(bkkEpoch('2026-12-17T13:30:00+07:00'), bkkMs('2026-12-17T08:00:00+07:00'))
+    ).toEqual({ dateText: '17 ธันวาคม 2569', timeText: '13:30 น.', capped: true });
+
+    expect(
+      computePaymentDeadline(bkkEpoch('2027-01-10T09:00:00+07:00'), bkkMs('2026-12-30T10:00:00+07:00'))
+    ).toEqual({ dateText: '2 มกราคม 2570', timeText: '23:59 น.', capped: false });
   });
 });

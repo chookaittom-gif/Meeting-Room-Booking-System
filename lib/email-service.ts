@@ -94,6 +94,68 @@ function renderEmailShell(title: string, badge: string, bodyHtml: string): strin
 </html>`;
 }
 
+const BKK_OFFSET_MS = 7 * 3600 * 1000;
+const THAI_FULL_MONTHS = [
+  "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
+];
+
+/** Computes payment deadline in Asia/Bangkok (+3 calendar days at 23:59, capped before event start). */
+export function computePaymentDeadline(
+  startsAtEpoch: number,
+  approvedAtMs = Date.now()
+): { dateText: string; timeText: string; capped: boolean } {
+  const appBkk = new Date(approvedAtMs + BKK_OFFSET_MS);
+  const startBkkMs = startsAtEpoch * 1000 + BKK_OFFSET_MS;
+  const startBkk = new Date(startBkkMs);
+
+  const ay = appBkk.getUTCFullYear(), am = appBkk.getUTCMonth(), ad = appBkk.getUTCDate();
+  const sy = startBkk.getUTCFullYear(), sm = startBkk.getUTCMonth(), sd = startBkk.getUTCDate();
+
+  let deadlineMs: number;
+  let capped = false;
+  if (Date.UTC(sy, sm, sd) <= Date.UTC(ay, am, ad)) {
+    deadlineMs = startBkkMs;
+    capped = true;
+  } else {
+    const normalEnd = Date.UTC(ay, am, ad + 3, 23, 59);
+    const dayBeforeEnd = Date.UTC(sy, sm, sd - 1, 23, 59);
+    if (dayBeforeEnd < normalEnd) {
+      deadlineMs = dayBeforeEnd;
+      capped = true;
+    } else {
+      deadlineMs = normalEnd;
+    }
+  }
+
+  const d = new Date(deadlineMs);
+  const dateText = `${d.getUTCDate()} ${THAI_FULL_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
+  const timeText = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} น.`;
+  return { dateText, timeText, capped };
+}
+
+function formatPaymentTerms(
+  startsAtEpoch: number,
+  hasDeposit: boolean,
+  approvedAtMs?: number
+): { html: string; text: string } {
+  const { dateText, timeText, capped } = computePaymentDeadline(startsAtEpoch, approvedAtMs);
+  const title = hasDeposit ? "เงื่อนไขการชำระเงินมัดจำ" : "เงื่อนไขการชำระเงิน";
+  const bullets = [
+    `กำหนดชำระ: ${capped ? "ก่อนวัน/เวลาใช้งาน" : "ภายใน 3 วันหลังการอนุมัติ"} (ครบกำหนดวันที่ ${dateText} เวลา ${timeText})`,
+    "การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง เพื่อยืนยันสิทธิ์การใช้ห้อง",
+    "กรณียกเลิก: หากไม่ชำระตามกำหนด ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น",
+  ];
+  const html = `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font-size:13px;color:#7c2d12;">
+    <div style="font-weight:bold;margin-bottom:6px;">${escHtml(title)}</div>
+    <ul style="margin:0;padding-left:18px;line-height:1.6;">
+      ${bullets.map((line) => `<li>${escHtml(line)}</li>`).join("")}
+    </ul>
+  </div>`;
+  const text = `${title}:\n${bullets.map((line) => `• ${line}`).join("\n")}`;
+  return { html, text };
+}
+
 function formatBankHtml(bank: PaymentBankInfo): string {
   if (!bank.bank_name && !bank.account_number && !bank.account_name) return "";
   return `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;">
@@ -226,6 +288,7 @@ export async function sendBookingApprovedEmail(
            </div>`
         : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้ในหน้าแนบสลิป</div>`;
 
+      const terms = formatPaymentTerms(b.starts_at, deposit > 0);
       payBlock = `
         <div style="margin:16px 0;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;">
           <div style="font-weight:bold;color:#92400e;margin-bottom:6px;">ขั้นตอนยืนยันการชำระเงิน</div>
@@ -233,12 +296,13 @@ export async function sendBookingApprovedEmail(
           ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
         </div>
         ${formatBankHtml(settings.bank_info)}
+        ${terms.html}
         ${invoiceInfo}
         <div style="margin-top:20px;text-align:center;">
           <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">แนบสลิปโอนเงิน / แจ้งข้อมูลใบเสร็จ</a>
         </div>`;
       const bankTextLine = formatBankText(settings.bank_info);
-      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
+      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
     } else {
       payBlock = `
         <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">
