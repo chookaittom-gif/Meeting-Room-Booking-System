@@ -38,6 +38,7 @@ const SMALL_BASE64 = Buffer.from('fake-webp-bytes').toString('base64');
 
 describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment Slip Flow', () => {
   let db: D1Database;
+  let superadminToken: string;
   let adminToken: string;
   let staffToken: string;
   let gasCalls: any[];
@@ -46,6 +47,12 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     db = createMemoryD1Database();
     applyAllMigrations(db);
     setTestDatabase(db);
+    superadminToken = await createSessionToken({
+      adminId: 'super_user',
+      username: 'chookait',
+      displayName: 'ผู้ดูแลระบบสูงสุด',
+      role: 'superadmin',
+    });
     adminToken = await createSessionToken({
       adminId: 'admin_user',
       username: 'admin_user',
@@ -255,7 +262,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     const bankSaveRes = await emailSettingsPATCH(
       new NextRequest('http://localhost:3000/api/admin/email-settings', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
         body: JSON.stringify({
           bank_info: {
             bank_name: 'ธนาคารกรุงไทย',
@@ -425,22 +432,46 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(reUpload.status).toBe(409);
   });
 
-  it('28.4 email-settings route enforces admin/superadmin role and persists bank info + test email', async () => {
+  it('28.4 email-settings route enforces superadmin role and persists bank info + test email', async () => {
     expect((await emailSettingsGET(new NextRequest('http://localhost:3000/api/admin/email-settings'))).status).toBe(401);
-    expect(
-      (
-        await emailSettingsGET(
-          new NextRequest('http://localhost:3000/api/admin/email-settings', {
-            headers: { cookie: `admin_session=${staffToken}` },
-          })
-        )
-      ).status
-    ).toBe(403);
+    for (const token of [staffToken, adminToken]) {
+      expect(
+        (
+          await emailSettingsGET(
+            new NextRequest('http://localhost:3000/api/admin/email-settings', {
+              headers: { cookie: `admin_session=${token}` },
+            })
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await emailSettingsPATCH(
+            new NextRequest('http://localhost:3000/api/admin/email-settings', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
+              body: JSON.stringify({ email_notify_enabled: false }),
+            })
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await emailSettingsPOST(
+            new NextRequest('http://localhost:3000/api/admin/email-settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
+              body: JSON.stringify({ to: 'admin@example.com' }),
+            })
+          )
+        ).status
+      ).toBe(403);
+    }
 
     const patchRes = await emailSettingsPATCH(
       new NextRequest('http://localhost:3000/api/admin/email-settings', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
         body: JSON.stringify({
           email_notify_enabled: true,
           bank_info: {
@@ -459,7 +490,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     const testRes = await emailSettingsPOST(
       new NextRequest('http://localhost:3000/api/admin/email-settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
         body: JSON.stringify({ to: 'admin@example.com' }),
       })
     );
@@ -492,7 +523,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
 
     const getRes = await emailSettingsGET(
       new NextRequest('http://localhost:3000/api/admin/email-settings', {
-        headers: { cookie: `admin_session=${adminToken}` },
+        headers: { cookie: `admin_session=${superadminToken}` },
       })
     );
     const getData = (await getRes.json()) as any;

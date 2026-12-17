@@ -16,11 +16,11 @@ async function authorize(req: NextRequest) {
   if (!session) {
     return { ok: false as const, error: NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 }) };
   }
-  if (session.role === "staff") {
+  if (session.role !== "superadmin") {
     return {
       ok: false as const,
       error: NextResponse.json(
-        { error: "สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" },
+        { error: "เฉพาะ Superadmin เท่านั้นที่จัดการการตั้งค่าอีเมลและบัญชีรับโอนเงินได้" },
         { status: 403 }
       ),
     };

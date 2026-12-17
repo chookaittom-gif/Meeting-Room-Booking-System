@@ -7,7 +7,7 @@ import { PATCH as userPATCH } from '../app/api/admin/users/[id]/route';
 import { POST as loginPOST } from '../app/api/admin/login/route';
 import { GET as bookingsGET } from '../app/api/admin/bookings/route';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
-import { PATCH as settingsPATCH } from '../app/api/admin/settings/route';
+import { GET as settingsGET, PATCH as settingsPATCH, POST as settingsPOST } from '../app/api/admin/settings/route';
 import { createBookingAtomic } from '../lib/booking-service';
 import { NextRequest } from 'next/server';
 
@@ -207,5 +207,27 @@ describe('Phase 11: Staff (Catering / Read-Only) Role & Permissions', () => {
     });
     const settingsRes = await settingsPATCH(settingsReq);
     expect(settingsRes.status).toBe(403);
+  });
+
+  it('11.5 Only superadmin can read, toggle, or test-ping LINE settings', async () => {
+    const adminToken = await createSessionToken({
+      adminId: 'admin_normal',
+      username: 'pathaithep',
+      displayName: 'ผู้ดูแลทั่วไป',
+      role: 'admin',
+    });
+    const superadminToken = await createSessionToken({
+      adminId: 'admin_chookait',
+      username: 'chookait',
+      displayName: 'ชูเกียรติ กุศลสถิตย์',
+      role: 'superadmin',
+    });
+
+    expect((await settingsGET(await makeRequest('http://localhost:3000/api/admin/settings', { token: adminToken }))).status).toBe(403);
+    expect((await settingsPATCH(await makeRequest('http://localhost:3000/api/admin/settings', { method: 'PATCH', token: adminToken, body: { line_notify_enabled: false } }))).status).toBe(403);
+    expect((await settingsPOST(await makeRequest('http://localhost:3000/api/admin/settings', { method: 'POST', token: adminToken }))).status).toBe(403);
+
+    expect((await settingsGET(await makeRequest('http://localhost:3000/api/admin/settings', { token: superadminToken }))).status).toBe(200);
+    expect((await settingsPATCH(await makeRequest('http://localhost:3000/api/admin/settings', { method: 'PATCH', token: superadminToken, body: { line_notify_enabled: false } }))).status).toBe(200);
   });
 });

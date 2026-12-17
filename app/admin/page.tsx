@@ -234,7 +234,9 @@ export default function AdminDashboardPage() {
       if (typeof window !== "undefined") {
         sessionStorage.setItem("mrb_had_session", "1");
       }
-      loadSettings();
+      if (data.admin?.role === "superadmin") {
+        loadSettings();
+      }
     } catch {
       router.push("/admin/login");
     }
@@ -587,7 +589,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* LINE Notification Console */}
-      {adminUser.role !== "staff" && (
+      {adminUser.role === "superadmin" && (
       <div className="p-4 sm:p-5 bg-white/88 backdrop-blur-xl rounded-2xl border border-[#e4e2ea] shadow-[0_4px_20px_rgba(88,44,131,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
@@ -658,8 +660,8 @@ export default function AdminDashboardPage() {
       </div>
       )}
 
-      {adminUser.role !== "staff" && <TelegramSettingsCard />}
-      {adminUser.role !== "staff" && <EmailPaymentSettingsCard />}
+      {adminUser.role === "superadmin" && <TelegramSettingsCard />}
+      {adminUser.role === "superadmin" && <EmailPaymentSettingsCard />}
 
       {/* Stats Counter Bar (Aurora Telemetry HUD) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
@@ -976,7 +978,7 @@ export default function AdminDashboardPage() {
                               (b.room_fee_thb || 0) * (b.days_total || 1) + groupFoodTotal(b) > 0 ||
                               (b.deposit_thb || 0) > 0;
                             let bankWarning = "";
-                            if (hasPaymentDue) {
+                            if (hasPaymentDue && adminUser?.role === "superadmin") {
                               setIsProcessingAction(true);
                               try {
                                 const res = await fetch("/api/admin/email-settings");

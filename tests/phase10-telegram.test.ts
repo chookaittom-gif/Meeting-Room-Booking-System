@@ -75,8 +75,11 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(await decryptToken(blob, 'other-key')).toBeNull();
   });
 
-  it('10.2 admin routes need a session, and only a superadmin may save or delete', async () => {
+  it('10.2 admin routes need a session, and only a superadmin may access or mutate', async () => {
     expect((await GET(req('GET'))).status).toBe(401);
+    expect((await GET(req('GET', adminToken))).status).toBe(403);
+    expect((await PATCH(req('PATCH', adminToken, { enabled: false }))).status).toBe(403);
+    expect((await POST(req('POST', adminToken, {}))).status).toBe(403);
     expect((await PUT(req('PUT', adminToken, { token: TOKEN, chat_id: CHAT }))).status).toBe(403);
     expect((await DELETE(req('DELETE', adminToken, {}))).status).toBe(403);
     expect((await PUT(req('PUT', superToken, { token: TOKEN, chat_id: CHAT }, false))).status).toBe(415);
@@ -124,7 +127,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(sent[0].body.chat_id).toBe(CHAT);
     expect(sent[0].body.text).toContain('คำขอจองห้องประชุมใหม่');
 
-    expect((await PATCH(req('PATCH', adminToken, { enabled: false }))).status).toBe(200);
+    expect((await PATCH(req('PATCH', superToken, { enabled: false }))).status).toBe(200);
     calls.length = 0;
     await postBooking();
     expect(calls).toHaveLength(0);
@@ -136,11 +139,12 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect((await postBooking()).status).toBe(200);
   });
 
-  it('10.8 test ping works for any admin once configured; delete wipes the settings', async () => {
-    expect((await POST(req('POST', adminToken, {}))).status).toBe(400); // not configured yet
+  it('10.8 test ping works for superadmin once configured; delete wipes the settings', async () => {
+    expect((await POST(req('POST', superToken, {}))).status).toBe(400); // not configured yet
     await save();
     calls.length = 0;
-    expect((await POST(req('POST', adminToken, {}))).status).toBe(200);
+    expect((await POST(req('POST', adminToken, {}))).status).toBe(403);
+    expect((await POST(req('POST', superToken, {}))).status).toBe(200);
     expect(calls[0].body.text).toContain('ทดสอบการเชื่อมต่อ Telegram สำเร็จ');
     expect((await DELETE(req('DELETE', superToken, {}))).status).toBe(200);
     expect((await status()).configured).toBe(false);

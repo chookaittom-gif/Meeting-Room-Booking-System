@@ -15,8 +15,8 @@ export async function GET(req: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 });
     }
-    if (session.role === "staff") {
-      return NextResponse.json({ error: "สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" }, { status: 403 });
+    if (session.role !== "superadmin") {
+      return NextResponse.json({ error: "เฉพาะ Superadmin เท่านั้นที่จัดการการแจ้งเตือน LINE ได้" }, { status: 403 });
     }
 
     const db = await getD1Database();
@@ -48,8 +48,8 @@ export async function PATCH(req: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 });
     }
-    if (session.role === "staff") {
-      return NextResponse.json({ error: "สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" }, { status: 403 });
+    if (session.role !== "superadmin") {
+      return NextResponse.json({ error: "เฉพาะ Superadmin เท่านั้นที่จัดการการแจ้งเตือน LINE ได้" }, { status: 403 });
     }
 
     const body = (await req.json().catch(() => ({}))) as any; // bad JSON -> the 400 checks below
@@ -83,8 +83,8 @@ export async function POST(req: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: "ไม่มีสิทธิ์เข้าถึง" }, { status: 401 });
     }
-    if (session.role === "staff") {
-      return NextResponse.json({ error: "สิทธิ์การเข้าถึงจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" }, { status: 403 });
+    if (session.role !== "superadmin") {
+      return NextResponse.json({ error: "เฉพาะ Superadmin เท่านั้นที่จัดการการแจ้งเตือน LINE ได้" }, { status: 403 });
     }
 
     const result = await sendLineTestPing(session.displayName || session.username);
