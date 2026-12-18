@@ -19,6 +19,7 @@ import {
 import {
   saveTelegramConfig,
   sendTelegramDailyApprovedSummary,
+  buildDailyApprovedSummaryMessages,
 } from '../lib/telegram-service';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
 import { POST as telegramPOST } from '../app/api/admin/telegram/route';
@@ -218,6 +219,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(text).toContain('สรุปรายการจองห้องประชุมวันนี้');
     expect(text).toContain('สัมมนาประจำวัน');
     expect(text).toContain('08:00 น.');
+    expect(text).toContain('ค้างอนุมัติ/รอตรวจสลิปวันนี้ <b>1</b> รายการ');
     expect(text).not.toContain(pendingB.activity_name);
     expect(text).not.toContain(nextDayB.activity_name);
 
@@ -244,6 +246,124 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(mockText).toContain('สรุปรายการจองห้องประชุมวันนี้');
     const afterCount = ((await db.prepare('SELECT COUNT(*) as c FROM bookings').first<{ c: number }>())?.c ?? 0);
     expect(afterCount).toBe(beforeCount);
+  });
+
+  it('31.3b: pending-only alert, cross-day advance setup section, and 15-item message chunking', async () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    const tgCalls: any[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        tgCalls.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+        return new Response(JSON.stringify({ ok: true, result: { message_id: tgCalls.length } }), { status: 200 });
+      })
+    );
+    await saveTelegramConfig(db, '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', '-100999888', 'bot', KEY);
+
+    const runAtTomorrow0500 = new Date((tomorrowNine - 4 * H) * 1000);
+
+    // 1. Only pending booking tomorrow -> sends standalone pending alert
+    await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'room2205',
+        activity_name: 'งานค้างอนุมัติ',
+        starts_at: tomorrowNine,
+        ends_at: tomorrowNine + 2 * H,
+      })
+    );
+    const pendingOnly = await sendTelegramDailyApprovedSummary(db, runAtTomorrow0500, KEY);
+    expect(pendingOnly).toEqual({ success: true, sent: true, count: 0 });
+    expect(tgCalls).toHaveLength(1);
+    expect(tgCalls[0].body.text).toContain('แจ้งเตือนรายการค้างอนุมัติวันนี้');
+    expect(tgCalls[0].body.text).toContain('<b>1</b> รายการ');
+
+    // 2. Approved booking the day after tomorrow with setup_starts_at on tomorrow evening -> appears in advance setup section
+    tgCalls.length = 0;
+    const { booking: advB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor7',
+        activity_name: 'จัดเตรียมล่วงหน้าข้ามวัน',
+        starts_at: tomorrowNine + DAY,
+        ends_at: tomorrowNine + DAY + 4 * H,
+        setup_starts_at: tomorrowNine + 8 * H, // 17:00 on tomorrow
+      })
+    );
+    await db.prepare(`UPDATE bookings SET status = 'approved' WHERE id = ?`).bind(advB.id).run();
+    const advRes = await sendTelegramDailyApprovedSummary(db, runAtTomorrow0500, KEY);
+    expect(advRes).toEqual({ success: true, sent: true, count: 1 });
+    expect(tgCalls).toHaveLength(1);
+    expect(tgCalls[0].body.text).toContain('เข้าจัดเตรียมล่วงหน้าวันนี้');
+    expect(tgCalls[0].body.text).toContain('จัดเตรียมล่วงหน้าข้ามวัน');
+    expect(tgCalls[0].body.text).toContain('17:00 น.');
+
+    // 3. 15 approved bookings -> splits into multiple messages (< 4096 chars each), numbered (1/N)..(N/N), reply_markup only on last
+    tgCalls.length = 0;
+    const manyRows = Array.from({ length: 15 }, (_, i) => ({
+      id: `id-${i}`,
+      booking_code: `BK-MANY-${String(i + 1).padStart(3, '0')}`,
+      room_id: 'floor2',
+      activity_name: `กิจกรรมทดสอบการแบ่งข้อความลำดับที่ ${i + 1} เพื่อเช็กขนาดเกินลิมิต Telegram`,
+      organization_name: 'หน่วยงานทดสอบความยาวข้อความแจ้งเตือนประจำวัน',
+      coordinator_name: 'นางสาวทดสอบ ระบบ',
+      coordinator_phone: '0812345678',
+      attendees_count: 20,
+      staff_count: 5,
+      starts_at: tomorrowNine + i * 600,
+      ends_at: tomorrowNine + i * 600 + 3600,
+      setup_starts_at: null,
+      day_index: 1,
+      days_total: 1,
+    }));
+    const chunks = buildDailyApprovedSummaryMessages('วันเสาร์ที่ 19 ธันวาคม 2569', manyRows, { pendingCount: 2 });
+    expect(chunks.length).toBeGreaterThan(1);
+    chunks.forEach((c, idx) => {
+      expect(c.length).toBeLessThan(4096);
+      expect(c).toContain(`(${idx + 1}/${chunks.length})`);
+    });
+    expect(chunks[chunks.length - 1]).toContain('ค้างอนุมัติ/รอตรวจสลิปวันนี้ <b>2</b> รายการ');
+
+    // Insert 15 approved rows for day+3 and send end-to-end
+    const day3Nine = tomorrowNine + 3 * DAY;
+    const runAtDay3_0500 = new Date((day3Nine - 4 * H) * 1000);
+    for (let i = 0; i < 15; i++) {
+      await db
+        .prepare(
+          `INSERT INTO bookings (
+            id, request_key, booking_code, room_id, activity_name, organization_name,
+            coordinator_name, coordinator_phone, coordinator_email, meeting_type, table_layout,
+            attendees_count, staff_count, starts_at, ends_at, status,
+            total_price_thb, deposit_thb, booking_group_id, day_index, days_total, created_at, updated_at
+          ) VALUES (?, ?, ?, 'floor2', ?, 'หน่วยงานทดสอบความยาวข้อความแจ้งเตือนประจำวัน',
+            'นางสาวทดสอบ ระบบ', '0812345678', 'test@example.com', 'internal', 'theater',
+            20, 5, ?, ?, 'approved', 0, 0, NULL, 1, 1, ?, ?)`
+        )
+        .bind(
+          `many-${i}`,
+          `rk-many-${i}`,
+          `BK-DAY3-${String(i + 1).padStart(3, '0')}`,
+          `ประชุมยาวทดสอบแบ่งชุดที่ ${i + 1} ประจำเดือนธันวาคม`,
+          day3Nine + i * 600,
+          day3Nine + i * 600 + 1800,
+          day3Nine - 1000,
+          day3Nine - 1000
+        )
+        .run();
+    }
+    const manyRes = await sendTelegramDailyApprovedSummary(db, runAtDay3_0500, KEY);
+    expect(manyRes).toEqual({ success: true, sent: true, count: 15 });
+    expect(tgCalls.length).toBeGreaterThan(1);
+    for (let i = 0; i < tgCalls.length; i++) {
+      expect(tgCalls[i].body.text.length).toBeLessThan(4096);
+      expect(tgCalls[i].body.text).toContain(`(${i + 1}/${tgCalls.length})`);
+      if (i < tgCalls.length - 1) {
+        expect(tgCalls[i].body.reply_markup).toBeUndefined();
+      } else {
+        expect(tgCalls[i].body.reply_markup).toBeDefined();
+      }
+    }
   });
 
   it('31.4 Item 4: free internal approved booking skips LINE & Telegram (still sends Email); paid internal food still sends both', async () => {

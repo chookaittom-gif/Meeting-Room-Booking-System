@@ -109,6 +109,14 @@ export async function POST(req: NextRequest) {
         message: `วันนี้ไม่มีรายการอนุมัติ — ส่งตัวอย่างสรุปประจำวัน (Mockup ${res.count} รายการ) เข้า Telegram สำเร็จแล้ว`,
       });
     }
+    if (res.count === 0) {
+      return NextResponse.json({
+        success: true,
+        sent: res.sent,
+        count: 0,
+        message: "วันนี้ไม่มีรายการอนุมัติ — ส่งแจ้งเตือนรายการค้างอนุมัติวันนี้เข้า Telegram สำเร็จแล้ว",
+      });
+    }
     return NextResponse.json({
       success: true,
       sent: res.sent,

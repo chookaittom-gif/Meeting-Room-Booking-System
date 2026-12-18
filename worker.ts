@@ -15,6 +15,28 @@ const worker = {
   scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext) {
     ctx.waitUntil(
       sendTelegramDailyApprovedSummary(env.DB, new Date(), env.TELEGRAM_ENCRYPTION_KEY)
+        .then((res) => {
+          if (res.success) {
+            console.log("[cron:daily-summary] ok", {
+              sent: res.sent,
+              skipped: Boolean(res.skipped),
+              count: res.count,
+            });
+          } else {
+            console.error("[cron:daily-summary] failed", {
+              sent: res.sent,
+              skipped: Boolean(res.skipped),
+              count: res.count,
+              error: res.error,
+            });
+          }
+        })
+        .catch((err) => {
+          console.error(
+            "[cron:daily-summary] exception",
+            err instanceof Error ? err.name : "unknown"
+          );
+        })
     );
   },
 };

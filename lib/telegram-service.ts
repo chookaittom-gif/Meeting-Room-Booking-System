@@ -456,44 +456,143 @@ export function getBangkokDayBounds(now: Date = new Date()): {
   return { startSec, endSec, dateStrThai };
 }
 
+function formatDailySummaryBlock(
+  b: DailySummaryBookingRow,
+  idx: number,
+  isAdvanceSetup: boolean
+): string {
+  const startClock = formatThaiEpochTime(b.starts_at).replace(" น.", "");
+  const endClock = formatThaiEpochTime(b.ends_at);
+  const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
+  const dayTag =
+    b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
+  const orgLine = b.organization_name?.trim()
+    ? [`   🏛️ หน่วยงาน: ${esc(b.organization_name.trim())}`]
+    : [];
+  const headerLine = isAdvanceSetup
+    ? `<b>${idx + 1}. 🔧 ${esc(formatThaiEpochTime(b.setup_starts_at!))}</b> (จัดเตรียมสำหรับ ${esc(formatThaiEpochDate(b.starts_at, true))} ${esc(startClock)}–${esc(endClock)})`
+    : `<b>${idx + 1}. ⏰ ${esc(`${startClock} – ${endClock}`)}</b>${esc(dayTag)}`;
+  const setupLine =
+    !isAdvanceSetup && b.setup_starts_at
+      ? [`   🔧 เข้าจัดเตรียม: ${esc(formatThaiEpochTime(b.setup_starts_at))}`]
+      : [];
+
+  return [
+    headerLine,
+    `   🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+    `   📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+    ...orgLine,
+    `   👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
+    `   👥 ผู้เข้าร่วม: ${totalPeople} คน`,
+    ...setupLine,
+    `   🔖 รหัส: <code>${esc(b.booking_code)}</code>`,
+  ].join("\n");
+}
+
+export function buildDailyApprovedSummaryMessages(
+  dateStrThai: string,
+  todayMeetings: DailySummaryBookingRow[],
+  opts?: {
+    advanceSetups?: DailySummaryBookingRow[];
+    pendingCount?: number;
+    maxChars?: number;
+    prefix?: string;
+  }
+): string[] {
+  const advanceSetups = opts?.advanceSetups ?? [];
+  const pendingCount = opts?.pendingCount ?? 0;
+  const maxChars = opts?.maxChars ?? 3500;
+  const prefix = opts?.prefix ?? "";
+
+  if (todayMeetings.length === 0 && advanceSetups.length === 0 && pendingCount > 0) {
+    return [
+      [
+        `${prefix}🌅 <b>แจ้งเตือนรายการค้างอนุมัติวันนี้</b>`,
+        `📅 ${esc(dateStrThai)}`,
+        DIVIDER,
+        `⚠️ วันนี้ยังไม่มีรายการที่อนุมัติ แต่มีรายการค้างอนุมัติ/รอตรวจสลิป <b>${pendingCount}</b> รายการ — กรุณาตรวจสอบในระบบแอดมิน`,
+        DIVIDER,
+      ].join("\n"),
+    ];
+  }
+
+  const subtitle =
+    todayMeetings.length > 0 && advanceSetups.length > 0
+      ? `📅 ${esc(dateStrThai)} • ประชุมวันนี้ <b>${todayMeetings.length}</b> รายการ • เข้าจัดเตรียมล่วงหน้า <b>${advanceSetups.length}</b> รายการ`
+      : advanceSetups.length > 0
+        ? `📅 ${esc(dateStrThai)} • เข้าจัดเตรียมล่วงหน้า <b>${advanceSetups.length}</b> รายการ`
+        : `📅 ${esc(dateStrThai)} • ทั้งหมด <b>${todayMeetings.length}</b> รายการ`;
+
+  const blocks: string[] = [
+    ...todayMeetings.map((b, i) => formatDailySummaryBlock(b, i, false)),
+    ...advanceSetups.map((b, i) => {
+      const block = formatDailySummaryBlock(b, i, true);
+      return i === 0 ? `🔧 <b>เข้าจัดเตรียมล่วงหน้าวันนี้</b>\n\n${block}` : block;
+    }),
+  ];
+
+  const pendingFooter =
+    pendingCount > 0
+      ? `\n\n⚠️ มีรายการค้างอนุมัติ/รอตรวจสลิปวันนี้ <b>${pendingCount}</b> รายการ — กรุณาตรวจสอบในระบบแอดมิน`
+      : "";
+
+  const renderChunk = (
+    chunkBlocks: string[],
+    chunkPrefix: string,
+    partTag: string,
+    includeFooter: boolean
+  ) =>
+    [
+      `${chunkPrefix}🌅 <b>สรุปรายการจองห้องประชุมวันนี้</b>${partTag}`,
+      subtitle,
+      DIVIDER,
+      "",
+      chunkBlocks.join("\n\n") + (includeFooter ? pendingFooter : ""),
+      "",
+      DIVIDER,
+    ].join("\n");
+
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  const partReserve = maxChars < Number.MAX_SAFE_INTEGER ? " (99/99)" : "";
+
+  for (const block of blocks) {
+    const candidate = [...current, block];
+    const est = renderChunk(
+      candidate,
+      chunks.length === 0 ? prefix : "",
+      partReserve,
+      pendingCount > 0
+    );
+    if (current.length > 0 && est.length > maxChars) {
+      chunks.push(current);
+      current = [block];
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.length > 0 || chunks.length === 0) {
+    chunks.push(current);
+  }
+
+  const total = chunks.length;
+  return chunks.map((chunkBlocks, i) =>
+    renderChunk(
+      chunkBlocks,
+      i === 0 ? prefix : "",
+      total > 1 ? ` (${i + 1}/${total})` : "",
+      i === total - 1 && pendingCount > 0
+    )
+  );
+}
+
 export function buildDailyApprovedSummaryText(
   dateStrThai: string,
   bookings: DailySummaryBookingRow[]
 ): string {
-  const blocks = bookings.map((b, idx) => {
-    const startClock = formatThaiEpochTime(b.starts_at).replace(" น.", "");
-    const endClock = formatThaiEpochTime(b.ends_at);
-    const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
-    const dayTag =
-      b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
-    const setupLine = b.setup_starts_at
-      ? [`   🔧 เข้าจัดเตรียม: ${esc(formatThaiEpochTime(b.setup_starts_at))}`]
-      : [];
-    const orgLine = b.organization_name?.trim()
-      ? [`   🏛️ หน่วยงาน: ${esc(b.organization_name.trim())}`]
-      : [];
-
-    return [
-      `<b>${idx + 1}. ⏰ ${esc(`${startClock} – ${endClock}`)}</b>${esc(dayTag)}`,
-      `   🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
-      `   📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
-      ...orgLine,
-      `   👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
-      `   👥 ผู้เข้าร่วม: ${totalPeople} คน`,
-      ...setupLine,
-      `   🔖 รหัส: <code>${esc(b.booking_code)}</code>`,
-    ].join("\n");
-  });
-
-  return [
-    "🌅 <b>สรุปรายการจองห้องประชุมวันนี้</b>",
-    `📅 ${esc(dateStrThai)} • ทั้งหมด <b>${bookings.length}</b> รายการ`,
-    DIVIDER,
-    "",
-    blocks.join("\n\n"),
-    "",
-    DIVIDER,
-  ].join("\n");
+  return buildDailyApprovedSummaryMessages(dateStrThai, bookings, {
+    maxChars: Number.MAX_SAFE_INTEGER,
+  })[0];
 }
 
 export type DailySummaryResult = {
@@ -544,7 +643,7 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
 
 /**
  * Send today's approved-bookings summary to Telegram (intended for 05:00 ICT daily cron).
- * Does NOT send any message when there are 0 approved bookings for today unless `options.fallbackMockup` is true.
+ * Does NOT send any message when there are 0 approved and 0 pending bookings for today unless `options.fallbackMockup` is true.
  */
 export async function sendTelegramDailyApprovedSummary(
   db: D1Database,
@@ -554,46 +653,102 @@ export async function sendTelegramDailyApprovedSummary(
 ): Promise<DailySummaryResult> {
   try {
     const { startSec, endSec, dateStrThai } = getBangkokDayBounds(now);
-    const { results } = await db
-      .prepare(
-        `SELECT id, booking_code, room_id, activity_name, organization_name,
-                coordinator_name, coordinator_phone, attendees_count, staff_count,
-                starts_at, ends_at, setup_starts_at, day_index, days_total
-         FROM bookings
-         WHERE status = 'approved'
-           AND starts_at >= ?
-           AND starts_at <= ?
-         ORDER BY starts_at ASC`
-      )
-      .bind(startSec, endSec)
-      .all<DailySummaryBookingRow>();
+    const [{ results }, pendingRow] = await Promise.all([
+      db
+        .prepare(
+          `SELECT id, booking_code, room_id, activity_name, organization_name,
+                  coordinator_name, coordinator_phone, attendees_count, staff_count,
+                  starts_at, ends_at, setup_starts_at, day_index, days_total
+           FROM bookings
+           WHERE status = 'approved'
+             AND (
+               (starts_at >= ? AND starts_at <= ?)
+               OR (setup_starts_at IS NOT NULL AND setup_starts_at >= ? AND setup_starts_at <= ?)
+             )
+           ORDER BY starts_at ASC`
+        )
+        .bind(startSec, endSec, startSec, endSec)
+        .all<DailySummaryBookingRow>(),
+      db
+        .prepare(
+          `SELECT COUNT(*) AS c
+           FROM bookings
+           WHERE status = 'pending'
+             AND (
+               (starts_at >= ? AND starts_at <= ?)
+               OR (setup_starts_at IS NOT NULL AND setup_starts_at >= ? AND setup_starts_at <= ?)
+             )`
+        )
+        .bind(startSec, endSec, startSec, endSec)
+        .first<{ c: number }>(),
+    ]);
 
     const rows = results ?? [];
-    if (rows.length === 0 && !options?.fallbackMockup) {
+    const todayMeetings = rows.filter((r) => r.starts_at >= startSec && r.starts_at <= endSec);
+    const advanceSetups = rows
+      .filter((r) => r.starts_at < startSec || r.starts_at > endSec)
+      .sort((a, b) => (a.setup_starts_at ?? 0) - (b.setup_starts_at ?? 0));
+    const pendingCount = Number(pendingRow?.c ?? 0);
+    const approvedTotal = todayMeetings.length + advanceSetups.length;
+
+    if (approvedTotal === 0 && pendingCount === 0 && !options?.fallbackMockup) {
       return { success: true, sent: false, count: 0, skipped: true };
     }
 
-    const isMockup = rows.length === 0;
-    const effectiveRows = isMockup ? buildMockupDailySummaryRows(startSec) : rows;
+    const isMockup = approvedTotal === 0 && pendingCount === 0;
+    const effectiveMeetings = isMockup ? buildMockupDailySummaryRows(startSec) : todayMeetings;
+    const effectiveAdvance = isMockup ? [] : advanceSetups;
+    const effectiveCount = effectiveMeetings.length + effectiveAdvance.length;
 
     const cfg = await getSendConfig(db, encryptionSecretOverride);
     if (!cfg) {
-      return { success: true, sent: false, count: effectiveRows.length, skipped: true, ...(isMockup ? { isMockup: true } : {}) };
+      return {
+        success: true,
+        sent: false,
+        count: effectiveCount,
+        skipped: true,
+        ...(isMockup ? { isMockup: true } : {}),
+      };
     }
 
-    const bodyText = buildDailyApprovedSummaryText(dateStrThai, effectiveRows);
-    const text = isMockup
-      ? `🧪 <i>[ข้อความทดสอบ Mockup — วันนี้ไม่มีรายการจองที่อนุมัติ]</i>\n\n${bodyText}`
-      : bodyText;
-    const sent = await callTelegram(cfg.token, "sendMessage", {
-      chat_id: cfg.chatId,
-      text,
-      reply_markup: approvedKeyboard(),
+    const messages = buildDailyApprovedSummaryMessages(dateStrThai, effectiveMeetings, {
+      advanceSetups: effectiveAdvance,
+      pendingCount: isMockup ? 0 : pendingCount,
+      prefix: isMockup
+        ? "🧪 <i>[ข้อความทดสอบ Mockup — วันนี้ไม่มีรายการจองที่อนุมัติ]</i>\n\n"
+        : undefined,
     });
-    return sent.ok
-      ? { success: true, sent: true, count: effectiveRows.length, ...(isMockup ? { isMockup: true } : {}) }
-      : { success: false, sent: false, count: effectiveRows.length, ...(isMockup ? { isMockup: true } : {}), error: sent.error };
+
+    for (let i = 0; i < messages.length; i++) {
+      const isLast = i === messages.length - 1;
+      const sent = await callTelegram(cfg.token, "sendMessage", {
+        chat_id: cfg.chatId,
+        text: messages[i],
+        ...(isLast ? { reply_markup: approvedKeyboard() } : {}),
+      });
+      if (!sent.ok) {
+        return {
+          success: false,
+          sent: i > 0,
+          count: effectiveCount,
+          ...(isMockup ? { isMockup: true } : {}),
+          error: sent.error,
+        };
+      }
+    }
+
+    return {
+      success: true,
+      sent: true,
+      count: effectiveCount,
+      ...(isMockup ? { isMockup: true } : {}),
+    };
   } catch {
-    return { success: false, sent: false, count: 0, error: "ส่งสรุปรายการจองประจำวันเข้า Telegram ไม่สำเร็จ" };
+    return {
+      success: false,
+      sent: false,
+      count: 0,
+      error: "ส่งสรุปรายการจองประจำวันเข้า Telegram ไม่สำเร็จ",
+    };
   }
 }
