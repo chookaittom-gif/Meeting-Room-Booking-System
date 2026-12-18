@@ -1508,7 +1508,7 @@ function BookingWizardContent() {
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เปิดให้บริการทุกวัน 08:30 – 16:30 น.{!isInternal && <> • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span></>} (พิมพ์เวลา เช่น 09:15 หรือ 14:30 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เปิดให้บริการทุกวัน 08:30 – 16:30 น.{!isInternal && <> • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span></>} (พิมพ์เวลา เช่น 09:15 หรือ 14:30)
                 </p>
                 {liveClash && (
                   <p className="col-span-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-semibold" role="alert">

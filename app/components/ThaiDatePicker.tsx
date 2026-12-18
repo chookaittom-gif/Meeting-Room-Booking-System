@@ -9,7 +9,7 @@ interface ThaiDatePickerProps {
   onChange: (val: string) => void;
   minDate?: string; // YYYY-MM-DD
   maxDate?: string; // YYYY-MM-DD, last selectable day (still capped by maxDaysAhead)
-  maxDaysAhead?: number; // default: 30
+  maxDaysAhead?: number; // default: 365
   placeholder?: string;
 }
 
@@ -39,7 +39,7 @@ export function ThaiDatePicker({
   onChange,
   minDate,
   maxDate,
-  maxDaysAhead = 30,
+  maxDaysAhead = 365,
   placeholder = "เลือกวันที่ต้องการจอง",
 }: ThaiDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);

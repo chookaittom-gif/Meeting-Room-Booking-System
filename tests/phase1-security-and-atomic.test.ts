@@ -555,10 +555,23 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(row?.deposit_thb).toBe(0);
   });
 
-  it('7.3 should reject booking more than 30 days in advance', async () => {
-    // 09:00 Bangkok time on day 32 ahead
+  it('7.3 should allow booking beyond 30 days and reject more than 365 days in advance', async () => {
+    // 09:00 Bangkok time on day 60 ahead (allowed)
+    const allowedDate = new Date();
+    allowedDate.setUTCDate(allowedDate.getUTCDate() + 60);
+    allowedDate.setUTCHours(2, 0, 0, 0); // 09:00 Bangkok
+    const allowedStart = Math.floor(allowedDate.getTime() / 1000);
+
+    await expect(
+      createBookingAtomic(db, makeValidPayload({
+        starts_at: allowedStart,
+        ends_at: allowedStart + 7200, // 11:00 Bangkok
+      }))
+    ).resolves.toMatchObject({ booking: { status: 'pending' } });
+
+    // 09:00 Bangkok time on day 367 ahead (rejected)
     const futureDate = new Date();
-    futureDate.setUTCDate(futureDate.getUTCDate() + 32);
+    futureDate.setUTCDate(futureDate.getUTCDate() + 367);
     futureDate.setUTCHours(2, 0, 0, 0); // 09:00 Bangkok
     const futureStart = Math.floor(futureDate.getTime() / 1000);
 
@@ -567,6 +580,6 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
         starts_at: futureStart,
         ends_at: futureStart + 7200, // 11:00 Bangkok
       }))
-    ).rejects.toThrow('สามารถจองล่วงหน้าได้ไม่เกิน 30 วัน');
+    ).rejects.toThrow('สามารถจองล่วงหน้าได้ไม่เกิน 365 วัน');
   });
 });

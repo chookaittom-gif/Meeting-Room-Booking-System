@@ -208,17 +208,17 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError(`จองต่อเนื่องได้ไม่เกิน ${MAX_BOOKING_DAYS} วัน`);
   }
 
-  // Advance booking check: max 30 days
+  // Advance booking check: max 365 days
   const now = Math.floor(Date.now() / 1000);
   if (payload.starts_at < now - 300) { // allow 5 mins grace for network latency
     throw new ValidationError('ไม่สามารถจองเวลาย้อนหลังได้');
   }
-  // ponytail: end of 30th calendar day in Bangkok (UTC+7)
+  // ponytail: end of 365th calendar day in Bangkok (UTC+7)
   const bkkNow = new Date((now + 7 * 3600) * 1000);
   bkkNow.setUTCHours(23, 59, 59, 0);
-  const maxAdvanceSec = Math.floor(bkkNow.getTime() / 1000) - 7 * 3600 + (30 * 86400);
+  const maxAdvanceSec = Math.floor(bkkNow.getTime() / 1000) - 7 * 3600 + (365 * 86400);
   if (payload.starts_at + (days - 1) * 86400 > maxAdvanceSec) {
-    throw new ValidationError('สามารถจองล่วงหน้าได้ไม่เกิน 30 วัน');
+    throw new ValidationError('สามารถจองล่วงหน้าได้ไม่เกิน 365 วัน');
   }
 
   // Per-day menus (multi-day only): one item list per booked day
