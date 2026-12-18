@@ -1219,7 +1219,7 @@ function BookingWizardContent() {
                 </p>
               </div>
 
-              <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] grid grid-cols-1 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     ลักษณะการประชุม <span className="text-red-500">*</span>
