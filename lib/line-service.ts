@@ -1,5 +1,5 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
-import { notificationExtras } from "./booking-extras";
+import { notificationExtras, onlineMeetingUrl } from "./booking-extras";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
@@ -270,14 +270,26 @@ function lineExtraRows(booking: BookingWithDetails): object[] {
     ...(booking.organization_name ? [{ label: "หน่วยงาน", value: booking.organization_name }] : []),
     ...notificationExtras(booking),
   ];
-  return rows.map((r) => ({
-    type: "box",
-    layout: "horizontal",
-    contents: [
-      { type: "text", text: `${r.label}:`, size: "xs", color: "#8e8e99", flex: 3 },
-      { type: "text", text: r.value, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
-    ],
-  }));
+  const meetingUrl = onlineMeetingUrl(booking);
+  return rows.map((r) => {
+    const isLink = r.label === "ประชุมออนไลน์" && !!meetingUrl;
+    return {
+      type: "box",
+      layout: "horizontal",
+      contents: [
+        { type: "text", text: `${r.label}:`, size: "xs", color: "#8e8e99", flex: 3 },
+        {
+          type: "text",
+          text: r.value,
+          size: "xs",
+          color: isLink ? "#582c83" : "#1e1e24",
+          flex: 5,
+          wrap: true,
+          ...(isLink ? { decoration: "underline", action: { type: "uri", uri: meetingUrl } } : {}),
+        },
+      ],
+    };
+  });
 }
 
 export function buildLinePendingFlexMessage(booking: BookingWithDetails): object {

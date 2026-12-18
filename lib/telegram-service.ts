@@ -208,7 +208,7 @@ function closedKeyboard() {
   return { inline_keyboard: [[{ text: "📋 ดูในระบบ", url: `${SITE_URL}/admin` }]] };
 }
 
-export function pendingText(b: BookingWithDetails): string {
+function parseEquipment(b: BookingWithDetails): { equipment: string; notes: string } {
   let equipment = "ไม่ได้ระบุ";
   let notes = "";
   if (b.equipment_needed) {
@@ -225,8 +225,11 @@ export function pendingText(b: BookingWithDetails): string {
   // Free text from the public form: cap it so the whole message stays under Telegram's 4096-char limit
   // (a longer message is rejected and the admins get no alert). The full text is in the admin page.
   const clip = (v: string, max: number) => (v.length > max ? `${v.slice(0, max)}…` : v);
-  equipment = clip(equipment, 600);
-  notes = clip(String(notes), 400);
+  return { equipment: clip(equipment, 600), notes: clip(String(notes), 400) };
+}
+
+export function pendingText(b: BookingWithDetails): string {
+  const { equipment, notes } = parseEquipment(b);
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const feeLine = formatFeeBreakdown(b);
   return [
@@ -254,6 +257,7 @@ export function pendingText(b: BookingWithDetails): string {
 }
 
 export function approvedText(b: BookingWithDetails): string {
+  const { equipment, notes } = parseEquipment(b);
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const feeLine = formatFeeBreakdown(b);
   // Catering is one line per day when menus differ; indent those under a single label.
@@ -276,6 +280,11 @@ export function approvedText(b: BookingWithDetails): string {
     detailBlock([
       ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
       `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
+      `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
+      `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
+      ...(b.vvip_seats > 0 || b.vip_seats > 0 ? [`⭐ ที่นั่งพิเศษ: VVIP ${b.vvip_seats} | VIP ${b.vip_seats}`] : []),
+      `🎤 อุปกรณ์: ${esc(equipment)}`,
+      ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
       ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
       ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
       ...cateringBlock,

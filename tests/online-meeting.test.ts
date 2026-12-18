@@ -97,7 +97,10 @@ describe('online meeting link', () => {
       expect(text).toContain('a=1&amp;b=2');
     }
     for (const msg of [buildLinePendingFlexMessage(b), buildLineFlexMessage(b)]) {
-      expect(JSON.stringify(msg)).toContain('Google Meet – https://meet.google.com/abc-defg-hij');
+      const json = JSON.stringify(msg);
+      expect(json).toContain('Google Meet – https://meet.google.com/abc-defg-hij');
+      expect(json).toContain('"decoration":"underline"');
+      expect(json).toContain('"action":{"type":"uri","uri":"https://meet.google.com/abc-defg-hij?a=1&b=2"}');
     }
   });
 

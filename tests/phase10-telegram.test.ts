@@ -150,8 +150,9 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect((await status()).configured).toBe(false);
   });
 
-  it('10.9 message formats: pending has equipment + admin link, approved has catering and no equipment', () => {
+  it('10.9 message formats: pending has equipment + admin link, approved has catering and setup details', () => {
     const b: any = { ...booking(), id: 'x', booking_code: 'BK-202611-A1B2', status: 'pending', total_price_thb: 0,
+      vvip_seats: 2, vip_seats: 4,
       items: [{ item_code: 'lunch_set', item_name: 'อาหารกลางวัน', quantity: 60, subtotal: 9000 }] };
     const p = pendingText(b);
     expect(p).toContain('🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>');
@@ -169,7 +170,11 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const a = approvedText(b);
     expect(a).toContain('🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>');
     expect(a).toContain('อาหาร/เครื่องดื่ม: อาหารกลางวัน (60 ชุด)');
-    expect(a).not.toContain('อุปกรณ์');
+    expect(a).toContain('ผังห้อง:');
+    expect(a).toContain('ผู้เข้าร่วม: 60 + เจ้าหน้าที่ 5 = รวม 65 คน');
+    expect(a).toContain('ที่นั่งพิเศษ: VVIP 2 | VIP 4');
+    expect(a).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
+    expect(a).toContain('หมายเหตุ: ทดสอบเสียงก่อน');
     expect(a).not.toContain('โครงการ:');
   });
   it('10.10 approvedText includes meeting type and formatted fee for internal meetings', () => {
