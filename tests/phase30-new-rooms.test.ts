@@ -39,7 +39,7 @@ describe('Phase 30: Boardroom-only rooms', () => {
   });
 
   it('lists 5 rooms and new rooms use the OWL rate', () => {
-    expect(ROOM_LIST.map((r) => r.id)).toEqual(['room2205', 'floor2', 'aviation4', 'teak', 'floor7']);
+    expect(ROOM_LIST.map((r) => r.id)).toEqual(['floor2', 'floor7', 'room2205', 'aviation4', 'teak']);
     expect(ROOM_FEE_CATALOG.teak.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.room2205.seminar.dailyRate);
     expect(ROOM_FEE_CATALOG.aviation4.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.room2205.seminar.dailyRate);
   });

@@ -14,11 +14,11 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: st
 
 const ROOM_FILTER_OPTIONS = [
   { id: "all", label: "ทั้งหมด" },
-  { id: "room2205", label: "OWL: One World Library" },
   { id: "floor2", label: "อาคารอาหารนานาชาติ ชั้น 2" },
+  { id: "floor7", label: "อาคารประถมศึกษา ชั้น 7" },
+  { id: "room2205", label: "OWL: One World Library" },
   { id: "aviation4", label: "อาคารการบริการการบิน ชั้น 4" },
   { id: "teak", label: "ห้องไม้สัก" },
-  { id: "floor7", label: "อาคารประถมศึกษา ชั้น 7" },
 ] as const;
 
 const STATUS_FILTER_OPTIONS = [

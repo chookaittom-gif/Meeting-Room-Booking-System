@@ -131,7 +131,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
 };
 
 export default function HomePage() {
-  const [activeRoom, setActiveRoom] = useState<RoomId>("floor7");
+  const [activeRoom, setActiveRoom] = useState<RoomId>("floor2");
   const currentRoom = ROOM_DATA[activeRoom];
 
   // Current Thai formatted date

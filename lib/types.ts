@@ -78,7 +78,7 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
   },
 };
 
-export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.room2205, ROOM_CATALOG.floor2, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak, ROOM_CATALOG.floor7];
+export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.room2205, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak];
 export const WEDDING_ALLOWED_ROOMS: readonly RoomId[] = ['floor2', 'floor7'];
 export function isMeetingTypeAllowedForRoom(roomId: string, meetingType: MeetingType): boolean {
   if (meetingType !== 'wedding') return true;
