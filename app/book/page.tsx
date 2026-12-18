@@ -1291,9 +1291,11 @@ function BookingWizardContent() {
                       {roomName} • {roomFeeInfo?.categoryLabel}
                     </span>
                   </div>
-                  <span className="text-xs text-[#595963] font-medium">
-                    คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})
-                  </span>
+                  {!isInternal && (
+                    <span className="text-xs text-[#595963] font-medium">
+                      คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})
+                    </span>
+                  )}
                 </div>
                 {formData.meeting_type === "internal" ? (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
@@ -1417,7 +1419,7 @@ function BookingWizardContent() {
                 {formData.multi_day && bookingDays >= 1 && bookingDays <= MAX_BOOKING_DAYS && (
                   <div className="rounded-2xl border border-[#582c83]/25 bg-[#f5f0fa] px-4 py-3 space-y-1.5">
                     <p className="text-sm font-black text-[#582c83]">
-                      จอง {bookingDays} วันต่อเนื่อง ({isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})
+                      จอง {bookingDays} วันต่อเนื่อง{!isInternal ? ` (${isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})` : ""}
                     </p>
                     {roomDailyFee > 0 ? (
                       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs sm:text-sm text-[#1e1e24]">
@@ -1506,7 +1508,7 @@ function BookingWizardContent() {
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เปิดให้บริการทุกวัน 08:30 – 16:30 น. • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span> (พิมพ์เวลา เช่น 09:15 หรือ 14:30 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เปิดให้บริการทุกวัน 08:30 – 16:30 น.{!isInternal && <> • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span></>} (พิมพ์เวลา เช่น 09:15 หรือ 14:30 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
                 </p>
                 {liveClash && (
                   <p className="col-span-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-semibold" role="alert">
@@ -2442,14 +2444,16 @@ function BookingWizardContent() {
                 <div className="p-4 bg-[#faf7fd] border-b border-[#e6e2ea] space-y-2">
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#1e1e24]">
-                      ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel} • {isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})
+                      ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel}{!isInternal ? ` • ${isHalfDay ? "ครึ่งวัน" : "เต็มวัน"}` : ""})
                     </span>
                     <span className="font-bold text-[#1e1e24]">
                       {bookingDays > 1 ? `${roomDailyFee.toLocaleString()} × ${bookingDays} วัน = ` : ""}
                       {(roomDailyFee * bookingDays).toLocaleString()} บาท
                     </span>
                   </div>
-                  <p className="text-xs text-[#6b6b75]">*อัตรานี้คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})</p>
+                  {!isInternal && (
+                    <p className="text-xs text-[#6b6b75]">*อัตรานี้คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})</p>
+                  )}
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
                       ค่าอาหารและเครื่องดื่ม ({perDay ? `รวม ${bookingDays} วัน • เมนูแยกรายวัน` : `${selectedItemsList.length} รายการ`})
