@@ -501,17 +501,56 @@ export type DailySummaryResult = {
   sent: boolean;
   count: number;
   skipped?: boolean;
+  isMockup?: boolean;
   error?: string;
 };
 
+function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[] {
+  return [
+    {
+      id: "mock-1",
+      booking_code: "BK-MOCK-001",
+      room_id: "room2205",
+      activity_name: "ประชุมวางแผนงานประจำเดือน (ตัวอย่าง)",
+      organization_name: "ศูนย์การศึกษาลำปาง",
+      coordinator_name: "นางสาวทดสอบ ระบบ",
+      coordinator_phone: "0812345678",
+      attendees_count: 20,
+      staff_count: 5,
+      starts_at: startSec + Math.round(8.5 * 3600),
+      ends_at: startSec + 12 * 3600,
+      setup_starts_at: startSec + 8 * 3600,
+      day_index: 1,
+      days_total: 1,
+    },
+    {
+      id: "mock-2",
+      booking_code: "BK-MOCK-002",
+      room_id: "floor7",
+      activity_name: "สัมมนาวิชาการประจำปี (ตัวอย่าง)",
+      organization_name: "คณะพยาบาลศาสตร์",
+      coordinator_name: "นายตัวอย่าง การจอง",
+      coordinator_phone: "0898765432",
+      attendees_count: 300,
+      staff_count: 20,
+      starts_at: startSec + 13 * 3600,
+      ends_at: startSec + Math.round(16.5 * 3600),
+      setup_starts_at: null,
+      day_index: 1,
+      days_total: 2,
+    },
+  ];
+}
+
 /**
  * Send today's approved-bookings summary to Telegram (intended for 05:00 ICT daily cron).
- * Does NOT send any message when there are 0 approved bookings for today.
+ * Does NOT send any message when there are 0 approved bookings for today unless `options.fallbackMockup` is true.
  */
 export async function sendTelegramDailyApprovedSummary(
   db: D1Database,
   now: Date = new Date(),
-  encryptionSecretOverride?: string
+  encryptionSecretOverride?: string,
+  options?: { fallbackMockup?: boolean }
 ): Promise<DailySummaryResult> {
   try {
     const { startSec, endSec, dateStrThai } = getBangkokDayBounds(now);
@@ -530,24 +569,30 @@ export async function sendTelegramDailyApprovedSummary(
       .all<DailySummaryBookingRow>();
 
     const rows = results ?? [];
-    if (rows.length === 0) {
+    if (rows.length === 0 && !options?.fallbackMockup) {
       return { success: true, sent: false, count: 0, skipped: true };
     }
 
+    const isMockup = rows.length === 0;
+    const effectiveRows = isMockup ? buildMockupDailySummaryRows(startSec) : rows;
+
     const cfg = await getSendConfig(db, encryptionSecretOverride);
     if (!cfg) {
-      return { success: true, sent: false, count: rows.length, skipped: true };
+      return { success: true, sent: false, count: effectiveRows.length, skipped: true, ...(isMockup ? { isMockup: true } : {}) };
     }
 
-    const text = buildDailyApprovedSummaryText(dateStrThai, rows);
+    const bodyText = buildDailyApprovedSummaryText(dateStrThai, effectiveRows);
+    const text = isMockup
+      ? `🧪 <i>[ข้อความทดสอบ Mockup — วันนี้ไม่มีรายการจองที่อนุมัติ]</i>\n\n${bodyText}`
+      : bodyText;
     const sent = await callTelegram(cfg.token, "sendMessage", {
       chat_id: cfg.chatId,
       text,
       reply_markup: approvedKeyboard(),
     });
     return sent.ok
-      ? { success: true, sent: true, count: rows.length }
-      : { success: false, sent: false, count: rows.length, error: sent.error };
+      ? { success: true, sent: true, count: effectiveRows.length, ...(isMockup ? { isMockup: true } : {}) }
+      : { success: false, sent: false, count: effectiveRows.length, ...(isMockup ? { isMockup: true } : {}), error: sent.error };
   } catch {
     return { success: false, sent: false, count: 0, error: "ส่งสรุปรายการจองประจำวันเข้า Telegram ไม่สำเร็จ" };
   }

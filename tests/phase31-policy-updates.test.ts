@@ -221,8 +221,9 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(text).not.toContain(pendingB.activity_name);
     expect(text).not.toContain(nextDayB.activity_name);
 
-    // Also test superadmin POST /api/admin/telegram { action: 'daily_summary' } when today has 0 approved bookings
+    // Also test superadmin POST /api/admin/telegram { action: 'daily_summary' } when today has 0 approved bookings -> sends 2-item mockup without writing DB
     process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    const beforeCount = ((await db.prepare('SELECT COUNT(*) as c FROM bookings').first<{ c: number }>())?.c ?? 0);
     tgCalls.length = 0;
     const apiRes = await telegramPOST(
       new NextRequest('http://localhost:3000/api/admin/telegram', {
@@ -232,8 +233,17 @@ describe('Phase 31: 7 policy & feature updates', () => {
       })
     );
     expect(apiRes.status).toBe(200);
-    expect(((await apiRes.json()) as any).count).toBe(0);
-    expect(tgCalls).toHaveLength(0);
+    const apiJson = (await apiRes.json()) as any;
+    expect(apiJson.sent).toBe(true);
+    expect(apiJson.count).toBe(2);
+    expect(apiJson.isMockup).toBe(true);
+    expect(tgCalls).toHaveLength(1);
+    const mockText = tgCalls[0].body.text as string;
+    expect(mockText).toContain('🧪');
+    expect(mockText).toContain('BK-MOCK-001');
+    expect(mockText).toContain('สรุปรายการจองห้องประชุมวันนี้');
+    const afterCount = ((await db.prepare('SELECT COUNT(*) as c FROM bookings').first<{ c: number }>())?.c ?? 0);
+    expect(afterCount).toBe(beforeCount);
   });
 
   it('31.4 Item 4: free internal approved booking skips LINE & Telegram (still sends Email); paid internal food still sends both', async () => {

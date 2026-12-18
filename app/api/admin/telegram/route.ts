@@ -98,14 +98,15 @@ export async function POST(req: NextRequest) {
     if (!status.configured || !status.enabled || status.decrypt_failed) {
       return err("ยังไม่ได้ตั้งค่า หรือปิดการแจ้งเตือน Telegram อยู่", 400);
     }
-    const res = await sendTelegramDailyApprovedSummary(db);
+    const res = await sendTelegramDailyApprovedSummary(db, new Date(), undefined, { fallbackMockup: true });
     if (!res.success) return err(res.error || "ไม่สามารถส่งสรุปประจำวันได้", 400);
-    if (res.count === 0) {
+    if (res.isMockup) {
       return NextResponse.json({
         success: true,
-        sent: false,
-        count: 0,
-        message: "วันนี้ไม่มีรายการจองที่อนุมัติ จึงไม่ได้ส่งข้อความเข้า Telegram",
+        sent: res.sent,
+        count: res.count,
+        isMockup: true,
+        message: `วันนี้ไม่มีรายการอนุมัติ — ส่งตัวอย่างสรุปประจำวัน (Mockup ${res.count} รายการ) เข้า Telegram สำเร็จแล้ว`,
       });
     }
     return NextResponse.json({
