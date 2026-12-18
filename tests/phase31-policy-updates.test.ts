@@ -1,0 +1,328 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { setTestDatabase } from '../lib/db';
+import { createSessionToken } from './session';
+import {
+  createBookingAtomic,
+  calculateRoomFee,
+  updateBookingMeetingType,
+  ValidationError,
+} from '../lib/booking-service';
+import { mergeRoomFeeCatalog, saveRoomFeeOverrides } from '../lib/room-fees';
+import {
+  ROOM_CATALOG,
+  CreateBookingPayload,
+  resolveRoomRateTier,
+  isMeetingTypeAllowedForRoom,
+} from '../lib/types';
+import {
+  saveTelegramConfig,
+  sendTelegramDailyApprovedSummary,
+} from '../lib/telegram-service';
+import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
+import { POST as telegramPOST } from '../app/api/admin/telegram/route';
+
+const H = 3600;
+const DAY = 86400;
+
+// Tomorrow 09:00 Bangkok (02:00 UTC)
+const t = new Date();
+t.setUTCDate(t.getUTCDate() + 1);
+t.setUTCHours(2, 0, 0, 0);
+const tomorrowNine = Math.floor(t.getTime() / 1000);
+
+describe('Phase 31: 7 policy & feature updates', () => {
+  let db: D1Database;
+  let adminToken: string;
+  let superToken: string;
+
+  beforeEach(async () => {
+    db = createMemoryD1Database();
+    applyAllMigrations(db);
+    setTestDatabase(db);
+    adminToken = await createSessionToken({
+      adminId: 'admin_user',
+      username: 'admin_user',
+      displayName: 'ผู้ดูแลระบบ',
+      role: 'admin',
+    });
+    superToken = await createSessionToken({
+      adminId: 'admin_chookait',
+      username: 'chookait',
+      displayName: 'ชูเกียรติ',
+      role: 'superadmin',
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.TELEGRAM_ENCRYPTION_KEY;
+    delete process.env.LINE_CHANNEL_ACCESS_TOKEN;
+    delete process.env.LINE_GROUP_ID;
+    delete process.env.GAS_BRIDGE_URL;
+    delete process.env.GAS_BRIDGE_SECRET;
+  });
+
+  const payload = (o: Partial<CreateBookingPayload> = {}): CreateBookingPayload => ({
+    request_key: crypto.randomUUID(),
+    room_id: 'floor2',
+    activity_name: 'กิจกรรมทดสอบ',
+    coordinator_name: 'สมศรี ประสานงาน',
+    coordinator_phone: '0891234567',
+    coordinator_email: 'coord@dusit.ac.th',
+    organization_name: 'หน่วยงานทดสอบ',
+    accept_terms: true,
+    meeting_type: 'seminar',
+    attendees_count: 20,
+    staff_count: 2,
+    table_layout: 'theater',
+    vvip_seats: 0,
+    vip_seats: 0,
+    starts_at: tomorrowNine,
+    ends_at: tomorrowNine + 3 * H,
+    items: [],
+    ...o,
+  });
+
+  it('31.1 Item 1: wedding allowed only in floor2 & floor7; rejected on room2205, aviation4, teak', async () => {
+    expect(isMeetingTypeAllowedForRoom('floor2', 'wedding')).toBe(true);
+    expect(isMeetingTypeAllowedForRoom('floor7', 'wedding')).toBe(true);
+    for (const r of ['room2205', 'aviation4', 'teak']) {
+      expect(isMeetingTypeAllowedForRoom(r, 'wedding')).toBe(false);
+      await expect(
+        createBookingAtomic(
+          db,
+          payload({
+            room_id: r,
+            meeting_type: 'wedding',
+            table_layout: r === 'room2205' ? 'theater' : 'boardroom',
+            attendees_count: 10,
+          })
+        )
+      ).rejects.toThrow(ValidationError);
+    }
+
+    const { booking: owl } = await createBookingAtomic(
+      db,
+      payload({ room_id: 'room2205', meeting_type: 'seminar', attendees_count: 20 })
+    );
+    await expect(updateBookingMeetingType(db, owl.id, 'wedding', 'admin_user')).rejects.toThrow(
+      ValidationError
+    );
+
+    const { booking: f2 } = await createBookingAtomic(
+      db,
+      payload({ room_id: 'floor2', meeting_type: 'wedding', starts_at: tomorrowNine + DAY, ends_at: tomorrowNine + DAY + 8 * H })
+    );
+    expect(f2.meeting_type).toBe('wedding');
+  });
+
+  it('31.2 Item 2: half-day (<= 4h) vs full-day (> 4h) rates and admin overrides', async () => {
+    expect(resolveRoomRateTier(3.5 * H)).toBe('half_day');
+    expect(resolveRoomRateTier(4 * H)).toBe('half_day');
+    expect(resolveRoomRateTier(4.5 * H)).toBe('full_day');
+    expect(resolveRoomRateTier(8 * H)).toBe('full_day');
+
+    expect(calculateRoomFee('floor2', 'seminar', undefined, 'half_day').roomFee).toBe(7500);
+    expect(calculateRoomFee('floor2', 'seminar', undefined, 'full_day').roomFee).toBe(15000);
+
+    // Custom admin halfDayRate override + legacy fallback (no halfDayRate in JSON)
+    await saveRoomFeeOverrides(db, {
+      floor2: {
+        seminar: { dailyRate: 16000, halfDayRate: 9000, deposit: 5000 },
+        wedding: { dailyRate: 24000, halfDayRate: 14000, deposit: 10000 },
+      },
+    });
+    const { booking: halfB } = await createBookingAtomic(
+      db,
+      payload({ room_id: 'floor2', starts_at: tomorrowNine, ends_at: tomorrowNine + 4 * H })
+    );
+    const { booking: fullB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor2',
+        starts_at: tomorrowNine + DAY,
+        ends_at: tomorrowNine + DAY + 5 * H,
+      })
+    );
+    expect(halfB.room_fee_thb).toBe(9000);
+    expect(halfB.deposit_thb).toBe(5000);
+    expect(fullB.room_fee_thb).toBe(16000);
+    expect(fullB.deposit_thb).toBe(5000);
+
+    const legacyMerged = mergeRoomFeeCatalog({ floor7: { seminar: { dailyRate: 28000, deposit: 12000 } } });
+    expect(legacyMerged.floor7.seminar.halfDayRate).toBe(14000);
+  });
+
+  it('31.3 Item 3: daily 05:00 Telegram summary sends only when approved bookings exist today', async () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    const tgCalls: any[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        tgCalls.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+      })
+    );
+
+    await saveTelegramConfig(db, '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', '-100999888', 'bot', KEY);
+
+    // 1. Target day: tomorrow (05:00 ICT = 22:00 UTC previous calendar day, so pass Date at 05:00 ICT of tomorrow)
+    const runAtTomorrow0500 = new Date((tomorrowNine - 4 * H) * 1000); // 05:00 ICT on tomorrow's date
+
+    // No bookings on target date -> sends NOTHING
+    const emptyRes = await sendTelegramDailyApprovedSummary(db, runAtTomorrow0500, KEY);
+    expect(emptyRes).toEqual({ success: true, sent: false, count: 0, skipped: true });
+    expect(tgCalls).toHaveLength(0);
+
+    // Create 1 pending (must be ignored), 1 approved today, 1 approved next day (ignored)
+    const { booking: pendingB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'room2205',
+        activity_name: 'รออนุมัติไม่ควรขึ้น',
+        starts_at: tomorrowNine,
+        ends_at: tomorrowNine + 3 * H,
+      })
+    );
+    const { booking: approvedB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor2',
+        activity_name: 'สัมมนาประจำวัน',
+        starts_at: tomorrowNine,
+        ends_at: tomorrowNine + 7 * H,
+        setup_starts_at: tomorrowNine - H,
+      })
+    );
+    const { booking: nextDayB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor7',
+        activity_name: 'งานวันถัดไป',
+        starts_at: tomorrowNine + DAY,
+        ends_at: tomorrowNine + DAY + 3 * H,
+      })
+    );
+
+    await db.prepare(`UPDATE bookings SET status = 'approved' WHERE id IN (?, ?)`).bind(approvedB.id, nextDayB.id).run();
+
+    // Test with encryptionSecretOverride (Worker scheduled() path where env is passed explicitly)
+    delete process.env.TELEGRAM_ENCRYPTION_KEY;
+    const sentRes = await sendTelegramDailyApprovedSummary(db, runAtTomorrow0500, KEY);
+    expect(sentRes).toEqual({ success: true, sent: true, count: 1 });
+    expect(tgCalls).toHaveLength(1);
+    const text = tgCalls[0].body.text as string;
+    expect(text).toContain('สรุปรายการจองห้องประชุมวันนี้');
+    expect(text).toContain('สัมมนาประจำวัน');
+    expect(text).toContain('08:00 น.');
+    expect(text).not.toContain(pendingB.activity_name);
+    expect(text).not.toContain(nextDayB.activity_name);
+
+    // Also test superadmin POST /api/admin/telegram { action: 'daily_summary' } when today has 0 approved bookings
+    process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    tgCalls.length = 0;
+    const apiRes = await telegramPOST(
+      new NextRequest('http://localhost:3000/api/admin/telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superToken}` },
+        body: JSON.stringify({ action: 'daily_summary' }),
+      })
+    );
+    expect(apiRes.status).toBe(200);
+    expect(((await apiRes.json()) as any).count).toBe(0);
+    expect(tgCalls).toHaveLength(0);
+  });
+
+  it('31.4 Item 4: free internal approved booking skips LINE & Telegram (still sends Email); paid internal food still sends both', async () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    process.env.LINE_CHANNEL_ACCESS_TOKEN = 'line-token';
+    process.env.LINE_GROUP_ID = 'Cgroup123';
+    process.env.GAS_BRIDGE_URL = 'https://script.google.com/macros/s/fake/exec';
+    process.env.GAS_BRIDGE_SECRET = 'gas-secret';
+
+    const fetchTargets: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetchTargets.push(String(url));
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+      })
+    );
+
+    await saveTelegramConfig(db, '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', '-100999888', 'bot', KEY);
+
+    // A) Free internal (0 room fee, 0 food) -> skip LINE + Telegram, still send GAS email
+    const { booking: freeInternal } = await createBookingAtomic(
+      db,
+      payload({ room_id: 'room2205', meeting_type: 'internal', items: [] })
+    );
+    fetchTargets.length = 0;
+    const resFree = await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${freeInternal.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: freeInternal.id }) }
+    );
+    expect(resFree.status).toBe(200);
+    const jsonFree = (await resFree.json()) as any;
+    expect(jsonFree.line_notification).toMatchObject({ success: true, skipped: true, reason: 'internal_free' });
+    expect(fetchTargets.some((u) => u.includes('api.line.me'))).toBe(false);
+    expect(fetchTargets.some((u) => u.includes('api.telegram.org'))).toBe(false);
+    expect(fetchTargets.some((u) => u.includes('script.google.com'))).toBe(true);
+
+    // B) Internal with food > 0 -> DOES send LINE + Telegram + Email
+    const { booking: foodInternal } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor2',
+        meeting_type: 'internal',
+        items: [{ item_code: 'tea1', quantity: 10 }],
+      })
+    );
+    fetchTargets.length = 0;
+    const resFood = await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${foodInternal.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: foodInternal.id }) }
+    );
+    expect(resFood.status).toBe(200);
+    expect(fetchTargets.some((u) => u.includes('api.line.me'))).toBe(true);
+    expect(fetchTargets.some((u) => u.includes('api.telegram.org'))).toBe(true);
+    expect(fetchTargets.some((u) => u.includes('script.google.com'))).toBe(true);
+  });
+
+  it('31.5 Items 5 & 7: > 5 consecutive days allowed and updated 5 room capacities enforced', async () => {
+    const { booking: tenDays } = await createBookingAtomic(
+      db,
+      payload({ room_id: 'floor7', days: 10, attendees_count: 500 })
+    );
+    expect(tenDays.days_total).toBe(10);
+    expect(tenDays.attendees_count).toBe(500);
+
+    // Verify new capacities in catalog and D1
+    expect(ROOM_CATALOG.room2205.capacity).toBe(40);
+    expect(ROOM_CATALOG.floor2.capacity).toBe(300);
+    expect(ROOM_CATALOG.aviation4.capacity).toBe(40);
+    expect(ROOM_CATALOG.teak.capacity).toBe(20);
+    expect(ROOM_CATALOG.floor7.capacity).toBe(500);
+
+    await expect(
+      createBookingAtomic(db, payload({ room_id: 'teak', table_layout: 'boardroom', attendees_count: 21, starts_at: tomorrowNine + 15 * DAY, ends_at: tomorrowNine + 15 * DAY + 3 * H }))
+    ).rejects.toThrow(ValidationError);
+
+    const { booking: teakOk } = await createBookingAtomic(
+      db,
+      payload({ room_id: 'teak', table_layout: 'boardroom', attendees_count: 20, starts_at: tomorrowNine + 15 * DAY, ends_at: tomorrowNine + 15 * DAY + 3 * H })
+    );
+    expect(teakOk.attendees_count).toBe(20);
+  });
+});

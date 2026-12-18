@@ -124,10 +124,10 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
     const res = await patch(booking.id, { meeting_type: 'seminar' }, adminToken);
     expect(res.status).toBe(200);
     const data = (await res.json()) as any;
-    expect(data).toMatchObject({ success: true, from: 'internal', to: 'seminar', room_fee_thb: 15000, deposit_thb: 7500 });
+    expect(data).toMatchObject({ success: true, from: 'internal', to: 'seminar', room_fee_thb: 7500, deposit_thb: 7500 });
 
     const b = await row(booking.id);
-    expect(b).toMatchObject({ meeting_type: 'seminar', room_fee_thb: 15000, deposit_thb: 7500, status: 'pending' });
+    expect(b).toMatchObject({ meeting_type: 'seminar', room_fee_thb: 7500, deposit_thb: 7500, status: 'pending' });
 
     const { results } = await db
       .prepare('SELECT * FROM booking_status_history WHERE booking_id = ? ORDER BY changed_at, rowid')
@@ -142,7 +142,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
     const { booking } = await createBookingAtomic(db, payload({ room_id: 'floor7', attendees_count: 100, meeting_type: 'seminar' }));
     const res = await patch(booking.id, { meeting_type: 'wedding' }, superToken);
     expect(res.status).toBe(200);
-    expect(await row(booking.id)).toMatchObject({ meeting_type: 'wedding', room_fee_thb: 35000, deposit_thb: 17500 });
+    expect(await row(booking.id)).toMatchObject({ meeting_type: 'wedding', room_fee_thb: 17500, deposit_thb: 17500 });
   });
 
   it('15.9 multi-day: every day is updated, deposit stays on day 1 only, food totals untouched', async () => {
@@ -161,7 +161,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
       .prepare('SELECT day_index, meeting_type, room_fee_thb, deposit_thb, total_price_thb FROM bookings ORDER BY day_index')
       .all<any>();
     expect(results.map((r: any) => r.meeting_type)).toEqual(['seminar', 'seminar', 'seminar']);
-    expect(results.map((r: any) => r.room_fee_thb)).toEqual([15000, 15000, 15000]);
+    expect(results.map((r: any) => r.room_fee_thb)).toEqual([7500, 7500, 7500]);
     expect(results.map((r: any) => r.deposit_thb)).toEqual([7500, 0, 0]);
     expect(results.every((r: any) => r.total_price_thb === foodBefore)).toBe(true);
   });

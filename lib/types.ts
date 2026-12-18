@@ -43,22 +43,22 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     id: 'floor2',
     name: 'ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2',
     shortLabel: 'ช.2',
-    capacity: 250,
-    layoutCapacities: { theater: 250, classroom: 150, cluster: 80, ushape: 50, boardroom: 40, hollow_square: 60 },
+    capacity: 300,
+    layoutCapacities: { theater: 300, classroom: 180, cluster: 100, ushape: 60, boardroom: 40, hollow_square: 70 },
   },
   floor7: {
     id: 'floor7',
     name: 'ห้องประชุมอาคารประถมศึกษา ชั้น 7',
     shortLabel: 'ช.7',
-    capacity: 450,
-    layoutCapacities: { theater: 450, classroom: 250, cluster: 150, ushape: 80, boardroom: 50, hollow_square: 80 },
+    capacity: 500,
+    layoutCapacities: { theater: 500, classroom: 280, cluster: 160, ushape: 90, boardroom: 50, hollow_square: 90 },
   },
   room2205: {
     id: 'room2205',
     name: 'ห้องประชุม OWL: One World Library',
     shortLabel: '2205',
-    capacity: 60,
-    layoutCapacities: { theater: 60, classroom: 45, cluster: 36, ushape: 30, boardroom: 30, hollow_square: 30 },
+    capacity: 40,
+    layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20, hollow_square: 20 },
   },
   aviation4: {
     id: 'aviation4',
@@ -72,18 +72,23 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     id: 'teak',
     name: 'ห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ',
     shortLabel: 'ไม้สัก',
-    capacity: 30,
-    layoutCapacities: { theater: 30, classroom: 30, cluster: 30, ushape: 30, boardroom: 30, hollow_square: 30 },
+    capacity: 20,
+    layoutCapacities: { theater: 20, classroom: 20, cluster: 20, ushape: 20, boardroom: 20, hollow_square: 20 },
     fixedLayout: 'boardroom',
   },
 };
 
 export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.room2205, ROOM_CATALOG.floor2, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak, ROOM_CATALOG.floor7];
+export const WEDDING_ALLOWED_ROOMS: readonly RoomId[] = ['floor2', 'floor7'];
+export function isMeetingTypeAllowedForRoom(roomId: string, meetingType: MeetingType): boolean {
+  if (meetingType !== 'wedding') return true;
+  return (WEDDING_ALLOWED_ROOMS as readonly string[]).includes(roomId);
+}
 export function getRoomFixedLayout(roomId: string): TableLayout | undefined { return ROOM_CATALOG[roomId as RoomId]?.fixedLayout; }
 export function isRoomId(id: string): id is RoomId { return Object.prototype.hasOwnProperty.call(ROOM_CATALOG, id); }
 export function getRoomName(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.name ?? roomId; }
 export function getRoomShortLabel(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.shortLabel ?? roomId; }
-export function getRoomCapacity(roomId: string): number { return ROOM_CATALOG[roomId as RoomId]?.capacity ?? 250; }
+export function getRoomCapacity(roomId: string): number { return ROOM_CATALOG[roomId as RoomId]?.capacity ?? 300; }
 export function getLayoutCapacity(roomId: string, layout: TableLayout): number | undefined {
   return ROOM_CATALOG[roomId as RoomId]?.layoutCapacities[layout];
 }
@@ -212,42 +217,50 @@ export function calculateLunchDietBreakdown(
   return { totalSpecial, normalCount, totalHeadcount, exceeds };
 }
 
+export type RoomRateTier = 'half_day' | 'full_day';
+export const HALF_DAY_MAX_SECONDS = 4 * 3600;
+
+export function resolveRoomRateTier(durationSeconds: number): RoomRateTier {
+  return durationSeconds <= HALF_DAY_MAX_SECONDS ? 'half_day' : 'full_day';
+}
+
 export interface RoomFeeInfo {
   dailyRate: number;
+  halfDayRate: number;
   deposit: number;
   categoryLabel: string;
 }
 
 export const ROOM_FEE_CATALOG: Record<string, Record<MeetingType, RoomFeeInfo>> = {
   floor2: {
-    seminar: { dailyRate: 15000, deposit: 7500, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    small_group: { dailyRate: 15000, deposit: 7500, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    wedding: { dailyRate: 20000, deposit: 10000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
-    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+    seminar: { dailyRate: 15000, halfDayRate: 7500, deposit: 7500, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 15000, halfDayRate: 7500, deposit: 7500, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 20000, halfDayRate: 10000, deposit: 10000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
   floor7: {
-    seminar: { dailyRate: 30000, deposit: 15000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    small_group: { dailyRate: 30000, deposit: 15000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    wedding: { dailyRate: 35000, deposit: 17500, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
-    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+    seminar: { dailyRate: 30000, halfDayRate: 15000, deposit: 15000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 30000, halfDayRate: 15000, deposit: 15000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 35000, halfDayRate: 17500, deposit: 17500, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
   room2205: {
-    seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
-    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+    seminar: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
   aviation4: {
-    seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
-    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+    seminar: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
   teak: {
-    seminar: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    small_group: { dailyRate: 8000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
-    wedding: { dailyRate: 8000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
-    internal: { dailyRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+    seminar: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
 };
 
@@ -426,7 +439,7 @@ export interface BookingRecord {
   updated_at: number;
 }
 
-export const MAX_BOOKING_DAYS = 5;
+export const MAX_BOOKING_DAYS = 30;
 
 /** Multi-day rows are stored as `${code}`, `${code}-D2`, ...; show the shared base code. */
 export function baseBookingCode(code: string): string {

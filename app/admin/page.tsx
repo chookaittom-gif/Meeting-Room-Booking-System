@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST } from "@/lib/types";
+import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom } from "@/lib/types";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
 import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { EmailPaymentSettingsCard } from "@/app/components/EmailPaymentSettingsCard";
@@ -15,7 +15,6 @@ import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
-import { isWeekendEpoch } from "@/lib/date-utils";
 import {
   ShieldCheck,
   LogOut,
@@ -107,7 +106,9 @@ function MeetingTypeEditor({
         className="flex-1 px-3 py-2 rounded-xl border border-[#e6e2ea] bg-white text-xs font-medium touch-target"
       >
         <option value="seminar">{MEETING_TYPE_LABELS.seminar}</option>
-        <option value="wedding">{MEETING_TYPE_LABELS.wedding}</option>
+        {isMeetingTypeAllowedForRoom(booking.room_id, "wedding") && (
+          <option value="wedding">{MEETING_TYPE_LABELS.wedding}</option>
+        )}
         <option value="internal">{MEETING_TYPE_LABELS.internal}</option>
       </select>
       <button
@@ -867,9 +868,6 @@ export default function AdminDashboardPage() {
                         {b.days_total > 1 ? ` – ${formatThaiDate(b.starts_at + (b.days_total - 1) * 86400)} (${b.days_total} วัน)` : ""}{" "}
                         ({formatThaiTime(b.starts_at)} – {formatThaiTime(b.ends_at)}{b.days_total > 1 ? " ทุกวัน" : ""})
                       </span>
-                      {Array.from({ length: b.days_total || 1 }, (_, i) => b.starts_at + i * 86400).some(isWeekendEpoch) && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold">วันหยุดสุดสัปดาห์</span>
-                      )}
                       <span className="text-gray-300">•</span>
                       <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count} = รวม {b.attendees_count + b.staff_count} คน</span>
                       <span className="text-gray-300">•</span>

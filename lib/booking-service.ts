@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout } from './types';
 import { getEffectiveFoodCatalog } from './food-catalog';
 import { getEffectiveRoomFeeCatalog } from './room-fees';
 export { isValidThaiTaxId, isValidEmail, isSduEmail } from './types';
@@ -173,6 +173,11 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
 
   if (payload.staff_count < 0) {
     throw new ValidationError('จำนวนเจ้าหน้าที่ต้องไม่ติดลบ');
+  }
+
+  // Meeting type restriction: wedding only allowed in floor2 & floor7
+  if (!isMeetingTypeAllowedForRoom(payload.room_id, payload.meeting_type)) {
+    throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และห้องประชุมอาคารประถมศึกษา ชั้น 7 เท่านั้น');
   }
 
   // Capacity rule: compare attendees_count against roomCapacity (staff excluded)
@@ -473,7 +478,8 @@ export function calculateTotalPrice(
 export function calculateRoomFee(
   roomId: string,
   meetingType: MeetingType,
-  roomFeeCatalog: Record<string, Record<MeetingType, RoomFeeInfo>> = ROOM_FEE_CATALOG
+  roomFeeCatalog: Record<string, Record<MeetingType, RoomFeeInfo>> = ROOM_FEE_CATALOG,
+  rateTier: RoomRateTier = 'full_day'
 ): {
   roomFee: number;
   deposit: number;
@@ -488,7 +494,7 @@ export function calculateRoomFee(
     throw new ValidationError(`ไม่พบข้อมูลอัตราค่าเช่าสำหรับประเภทงาน: ${meetingType}`);
   }
   return {
-    roomFee: feeInfo.dailyRate,
+    roomFee: rateTier === 'half_day' ? feeInfo.halfDayRate : feeInfo.dailyRate,
     deposit: feeInfo.deposit,
     categoryLabel: feeInfo.categoryLabel,
   };
@@ -553,7 +559,8 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
   }
 
   const { total, detailedItems } = calculateTotalPrice(payload.items || [], catalog);
-  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog);
+  const rateTier = resolveRoomRateTier(payload.ends_at - payload.starts_at);
+  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog, rateTier);
   const bookingId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
   const occupiedFrom = payload.setup_starts_at || payload.starts_at;
@@ -692,11 +699,29 @@ async function createMultiDayBooking(
   const dayCalcs = Array.from({ length: days }, (_, i) =>
     calculateTotalPrice((payload.items_by_day ? payload.items_by_day[i] : payload.items) || [], catalog)
   );
-  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog);
+  const rateTier = resolveRoomRateTier(payload.ends_at - payload.starts_at);
+  const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog, rateTier);
   const leadId = crypto.randomUUID();
   const now = Math.floor(Date.now() / 1000);
 
-  const insertSql = `
+  const extraVals = extraColumnValues(payload);
+  // Index 7 in extraColumnValues is setup_starts_at (per-day: day 1 only); keep the other 10 shared columns.
+  const sharedExtraVals = [...extraVals.slice(0, 7), ...extraVals.slice(8)];
+  const DAYS_PER_BOOKING_INSERT = 7;
+
+  const insertDayChunkSql = (chunkLen: number) => `
+    WITH shared(
+      room_id, activity_name, project_name, coordinator_name, coordinator_phone, coordinator_line_id,
+      meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
+      equipment_needed, room_fee_thb, created_at, updated_at, booking_group_id, days_total,
+      organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
+      invoice_tax_id, invoice_branch, extra_details, terms_accepted_at, terms_version
+    ) AS (
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ),
+    day_rows(id, request_key, booking_code, starts_at, ends_at, total_price_thb, deposit_thb, day_index, setup_starts_at) AS (
+      VALUES ${Array.from({ length: chunkLen }, () => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
+    )
     INSERT INTO bookings (
       id, request_key, booking_code, room_id,
       activity_name, project_name, coordinator_name, coordinator_phone, coordinator_line_id,
@@ -704,56 +729,76 @@ async function createMultiDayBooking(
       equipment_needed,
       starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
       booking_group_id, day_index, days_total,
-      ${EXTRA_COLUMNS}
+      organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
+      invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
+    SELECT
+      d.id, d.request_key, d.booking_code, s.room_id,
+      s.activity_name, s.project_name, s.coordinator_name, s.coordinator_phone, s.coordinator_line_id,
+      s.meeting_type, s.attendees_count, s.staff_count, s.table_layout, s.vvip_seats, s.vip_seats,
+      s.equipment_needed,
+      d.starts_at, d.ends_at, 'pending', d.total_price_thb, s.room_fee_thb, d.deposit_thb, s.created_at, s.updated_at,
+      s.booking_group_id, d.day_index, s.days_total,
+      s.organization_name, s.coordinator_email, s.invoice_requested, s.invoice_name, s.invoice_address,
+      s.invoice_tax_id, s.invoice_branch, d.setup_starts_at, s.extra_details, s.terms_accepted_at, s.terms_version
+    FROM day_rows d
+    CROSS JOIN shared s
     WHERE NOT EXISTS (
-      SELECT 1 FROM bookings
-      WHERE room_id = ? AND status IN ('pending', 'approved') AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
+      SELECT 1 FROM bookings b
+      WHERE b.room_id = s.room_id
+        AND b.status IN ('pending', 'approved')
+        AND COALESCE(b.setup_starts_at, b.starts_at) < d.ends_at
+        AND b.ends_at > COALESCE(d.setup_starts_at, d.starts_at)
     )
     ON CONFLICT(request_key) DO NOTHING;
   `;
 
+  const sharedBindings = [
+    payload.room_id,
+    payload.activity_name,
+    payload.project_name || null,
+    payload.coordinator_name,
+    payload.coordinator_phone.replace(/[-\s]/g, ''),
+    payload.coordinator_line_id || null,
+    payload.meeting_type,
+    payload.attendees_count,
+    payload.staff_count,
+    payload.table_layout,
+    payload.vvip_seats || 0,
+    payload.vip_seats || 0,
+    payload.equipment_needed || null,
+    roomFee,
+    now,
+    now,
+    leadId,
+    days,
+    ...sharedExtraVals,
+  ];
+
+  let insertStmtCount = 0;
   const results = await withFreshBookingCode((bookingCode) => {
-    const inserts = [];
-    const rowIds: string[] = [];
-    for (let i = 0; i < days; i++) {
-      const { s, e } = range(i);
-      rowIds.push(i === 0 ? leadId : crypto.randomUUID());
-      inserts.push(db.prepare(insertSql).bind(
-        rowIds[i],
-        i === 0 ? payload.request_key : `${payload.request_key}#${i + 1}`,
-        i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
-        payload.room_id,
-        payload.activity_name,
-        payload.project_name || null,
-        payload.coordinator_name,
-        payload.coordinator_phone.replace(/[-\s]/g, ''),
-        payload.coordinator_line_id || null,
-        payload.meeting_type,
-        payload.attendees_count,
-        payload.staff_count,
-        payload.table_layout,
-        payload.vvip_seats || 0,
-        payload.vip_seats || 0,
-        payload.equipment_needed || null,
-        payload.starts_at + i * DAY, // event start (s may be the earlier setup time)
-        e,
-        dayCalcs[i].total,
-        roomFee,
-        i === 0 ? deposit : 0, // deposit is charged once (day 1)
-        now,
-        now,
-        leadId,
-        i + 1,
-        days,
-        ...extraColumnValues(i === 0 ? payload : { ...payload, setup_starts_at: null }),
-        // WHERE NOT EXISTS params:
-        payload.room_id,
-        e,
-        s
-      ));
+    const rowIds = Array.from({ length: days }, (_, i) => (i === 0 ? leadId : crypto.randomUUID()));
+    const inserts: D1PreparedStatement[] = [];
+    for (let start = 0; start < days; start += DAYS_PER_BOOKING_INSERT) {
+      const end = Math.min(days, start + DAYS_PER_BOOKING_INSERT);
+      const dayBindings: (string | number | null)[] = [];
+      for (let i = start; i < end; i++) {
+        const { e } = range(i);
+        dayBindings.push(
+          rowIds[i],
+          i === 0 ? payload.request_key : `${payload.request_key}#${i + 1}`,
+          i === 0 ? bookingCode : `${bookingCode}-D${i + 1}`,
+          payload.starts_at + i * DAY,
+          e,
+          dayCalcs[i].total,
+          i === 0 ? deposit : 0,
+          i + 1,
+          i === 0 ? payload.setup_starts_at || null : null
+        );
+      }
+      inserts.push(db.prepare(insertDayChunkSql(end - start)).bind(...sharedBindings, ...dayBindings));
     }
+    insertStmtCount = inserts.length;
 
     // All or nothing, in one transaction: children only when every day was inserted, otherwise
     // the days that did get in (a racing request took the others) are removed again.
@@ -778,7 +823,8 @@ async function createMultiDayBooking(
       db.prepare(`DELETE FROM bookings WHERE booking_group_id = ? AND NOT ${complete}`).bind(leadId, leadId, days),
     ]);
   });
-  const failed = results.slice(0, days).some((r) => !r.meta.changes);
+  const insertedRows = results.slice(0, insertStmtCount).reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
+  const failed = insertedRows !== days;
   if (failed) {
     // Same request_key already stored (retry) -> idempotent return of day 1
     const collided = await db.prepare('SELECT * FROM bookings WHERE request_key = ?').bind(payload.request_key).first<BookingRecord>();
@@ -877,9 +923,9 @@ export async function updateBookingMeetingType(
   }
 
   const row = await db
-    .prepare('SELECT id, room_id, meeting_type, status, booking_group_id FROM bookings WHERE id = ?')
+    .prepare('SELECT id, room_id, meeting_type, status, booking_group_id, starts_at, ends_at FROM bookings WHERE id = ?')
     .bind(bookingId)
-    .first<{ id: string; room_id: string; meeting_type: MeetingType; status: BookingStatus; booking_group_id: string | null }>();
+    .first<{ id: string; room_id: string; meeting_type: MeetingType; status: BookingStatus; booking_group_id: string | null; starts_at: number; ends_at: number }>();
   if (!row) throw new BookingNotFoundError('ไม่พบรายการจอง');
 
   // Multi-day groups change together; the day-1 row (group id) is the lead.
@@ -887,7 +933,7 @@ export async function updateBookingMeetingType(
   const lead = row.id === leadId
     ? row
     : await db
-        .prepare('SELECT id, room_id, meeting_type, status, booking_group_id FROM bookings WHERE id = ?')
+        .prepare('SELECT id, room_id, meeting_type, status, booking_group_id, starts_at, ends_at FROM bookings WHERE id = ?')
         .bind(leadId)
         .first<typeof row>();
   if (!lead) throw new BookingNotFoundError('ไม่พบรายการจอง');
@@ -895,18 +941,23 @@ export async function updateBookingMeetingType(
   if (lead.status !== 'pending') {
     throw new StatusTransitionError('เปลี่ยนประเภทงานได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น');
   }
+  if (!isMeetingTypeAllowedForRoom(lead.room_id, newType)) {
+    throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และห้องประชุมอาคารประถมศึกษา ชั้น 7 เท่านั้น');
+  }
   if (lead.meeting_type === newType) {
     throw new ValidationError('ประเภทงานนี้ตรงกับที่เลือกไว้แล้ว');
   }
 
   const roomFeeCatalog = await getEffectiveRoomFeeCatalog(db);
-  const before = calculateRoomFee(lead.room_id, lead.meeting_type, roomFeeCatalog);
-  const after = calculateRoomFee(lead.room_id, newType, roomFeeCatalog);
+  const rateTier = resolveRoomRateTier(lead.ends_at - lead.starts_at);
+  const before = calculateRoomFee(lead.room_id, lead.meeting_type, roomFeeCatalog, rateTier);
+  const after = calculateRoomFee(lead.room_id, newType, roomFeeCatalog, rateTier);
   const now = Math.floor(Date.now() / 1000);
+  const tierLabel = rateTier === 'half_day' ? 'ครึ่งวัน' : 'เต็มวัน';
 
   const reason =
     `เปลี่ยนประเภทงาน: ${before.categoryLabel} → ${after.categoryLabel} ` +
-    `(ค่าห้อง ${before.roomFee.toLocaleString('en-US')} → ${after.roomFee.toLocaleString('en-US')} บาท/วัน, ` +
+    `(ค่าห้อง${tierLabel} ${before.roomFee.toLocaleString('en-US')} → ${after.roomFee.toLocaleString('en-US')} บาท/วัน, ` +
     `เงินมัดจำ ${before.deposit.toLocaleString('en-US')} → ${after.deposit.toLocaleString('en-US')} บาท)`;
 
   // One transaction, conditional on status = 'pending' so a concurrent approve/cancel wins safely.

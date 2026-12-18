@@ -12,8 +12,9 @@ import {
   SITE_URL,
 } from "./line-service";
 import { notificationExtras } from "./booking-extras";
-import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo } from "./types";
+import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
+import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
 
 // ---------- settings (system_settings key/value, no schema change) ----------
 
@@ -165,12 +166,15 @@ export async function getTelegramStatus(db: D1Database) {
   };
 }
 
-async function getSendConfig(db: D1Database): Promise<{ token: string; chatId: string } | null> {
+async function getSendConfig(
+  db: D1Database,
+  encryptionSecretOverride?: string
+): Promise<{ token: string; chatId: string } | null> {
   const [enc, chat, enabled, key] = await Promise.all([
     getSetting(db, "telegram_token_enc"),
     getSetting(db, "telegram_chat_id"),
     getSetting(db, "telegram_notify_enabled"),
-    getEncryptionSecret(),
+    encryptionSecretOverride ? Promise.resolve(encryptionSecretOverride) : getEncryptionSecret(),
   ]);
   if (!enc || !chat || enabled?.value !== "1" || !key) return null;
   const token = await decryptToken(enc.value, key);
@@ -318,6 +322,10 @@ function typeChangedText(
 ): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const before = roomFeeCatalog[b.room_id]?.[info.from];
+  const beforeRate =
+    resolveRoomRateTier(b.ends_at - b.starts_at) === "half_day"
+      ? (before?.halfDayRate ?? 0)
+      : (before?.dailyRate ?? 0);
   const baht = (n: number) => `฿${n.toLocaleString("th-TH")}`;
   const typeName = (t: string) => esc(MEETING_TYPE_NAMES[t] || t);
   return [
@@ -330,7 +338,7 @@ function typeChangedText(
     `📅 วันที่: ${esc(dateStr)}`,
     `⏰ เวลา: ${esc(timeStr)}`,
     `🏷️ ประเภท: ${typeName(info.from)} → <b>${typeName(b.meeting_type)}</b>`,
-    `💵 ค่าห้อง/วัน: ${baht(before?.dailyRate ?? 0)} → ${baht(b.room_fee_thb ?? 0)}`,
+    `💵 ค่าห้อง/วัน: ${baht(beforeRate)} → ${baht(b.room_fee_thb ?? 0)}`,
     `💵 เงินมัดจำ: ${baht(before?.deposit ?? 0)} → ${baht(b.deposit_thb ?? 0)}`,
     `💰 ค่าบริการรวมใหม่: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
@@ -406,4 +414,141 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
   if (!cfg) return { success: false, error: "ยังไม่ได้ตั้งค่า หรือปิดการแจ้งเตือน Telegram อยู่" };
   const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: testText(byAdmin) });
   return sent.ok ? { success: true } : { success: false, error: sent.error };
+}
+
+// ---------- daily 05:00 approved bookings summary ----------
+
+export interface DailySummaryBookingRow {
+  id: string;
+  booking_code: string;
+  room_id: string;
+  activity_name: string;
+  organization_name?: string | null;
+  coordinator_name: string;
+  coordinator_phone: string;
+  attendees_count: number;
+  staff_count: number;
+  starts_at: number;
+  ends_at: number;
+  setup_starts_at?: number | null;
+  day_index?: number | null;
+  days_total?: number | null;
+}
+
+const THAI_WEEKDAYS_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+
+/** Compute UTC epoch bounds [startSec, endSec] for the Bangkok (UTC+7) calendar date of `now`. */
+export function getBangkokDayBounds(now: Date = new Date()): {
+  startSec: number;
+  endSec: number;
+  dateStrThai: string;
+} {
+  const bkkMs = now.getTime() + 7 * 3600 * 1000;
+  const bkk = new Date(bkkMs);
+  const y = bkk.getUTCFullYear();
+  const m = bkk.getUTCMonth();
+  const d = bkk.getUTCDate();
+  const startBkkMs = Date.UTC(y, m, d, 0, 0, 0, 0);
+  const startSec = Math.floor((startBkkMs - 7 * 3600 * 1000) / 1000);
+  const endSec = startSec + 86400 - 1;
+  const dayName = THAI_WEEKDAYS_FULL[bkk.getUTCDay()];
+  const dateStrThai = `วัน${dayName}ที่ ${formatThaiEpochDate(startSec + 43200, true)}`;
+  return { startSec, endSec, dateStrThai };
+}
+
+export function buildDailyApprovedSummaryText(
+  dateStrThai: string,
+  bookings: DailySummaryBookingRow[]
+): string {
+  const blocks = bookings.map((b, idx) => {
+    const startClock = formatThaiEpochTime(b.starts_at).replace(" น.", "");
+    const endClock = formatThaiEpochTime(b.ends_at);
+    const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
+    const dayTag =
+      b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
+    const setupLine = b.setup_starts_at
+      ? [`   🔧 เข้าจัดเตรียม: ${esc(formatThaiEpochTime(b.setup_starts_at))}`]
+      : [];
+    const orgLine = b.organization_name?.trim()
+      ? [`   🏛️ หน่วยงาน: ${esc(b.organization_name.trim())}`]
+      : [];
+
+    return [
+      `<b>${idx + 1}. ⏰ ${esc(`${startClock} – ${endClock}`)}</b>${esc(dayTag)}`,
+      `   🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+      `   📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+      ...orgLine,
+      `   👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
+      `   👥 ผู้เข้าร่วม: ${totalPeople} คน`,
+      ...setupLine,
+      `   🔖 รหัส: <code>${esc(b.booking_code)}</code>`,
+    ].join("\n");
+  });
+
+  return [
+    "🌅 <b>สรุปรายการจองห้องประชุมวันนี้</b>",
+    `📅 ${esc(dateStrThai)} • ทั้งหมด <b>${bookings.length}</b> รายการ`,
+    DIVIDER,
+    "",
+    blocks.join("\n\n"),
+    "",
+    DIVIDER,
+  ].join("\n");
+}
+
+export type DailySummaryResult = {
+  success: boolean;
+  sent: boolean;
+  count: number;
+  skipped?: boolean;
+  error?: string;
+};
+
+/**
+ * Send today's approved-bookings summary to Telegram (intended for 05:00 ICT daily cron).
+ * Does NOT send any message when there are 0 approved bookings for today.
+ */
+export async function sendTelegramDailyApprovedSummary(
+  db: D1Database,
+  now: Date = new Date(),
+  encryptionSecretOverride?: string
+): Promise<DailySummaryResult> {
+  try {
+    const { startSec, endSec, dateStrThai } = getBangkokDayBounds(now);
+    const { results } = await db
+      .prepare(
+        `SELECT id, booking_code, room_id, activity_name, organization_name,
+                coordinator_name, coordinator_phone, attendees_count, staff_count,
+                starts_at, ends_at, setup_starts_at, day_index, days_total
+         FROM bookings
+         WHERE status = 'approved'
+           AND starts_at >= ?
+           AND starts_at <= ?
+         ORDER BY starts_at ASC`
+      )
+      .bind(startSec, endSec)
+      .all<DailySummaryBookingRow>();
+
+    const rows = results ?? [];
+    if (rows.length === 0) {
+      return { success: true, sent: false, count: 0, skipped: true };
+    }
+
+    const cfg = await getSendConfig(db, encryptionSecretOverride);
+    if (!cfg) {
+      return { success: true, sent: false, count: rows.length, skipped: true };
+    }
+
+    const text = buildDailyApprovedSummaryText(dateStrThai, rows);
+    const sent = await callTelegram(cfg.token, "sendMessage", {
+      chat_id: cfg.chatId,
+      text,
+      reply_markup: approvedKeyboard(),
+    });
+    return sent.ok
+      ? { success: true, sent: true, count: rows.length }
+      : { success: false, sent: false, count: rows.length, error: sent.error };
+  } catch {
+    return { success: false, sent: false, count: 0, error: "ส่งสรุปรายการจองประจำวันเข้า Telegram ไม่สำเร็จ" };
+  }
 }

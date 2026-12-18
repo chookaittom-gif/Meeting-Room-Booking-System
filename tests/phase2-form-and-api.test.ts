@@ -125,18 +125,18 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
   });
 
   it('2.5 should reject bookings where attendees exceed room capacity (while staff count is excluded)', async () => {
-    // Floor 2 capacity is 250
-    // Attendees 251 -> 400 Bad Request
-    const resOver = await POST(createRequest(makePayload({ room_id: 'floor2', attendees_count: 251 })));
+    // Floor 2 capacity is 300
+    // Attendees 301 -> 400 Bad Request
+    const resOver = await POST(createRequest(makePayload({ room_id: 'floor2', attendees_count: 301 })));
     expect(resOver.status).toBe(400);
     const dataOver: any = await resOver.json();
     expect(dataOver.error).toContain('เกินความจุสูงสุด');
 
-    // Attendees 250 + Staff 25 -> 200 OK
+    // Attendees 300 + Staff 25 -> 200 OK
     const resOk = await POST(createRequest(makePayload({
       request_key: 'capacity-staff-ok',
       room_id: 'floor2',
-      attendees_count: 250,
+      attendees_count: 300,
       staff_count: 25,
     })));
     expect(resOk.status).toBe(200);

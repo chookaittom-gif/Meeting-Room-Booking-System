@@ -110,7 +110,7 @@ export function formatBookingSchedule(b: { starts_at: number; ends_at: number; d
     timeStr = `${first.timeStr} ทุกวัน`;
   }
   if (bangkokMinutes(b.starts_at) < OFFICE_START_MIN || bangkokMinutes(b.ends_at) > OFFICE_END_MIN) {
-    timeStr += " ⚠️ นอกเวลาราชการ";
+    timeStr += " ⚠️ นอกเวลาทำการ";
   }
   return { dateStr, timeStr };
 }

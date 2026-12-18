@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { PublicCalendar } from "./components/PublicCalendar";
 import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
+import { CoordinatorContactCard } from "./components/CoordinatorContactCard";
 import { ROOM_LIST, type RoomId } from "@/lib/types";
 import {
   CalendarDays,
@@ -41,7 +42,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "floor2",
     floorLabel: "ชั้น 2",
     title: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2",
-    capacity: "ความจุสูงสุด 250 คน",
+    capacity: "ความจุสูงสุด 300 คน",
     badgeColor: "bg-[#f5f0fa] text-[#582c83] border-[#582c83]/20",
     tagColor: "text-[#582c83]",
     description: "พื้นที่ห้องประชุมอเนกประสงค์ ปรับเปลี่ยนรูปแบบได้ตามความต้องการ รองรับงานประชุม สัมมนา และกิจกรรมพิธีการ",
@@ -51,7 +52,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
       "ระบบปรับอากาศควบคุมอุณหภูมิแยกส่วน",
       "บริการจุดลงทะเบียนและรับรองหน้าห้อง",
     ],
-    layouts: ["Theater (250)", "Classroom (150)", "Cluster (80)", "U-Shape (50)", "Boardroom (40)", "Hollow Square (60)"],
+    layouts: ["Theater (300)", "Classroom (180)", "Cluster (100)", "U-Shape (60)", "Boardroom (40)", "Hollow Square (70)"],
     imageSrc: "/images/room-floor2.jpg",
     imageWidth: 1024,
     imageHeight: 576,
@@ -61,7 +62,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "floor7",
     floorLabel: "ชั้น 7",
     title: "ห้องประชุมอาคารประถมศึกษา ชั้น 7",
-    capacity: "ความจุสูงสุด 450 คน",
+    capacity: "ความจุสูงสุด 500 คน",
     badgeColor: "bg-amber-50 text-amber-900 border-amber-300",
     tagColor: "text-amber-800",
     description: "ห้องประชุมขนาดใหญ่ระดับหอประชุมหลัก เพียบพร้อมด้วยระบบเทคโนโลยีโสตทัศนูปกรณ์ จอแสดงผล LED ทันสมัย สำหรับงานวิชาการและงานประชุมระดับประเทศ",
@@ -71,7 +72,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
       "ระบบไฟเวทีและไฟส่องสว่างปรับตามโหมดใช้งาน",
       "โถงพักคอยขนาดใหญ่และห้องรับรองผู้บริหาร",
     ],
-    layouts: ["Theater (450)", "Classroom (250)", "Cluster (150)", "U-Shape (80)", "Boardroom (50)", "Hollow Square (80)"],
+    layouts: ["Theater (500)", "Classroom (280)", "Cluster (160)", "U-Shape (90)", "Boardroom (50)", "Hollow Square (90)"],
     imageSrc: "/images/room-floor7.jpg",
     imageWidth: 1024,
     imageHeight: 576,
@@ -81,7 +82,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "room2205",
     floorLabel: "OWL",
     title: "ห้องประชุม OWL: One World Library",
-    capacity: "ความจุสูงสุด 60 คน",
+    capacity: "ความจุสูงสุด 40 คน",
     badgeColor: "bg-emerald-50 text-emerald-900 border-emerald-300",
     tagColor: "text-emerald-800",
     description: "ห้องประชุมขนาดเล็ก อาคาร 2 พร้อมโสตทัศนูปกรณ์ครบครัน เหมาะสำหรับการประชุม หารือ และงานกลุ่มขนาดย่อม",
@@ -91,7 +92,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
       "ระบบปรับอากาศควบคุมอุณหภูมิเย็นสบาย",
       "เครือข่ายอินเทอร์เน็ต Wi-Fi ความเร็วสูง",
     ],
-    layouts: ["Theater (60)", "Classroom (45)", "Cluster (36)", "U-Shape (30)", "Boardroom (30)", "Hollow Square (30)"],
+    layouts: ["Theater (40)", "Classroom (30)", "Cluster (24)", "U-Shape (20)", "Boardroom (20)", "Hollow Square (20)"],
     imageSrc: "/images/room-2205.jpg",
     imageWidth: 1024,
     imageHeight: 682,
@@ -116,12 +117,12 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "teak",
     floorLabel: "ไม้สัก",
     title: "ห้องประชุมไม้สัก อาคารศูนย์ปฏิบัติการเรียนรู้นอกห้องเรียนฯ",
-    capacity: "ความจุสูงสุด 30 คน",
+    capacity: "ความจุสูงสุด 20 คน",
     badgeColor: "bg-orange-50 text-orange-900 border-orange-300",
     tagColor: "text-orange-800",
     description: "ห้องประชุมแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เหมาะสำหรับการประชุมหารือและกลุ่มขนาดเล็ก",
     features: ["จัดได้เฉพาะรูปแบบ Boardroom (ไม่สามารถเลือกรูปแบบโต๊ะอื่นได้)"],
-    layouts: ["Boardroom (30)"],
+    layouts: ["Boardroom (20)"],
     imageSrc: "/images/room-teak.jpg",
     imageWidth: 1024,
     imageHeight: 768,
@@ -276,7 +277,7 @@ export default function HomePage() {
                   <span className="text-sm font-extrabold text-[#18181b]">ระบบเปิดรับจองปกติ</span>
                 </div>
                 <p className="text-xs text-[#52525b] mt-1 leading-relaxed">
-                  ช่วงเวลาให้บริการห้องประชุม <strong>08:30 – 16:30 น.</strong> รองรับการจองล่วงหน้าทั้งหน่วยงานภายในและภายนอก
+                  <strong>เปิดให้บริการทุกวัน 08:30 – 16:30 น.</strong> รองรับการจองล่วงหน้าทั้งหน่วยงานภายในและภายนอก
                 </p>
               </div>
 
@@ -287,11 +288,11 @@ export default function HomePage() {
                   <span>5 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
-                  <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา อบรม กิจกรรมพิธีการ 250 ท่าน</li>
-                  <li>• อาคารประถมศึกษา ชั้น 7: ประชุมวิชาการขนาดใหญ่ 450 ท่าน</li>
-                  <li>• OWL: ประชุม หารือ ขนาดเล็ก 60 ท่าน</li>
+                  <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
+                  <li>• อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง 500 ท่าน</li>
+                  <li>• OWL: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
                   <li>• อาคารการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
-                  <li>• ห้องไม้สัก (Boardroom): 30 ท่าน</li>
+                  <li>• ห้องไม้สัก (Boardroom): 20 ท่าน</li>
                 </ul>
               </div>
 
@@ -326,6 +327,9 @@ export default function HomePage() {
               </p>
             </div>
           </div>
+
+          {/* Coordinator Contact Card */}
+          <CoordinatorContactCard variant="card" />
 
           {/* Quick Admin & Transparency Notice */}
           <div className="card p-4 bg-[#f8f8fc] border border-[#e4e2ea] flex items-center justify-between gap-3">

@@ -6,6 +6,7 @@ import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { formatSetupTime } from "@/lib/booking-extras";
 import { getRoomName } from "@/lib/types";
+import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
 
 import type { PaymentStatus } from "@/lib/types";
 
@@ -277,6 +278,8 @@ export default function BookingStatusPage() {
           </div>
         </section>
       )}
+
+      <CoordinatorContactCard variant="compact" />
 
       <p className="text-xs text-[#595963] text-center">
         หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิง ·{" "}

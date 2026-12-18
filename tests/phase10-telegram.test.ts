@@ -272,9 +272,9 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(tgSends()).toHaveLength(1);
     const { text, reply_markup } = tgSends()[0].body;
     expect(text).toContain('UPDATED · เปลี่ยนประเภทงาน');
-    expect(text).toContain('ค่าห้อง/วัน: ฿15,000 → ฿20,000');
+    expect(text).toContain('ค่าห้อง/วัน: ฿7,500 → ฿10,000');
     expect(text).toContain('เงินมัดจำ: ฿7,500 → ฿10,000');
-    expect(text).toContain('ค่าบริการรวมใหม่: <b>฿23,000 (รวม VAT)</b>');
+    expect(text).toContain('ค่าบริการรวมใหม่: <b>฿13,000 (รวม VAT)</b>');
     expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
     expect(text).not.toContain('สุดา');
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
@@ -300,7 +300,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect((await setType(id, 'wedding')).status).toBe(200);
     expect(tgSends()).toHaveLength(1);
     const { text } = tgSends()[0].body;
-    expect(text).toContain('ค่าห้อง/วัน: ฿18,000 → ฿24,000');
+    expect(text).toContain('ค่าห้อง/วัน: ฿9,000 → ฿12,000');
     expect(text).toContain('เงินมัดจำ: ฿9,000 → ฿12,000');
   });
 });

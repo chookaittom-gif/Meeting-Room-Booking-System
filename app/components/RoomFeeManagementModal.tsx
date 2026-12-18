@@ -10,7 +10,7 @@ import {
   Save,
   X,
 } from "lucide-react";
-import { MeetingType, ROOM_FEE_CATALOG, ROOM_LIST, RoomFeeInfo } from "@/lib/types";
+import { isMeetingTypeAllowedForRoom, MeetingType, ROOM_FEE_CATALOG, ROOM_LIST, RoomFeeInfo } from "@/lib/types";
 import { EditableRoomFeeType, MAX_ROOM_FEE } from "@/lib/room-fees";
 import { useAlertDialog } from "./AlertDialog";
 
@@ -23,8 +23,10 @@ type EditableRoomRates = Record<
   string,
   {
     seminarText: string;
+    seminarHalfText: string;
     seminarDepositText: string;
     weddingText: string;
+    weddingHalfText: string;
     weddingDepositText: string;
   }
 >;
@@ -38,8 +40,10 @@ function toEditableMap(
     const rates = catalog[room.id] ?? ROOM_FEE_CATALOG[room.id];
     map[room.id] = {
       seminarText: String(rates.seminar.dailyRate),
+      seminarHalfText: String(rates.seminar.halfDayRate),
       seminarDepositText: String(rates.seminar.deposit),
       weddingText: String(rates.wedding.dailyRate),
+      weddingHalfText: String(rates.wedding.halfDayRate),
       weddingDepositText: String(rates.wedding.deposit),
     };
   }
@@ -49,11 +53,12 @@ function toEditableMap(
 const FEE_TYPES: readonly {
   key: EditableRoomFeeType;
   field: "seminarText" | "weddingText";
+  halfField: "seminarHalfText" | "weddingHalfText";
   depositField: "seminarDepositText" | "weddingDepositText";
   label: string;
 }[] = [
-  { key: "seminar", field: "seminarText", depositField: "seminarDepositText", label: "อบรมสัมมนาทั่วไป" },
-  { key: "wedding", field: "weddingText", depositField: "weddingDepositText", label: "จัดเลี้ยงและงานแต่งงาน" },
+  { key: "seminar", field: "seminarText", halfField: "seminarHalfText", depositField: "seminarDepositText", label: "อบรมสัมมนาทั่วไป" },
+  { key: "wedding", field: "weddingText", halfField: "weddingHalfText", depositField: "weddingDepositText", label: "จัดเลี้ยงและงานแต่งงาน" },
 ];
 
 export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementModalProps) {
@@ -134,23 +139,31 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
 
     const payloadRooms: Record<
       string,
-      { seminar: { dailyRate: number; deposit: number }; wedding: { dailyRate: number; deposit: number } }
+      {
+        seminar: { dailyRate: number; halfDayRate: number; deposit: number };
+        wedding?: { dailyRate: number; halfDayRate: number; deposit: number };
+      }
     > = {};
     for (const room of ROOM_LIST) {
       const entry = draft[room.id];
-      const parsed: Partial<Record<EditableRoomFeeType, { dailyRate: number; deposit: number }>> = {};
+      const parsed: Partial<Record<EditableRoomFeeType, { dailyRate: number; halfDayRate: number; deposit: number }>> = {};
 
       for (const ft of FEE_TYPES) {
-        const dailyRate = parseFeeField(entry?.[ft.field] ?? "", `ค่าห้อง "${room.name} (${ft.label})"`);
+        if (ft.key === "wedding" && !isMeetingTypeAllowedForRoom(room.id, "wedding")) {
+          continue;
+        }
+        const dailyRate = parseFeeField(entry?.[ft.field] ?? "", `ค่าห้องเต็มวัน "${room.name} (${ft.label})"`);
         if (dailyRate === null) return;
+        const halfDayRate = parseFeeField(entry?.[ft.halfField] ?? "", `ค่าห้องครึ่งวัน "${room.name} (${ft.label})"`);
+        if (halfDayRate === null) return;
         const deposit = parseFeeField(entry?.[ft.depositField] ?? "", `เงินมัดจำ "${room.name} (${ft.label})"`);
         if (deposit === null) return;
-        parsed[ft.key] = { dailyRate, deposit };
+        parsed[ft.key] = { dailyRate, halfDayRate, deposit };
       }
 
       payloadRooms[room.id] = {
         seminar: parsed.seminar!,
-        wedding: parsed.wedding!,
+        ...(parsed.wedding ? { wedding: parsed.wedding } : {}),
       };
     }
 
@@ -283,7 +296,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
             )}
 
             <div className="p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf7fd] text-xs text-[#595963]">
-              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินมัดจำ (0 บาท) • กำหนดค่าห้องและเงินมัดจำแยกได้ตามแต่ละห้องและประเภทงาน
+              หน่วยงานภายใน ม.สวนดุสิต ยกเว้นค่าห้องและเงินมัดจำ (0 บาท) • กำหนดค่าห้องเต็มวัน, ครึ่งวัน (≤ 4 ชม.) และเงินมัดจำแยกได้ตามแต่ละห้องและประเภทงาน
             </div>
 
             {isLoading ? (
@@ -295,17 +308,23 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
               <div className="space-y-3.5">
                 {ROOM_LIST.map((room) => {
                   const baseRates = defaults[room.id] ?? ROOM_FEE_CATALOG[room.id];
+                  const allowsWedding = isMeetingTypeAllowedForRoom(room.id, "wedding");
                   const entry = draft[room.id] ?? {
                     seminarText: String(baseRates.seminar.dailyRate),
+                    seminarHalfText: String(baseRates.seminar.halfDayRate),
                     seminarDepositText: String(baseRates.seminar.deposit),
                     weddingText: String(baseRates.wedding.dailyRate),
+                    weddingHalfText: String(baseRates.wedding.halfDayRate),
                     weddingDepositText: String(baseRates.wedding.deposit),
                   };
                   const isRoomModified =
                     Number(entry.seminarText) !== baseRates.seminar.dailyRate ||
+                    Number(entry.seminarHalfText) !== baseRates.seminar.halfDayRate ||
                     Number(entry.seminarDepositText) !== baseRates.seminar.deposit ||
-                    Number(entry.weddingText) !== baseRates.wedding.dailyRate ||
-                    Number(entry.weddingDepositText) !== baseRates.wedding.deposit;
+                    (allowsWedding &&
+                      (Number(entry.weddingText) !== baseRates.wedding.dailyRate ||
+                        Number(entry.weddingHalfText) !== baseRates.wedding.halfDayRate ||
+                        Number(entry.weddingDepositText) !== baseRates.wedding.deposit));
 
                   return (
                     <div
@@ -330,18 +349,35 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {FEE_TYPES.map((ft) => {
+                          if (ft.key === "wedding" && !allowsWedding) {
+                            return (
+                              <div
+                                key={ft.key}
+                                className="p-3.5 rounded-xl border border-dashed border-[#e6e2ea] bg-[#f8f8fc] flex flex-col justify-center gap-1 text-xs text-[#71717a]"
+                              >
+                                <span className="font-bold text-[#52525b]">{ft.label}</span>
+                                <span>ห้องนี้ไม่รองรับการจัดเลี้ยงและงานแต่งงาน (เฉพาะชั้น 2 และชั้น 7)</span>
+                              </div>
+                            );
+                          }
+
                           const baseRate = baseRates[ft.key].dailyRate;
+                          const baseHalfRate = baseRates[ft.key].halfDayRate;
                           const baseDeposit = baseRates[ft.key].deposit;
 
                           return (
                             <div key={ft.key} className="space-y-2.5 p-3 rounded-xl border border-[#e6e2ea] bg-[#fcfbfd]">
+                              <div className="text-xs font-extrabold text-[#582c83] pb-1 border-b border-[#e6e2ea]">
+                                {ft.label}
+                              </div>
+
                               <div className="space-y-1">
                                 <div className="flex items-center justify-between gap-2">
                                   <label
                                     htmlFor={`room-fee-${room.id}-${ft.key}`}
                                     className="block text-xs font-bold text-[#1e1e24]"
                                   >
-                                    {ft.label} (บาท/วัน)
+                                    เต็มวัน (บาท/วัน)
                                   </label>
                                   <span className="text-[11px] text-[#71717a]">
                                     มาตรฐาน {baseRate.toLocaleString()} บ.
@@ -360,6 +396,34 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                                     updateRoomField(room.id, ft.field, e.target.value.replace(/[^\d]/g, ""))
                                   }
                                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label
+                                    htmlFor={`room-fee-${room.id}-${ft.key}-half`}
+                                    className="block text-xs font-bold text-[#582c83]"
+                                  >
+                                    ครึ่งวัน ≤ 4 ชม. (บาท/ครั้ง)
+                                  </label>
+                                  <span className="text-[11px] text-[#71717a]">
+                                    มาตรฐาน {baseHalfRate.toLocaleString()} บ.
+                                  </span>
+                                </div>
+                                <input
+                                  id={`room-fee-${room.id}-${ft.key}-half`}
+                                  type="number"
+                                  min={0}
+                                  max={MAX_ROOM_FEE}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={entry[ft.halfField]}
+                                  disabled={isSaving}
+                                  onChange={(e) =>
+                                    updateRoomField(room.id, ft.halfField, e.target.value.replace(/[^\d]/g, ""))
+                                  }
+                                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#582c83] text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
                                 />
                               </div>
 

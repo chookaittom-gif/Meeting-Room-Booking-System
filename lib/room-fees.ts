@@ -1,11 +1,11 @@
-import { MeetingType, ROOM_CATALOG, ROOM_FEE_CATALOG, RoomFeeInfo, RoomId } from './types';
+import { isMeetingTypeAllowedForRoom, MeetingType, ROOM_CATALOG, ROOM_FEE_CATALOG, RoomFeeInfo, RoomId } from './types';
 
 export const ROOM_FEE_SETTINGS_KEY = 'room_fee_overrides';
 export const MAX_ROOM_FEE = 1_000_000;
 export const EDITABLE_ROOM_FEE_TYPES = ['seminar', 'wedding'] as const;
 export type EditableRoomFeeType = (typeof EDITABLE_ROOM_FEE_TYPES)[number];
 
-export type RoomFeeOverrideValue = number | { dailyRate: number; deposit: number };
+export type RoomFeeOverrideValue = number | { dailyRate: number; halfDayRate?: number; deposit: number };
 export type RoomFeeOverrides = Record<string, Partial<Record<EditableRoomFeeType, RoomFeeOverrideValue>>>;
 
 export class RoomFeeValidationError extends Error {
@@ -23,17 +23,28 @@ export function calculateDeposit(dailyRate: number): number {
   return Math.round(dailyRate / 2);
 }
 
+/** Auto-compute default half-day room fee as 50% of full-day rate when legacy overrides omit halfDayRate. */
+export function calculateHalfDayRate(dailyRate: number): number {
+  return Math.round(dailyRate / 2);
+}
+
 const isValidFee = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_ROOM_FEE;
 
-function resolveRoomRate(patchVal: unknown, base: RoomFeeInfo): { dailyRate: number; deposit: number } {
+function resolveRoomRate(
+  patchVal: unknown,
+  base: RoomFeeInfo
+): { dailyRate: number; halfDayRate: number; deposit: number } {
   if (isValidFee(patchVal)) {
-    return { dailyRate: patchVal, deposit: calculateDeposit(patchVal) };
+    return { dailyRate: patchVal, halfDayRate: calculateHalfDayRate(patchVal), deposit: calculateDeposit(patchVal) };
   }
   if (isPlainObject(patchVal) && isValidFee(patchVal.dailyRate) && isValidFee(patchVal.deposit)) {
-    return { dailyRate: patchVal.dailyRate, deposit: patchVal.deposit };
+    const halfDayRate = isValidFee(patchVal.halfDayRate)
+      ? patchVal.halfDayRate
+      : calculateHalfDayRate(patchVal.dailyRate);
+    return { dailyRate: patchVal.dailyRate, halfDayRate, deposit: patchVal.deposit };
   }
-  return { dailyRate: base.dailyRate, deposit: base.deposit };
+  return { dailyRate: base.dailyRate, halfDayRate: base.halfDayRate, deposit: base.deposit };
 }
 
 /** Merge stored overrides onto default ROOM_FEE_CATALOG, syncing small_group with seminar and keeping internal at 0. */
@@ -62,6 +73,7 @@ export function mergeRoomFeeCatalog(
       },
       internal: {
         dailyRate: 0,
+        halfDayRate: 0,
         deposit: 0,
         categoryLabel: baseRates.internal.categoryLabel,
       },
@@ -110,6 +122,9 @@ export function validateRoomFeeUpdate(rooms: unknown): RoomFeeOverrides {
       if (typeKey !== 'seminar' && typeKey !== 'wedding') {
         throw new RoomFeeValidationError(`ไม่สามารถแก้ไขราคาสำหรับประเภทงาน: ${typeKey}`);
       }
+      if (typeKey === 'wedding' && !isMeetingTypeAllowedForRoom(roomId, 'wedding')) {
+        continue;
+      }
       const base = ROOM_FEE_CATALOG[roomId][typeKey];
       const rangeMsg = `ต้องเป็นจำนวนเต็ม 0 – ${MAX_ROOM_FEE.toLocaleString('en-US')} บาท`;
       if (typeof entryVal === 'number') {
@@ -121,13 +136,22 @@ export function validateRoomFeeUpdate(rooms: unknown): RoomFeeOverrides {
         }
       } else if (isPlainObject(entryVal)) {
         if (!isValidFee(entryVal.dailyRate)) {
-          throw new RoomFeeValidationError(`ค่าห้อง "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
+          throw new RoomFeeValidationError(`ค่าห้องเต็มวัน "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
+        }
+        const halfDayRate =
+          entryVal.halfDayRate === undefined ? calculateHalfDayRate(entryVal.dailyRate) : entryVal.halfDayRate;
+        if (!isValidFee(halfDayRate)) {
+          throw new RoomFeeValidationError(`ค่าห้องครึ่งวัน "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
         }
         if (!isValidFee(entryVal.deposit)) {
           throw new RoomFeeValidationError(`เงินมัดจำ "${roomName} (${base.categoryLabel})" ${rangeMsg}`);
         }
-        if (entryVal.dailyRate !== base.dailyRate || entryVal.deposit !== base.deposit) {
-          roomDiff[typeKey] = { dailyRate: entryVal.dailyRate, deposit: entryVal.deposit };
+        if (
+          entryVal.dailyRate !== base.dailyRate ||
+          halfDayRate !== base.halfDayRate ||
+          entryVal.deposit !== base.deposit
+        ) {
+          roomDiff[typeKey] = { dailyRate: entryVal.dailyRate, halfDayRate, deposit: entryVal.deposit };
         }
       } else {
         throw new RoomFeeValidationError(`ข้อมูลอัตราค่าห้อง "${roomName} (${base.categoryLabel})" ไม่ถูกต้อง`);

@@ -80,7 +80,7 @@ describe('Phase 23: D1 query budget per request', () => {
 
   it(`23.1 a ${MAX_BOOKING_DAYS}-day booking with a different menu each day stays under ${D1_FREE_QUERY_LIMIT} queries`, async () => {
     const t = new Date();
-    t.setUTCDate(t.getUTCDate() + 3);
+    t.setUTCDate(t.getUTCDate() + 1);
     t.setUTCHours(2, 0, 0, 0); // 09:00 ICT
     const start = Math.floor(t.getTime() / 1000);
     const menu = [

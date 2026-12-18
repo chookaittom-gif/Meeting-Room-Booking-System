@@ -101,8 +101,8 @@ describe('Phase 12: multi-day consecutive booking', () => {
     }
   });
 
-  it('12.5 rejects days out of range (0, 6, non-integer)', async () => {
-    for (const days of [0, 6, 1.5]) {
+  it('12.5 rejects days out of range (0, 31, non-integer)', async () => {
+    for (const days of [0, 31, 1.5]) {
       await expect(createBookingAtomic(db, payload({ days, request_key: `k${days}` }))).rejects.toBeInstanceOf(ValidationError);
     }
     expect(await rows()).toHaveLength(0);

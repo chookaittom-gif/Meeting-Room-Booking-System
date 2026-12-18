@@ -58,10 +58,10 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       const e = Math.floor(Date.UTC(2030, 2, 4, endH - 7, endM, 0) / 1000);
       return formatBookingSchedule(base({ starts_at: s, ends_at: e })).timeStr;
     };
-    expect(at(15, 0, 17, 0)).toContain('นอกเวลาราชการ');
-    expect(at(7, 0, 10, 0)).toContain('นอกเวลาราชการ');
-    expect(at(8, 30, 16, 30)).not.toContain('นอกเวลาราชการ');
-    expect(at(9, 0, 12, 0)).not.toContain('นอกเวลาราชการ');
+    expect(at(15, 0, 17, 0)).toContain('นอกเวลาทำการ');
+    expect(at(7, 0, 10, 0)).toContain('นอกเวลาทำการ');
+    expect(at(8, 30, 16, 30)).not.toContain('นอกเวลาทำการ');
+    expect(at(9, 0, 12, 0)).not.toContain('นอกเวลาทำการ');
   });
 
   it('12.23 Telegram pending + approved show range, day count, total room fee and deposit', () => {
@@ -111,7 +111,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
 
   it('12.25 Telegram overtime booking is flagged', () => {
     const s = Math.floor(Date.UTC(2030, 2, 4, 8, 0, 0) / 1000); // 15:00 Bangkok
-    expect(approvedText(base({ starts_at: s, ends_at: s + 2 * H }))).toContain('นอกเวลาราชการ');
+    expect(approvedText(base({ starts_at: s, ends_at: s + 2 * H }))).toContain('นอกเวลาทำการ');
   });
 
   it('12.26 LINE pending + approved flex show range, day count, total room fee and deposit', () => {

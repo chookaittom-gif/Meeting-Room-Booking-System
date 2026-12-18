@@ -86,11 +86,11 @@ describe('Phase 17: public booking status lookup', () => {
       starts_at: nine,
       ends_at: nine + 3 * H,
       days_total: 1,
-      room_fee_total_thb: 15000,
+      room_fee_total_thb: 7500,
       deposit_thb: 7500,
     });
     expect(data.booking.food_total_thb).toBe(b.total_price_thb);
-    expect(data.booking.grand_total_thb).toBe(15000 + b.total_price_thb);
+    expect(data.booking.grand_total_thb).toBe(7500 + b.total_price_thb);
     const raw = JSON.stringify(data);
     for (const secret of ['ชื่อลับ', PHONE, 'secret@example', 'secret-line', 'หน่วยงานลับ', 'ที่อยู่ลับ', TAX_ID]) {
       expect(raw).not.toContain(secret);
@@ -151,7 +151,7 @@ describe('Phase 17: public booking status lookup', () => {
     const bk = ((await res.json()) as any).booking;
     expect(bk.booking_code).toBe(b.booking_code);
     expect(bk.days_total).toBe(3);
-    expect(bk.room_fee_total_thb).toBe(45000);
+    expect(bk.room_fee_total_thb).toBe(22500);
     expect(bk.deposit_thb).toBe(7500);
     expect(bk.food_total_thb).toBe(b.total_price_thb * 3);
   });

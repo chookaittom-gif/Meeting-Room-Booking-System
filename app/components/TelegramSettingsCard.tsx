@@ -28,7 +28,7 @@ export function TelegramSettingsCard() {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState("");
   const [chatId, setChatId] = useState("");
-  const [busy, setBusy] = useState<"" | "save" | "test" | "toggle" | "delete">("");
+  const [busy, setBusy] = useState<"" | "save" | "test" | "summary" | "toggle" | "delete">("");
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = async () => {
@@ -139,12 +139,22 @@ export function TelegramSettingsCard() {
             <>
               <button
                 type="button"
-                onClick={() => run("test", () => call("POST"))}
+                onClick={() => run("test", () => call("POST", { action: "test" }))}
                 disabled={busy !== "" || !st.enabled || st.decrypt_failed}
                 className={btn}
               >
                 {busy === "test" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-500" />}
                 ทดสอบส่ง
+              </button>
+              <button
+                type="button"
+                onClick={() => run("summary", () => call("POST", { action: "daily_summary" }))}
+                disabled={busy !== "" || !st.enabled || st.decrypt_failed}
+                className={btn}
+                title="ทดสอบส่งสรุปรายการอนุมัติวันนี้ (ระบบจะส่งอัตโนมัติทุกวันเวลา 05:00 น.)"
+              >
+                {busy === "summary" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5 text-[#582c83]" />}
+                ทดสอบส่งสรุปวันนี้
               </button>
               <button
                 type="button"

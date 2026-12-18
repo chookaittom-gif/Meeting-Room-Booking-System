@@ -192,8 +192,8 @@ describe('Phase 29: admin & superadmin room fee management', () => {
   });
 
   it('29.5 applies updated room fees to new single/multi-day bookings and meeting-type updates without altering older bookings', async () => {
-    // 1. Existing booking at default rate (floor2 seminar: 15,000 / deposit 7,500)
-    const { booking: oldBooking } = await createBookingAtomic(db, bookingPayload());
+    // 1. Existing booking at default rate (full day > 4h: floor2 seminar 15,000 / deposit 7,500)
+    const { booking: oldBooking } = await createBookingAtomic(db, bookingPayload({ ends_at: nine + 8 * H }));
     expect(oldBooking.room_fee_thb).toBe(15000);
     expect(oldBooking.deposit_thb).toBe(7500);
 
@@ -216,36 +216,36 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     );
     expect(putRes.status).toBe(200);
 
-    // 3. New single-day booking uses updated seminar rate (22,000 / deposit 11,000)
+    // 3. New single-day full-day booking uses updated seminar rate (22,000 / deposit 11,000)
     const { booking: newSingle } = await createBookingAtomic(
       db,
       bookingPayload({
         starts_at: nine + 2 * DAY,
-        ends_at: nine + 2 * DAY + 3 * H,
+        ends_at: nine + 2 * DAY + 8 * H,
       })
     );
     expect(newSingle.room_fee_thb).toBe(22000);
     expect(newSingle.deposit_thb).toBe(11000);
 
-    // 4. New multi-day booking uses updated seminar rate per day and deposit once on day 1
+    // 4. New multi-day full-day booking uses updated seminar rate per day and deposit once on day 1
     const { booking: newMulti } = await createBookingAtomic(
       db,
       bookingPayload({
         starts_at: nine + 5 * DAY,
-        ends_at: nine + 5 * DAY + 3 * H,
+        ends_at: nine + 5 * DAY + 8 * H,
         days: 2,
       })
     );
     expect(newMulti.room_fee_thb).toBe(22000);
     expect(newMulti.deposit_thb).toBe(11000);
 
-    // 5. Admin changes pending internal booking to wedding -> uses updated wedding rate (28,000 / deposit 14,000)
+    // 5. Admin changes pending full-day internal booking to wedding -> uses updated wedding rate (28,000 / deposit 14,000)
     const { booking: internalBooking } = await createBookingAtomic(
       db,
       bookingPayload({
         meeting_type: 'internal',
         starts_at: nine + 8 * DAY,
-        ends_at: nine + 8 * DAY + 3 * H,
+        ends_at: nine + 8 * DAY + 8 * H,
       })
     );
     expect(internalBooking.room_fee_thb).toBe(0);
@@ -306,7 +306,10 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(data.catalog.floor2.wedding.deposit).toBe(0);
     expect(data.catalog.floor2.internal.deposit).toBe(0);
 
-    const { booking } = await createBookingAtomic(db, bookingPayload({ room_id: 'floor2', meeting_type: 'seminar' }));
+    const { booking } = await createBookingAtomic(
+      db,
+      bookingPayload({ room_id: 'floor2', meeting_type: 'seminar', ends_at: nine + 8 * H })
+    );
     expect(booking.room_fee_thb).toBe(16000);
     expect(booking.deposit_thb).toBe(3000);
   });

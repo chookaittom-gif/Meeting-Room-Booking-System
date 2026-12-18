@@ -26,6 +26,7 @@ export function applyAllMigrations(db: D1Database) {
     '0019_payment_slips_and_tokens.sql',
     '0020_add_hollow_square_layout.sql',
     '0021_add_rooms_aviation4_teak.sql',
+    '0022_update_room_capacities.sql',
   ];
   for (const f of files) {
     const fullPath = path.join(migrationsDir, f);

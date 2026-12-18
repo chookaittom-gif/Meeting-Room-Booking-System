@@ -59,12 +59,30 @@ export async function PATCH(
     const row = await db.prepare("SELECT booking_group_id FROM bookings WHERE id = ?").bind(bookingId).first<{ booking_group_id: string | null }>();
     const leadId = row?.booking_group_id ?? bookingId;
     if (to_status === "approved") {
-      try {
-        lineNotification = await sendLineApprovedNotification(db, leadId);
-      } catch (lineErr) {
-        console.error("Non-blocking LINE notification failed:", lineErr);
+      const [lead, foodAgg] = await Promise.all([
+        db
+          .prepare("SELECT meeting_type, room_fee_thb, days_total FROM bookings WHERE id = ?")
+          .bind(leadId)
+          .first<{ meeting_type: string; room_fee_thb: number | null; days_total: number | null }>(),
+        db
+          .prepare("SELECT COALESCE(SUM(total_price_thb), 0) AS food_total FROM bookings WHERE id = ? OR booking_group_id = ?")
+          .bind(leadId, leadId)
+          .first<{ food_total: number }>(),
+      ]);
+      const days = lead?.days_total && lead.days_total > 1 ? lead.days_total : 1;
+      const grandTotal = (lead?.room_fee_thb ?? 0) * days + (foodAgg?.food_total ?? 0);
+      const isFreeInternal = lead?.meeting_type === "internal" && grandTotal === 0;
+
+      if (isFreeInternal) {
+        lineNotification = { success: true, skipped: true, reason: "internal_free" };
+      } else {
+        try {
+          lineNotification = await sendLineApprovedNotification(db, leadId);
+        } catch (lineErr) {
+          console.error("Non-blocking LINE notification failed:", lineErr);
+        }
+        await sendTelegramApprovedNotification(db, leadId); // never throws
       }
-      await sendTelegramApprovedNotification(db, leadId); // never throws
       await sendBookingApprovedEmail(db, leadId, req.nextUrl?.origin); // never throws
     } else if (to_status === "rejected" || to_status === "cancelled") {
       // Telegram only: LINE deliberately stays silent here. Never throws.

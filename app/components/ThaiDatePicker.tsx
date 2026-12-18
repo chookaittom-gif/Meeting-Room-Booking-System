@@ -177,10 +177,9 @@ export function ThaiDatePicker({
       {/* Weekday of the chosen date (the date itself is already in the field above) */}
       {value && !isNaN(parseLocalDate(value).getTime()) && (() => {
         const dow = parseLocalDate(value).getDay();
-        const weekend = dow === 0 || dow === 6;
         return (
-          <p className={`mt-1.5 px-1 text-xs font-semibold ${weekend ? "text-amber-700" : "text-[#595963]"}`}>
-            วัน{THAI_WEEKDAY_NAMES[dow]}{weekend ? " (วันหยุดสุดสัปดาห์)" : ""}
+          <p className="mt-1.5 px-1 text-xs font-semibold text-[#595963]">
+            วัน{THAI_WEEKDAY_NAMES[dow]}
           </p>
         );
       })()}

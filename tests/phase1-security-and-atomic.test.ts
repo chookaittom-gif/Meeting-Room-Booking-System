@@ -31,11 +31,11 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     const rooms = await db.prepare('SELECT * FROM rooms ORDER BY id ASC').all();
     expect(rooms.results).toHaveLength(5);
     expect(rooms.results[1].id).toBe('floor2');
-    expect(rooms.results[1].capacity_max).toBe(250);
+    expect(rooms.results[1].capacity_max).toBe(300);
     expect(rooms.results[2].id).toBe('floor7');
-    expect(rooms.results[2].capacity_max).toBe(450);
+    expect(rooms.results[2].capacity_max).toBe(500);
     expect(rooms.results[3].id).toBe('room2205');
-    expect(rooms.results[3].capacity_max).toBe(60);
+    expect(rooms.results[3].capacity_max).toBe(40);
 
     const admins = await db.prepare('SELECT username, display_name FROM admins ORDER BY username ASC').all();
     expect(admins.results).toHaveLength(3);
@@ -256,35 +256,35 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
   });
 
   it('4.6 should enforce capacity validation excluding staff count', async () => {
-    // Floor 2 max capacity is 250
-    // Case 1: 251 attendees -> throws ValidationError
+    // Floor 2 max capacity is 300
+    // Case 1: 301 attendees -> throws ValidationError
     const invalidPayload = makeValidPayload({
       room_id: 'floor2',
-      attendees_count: 251,
+      attendees_count: 301,
       staff_count: 0,
     });
     await expect(createBookingAtomic(db, invalidPayload)).rejects.toThrow(ValidationError);
 
-    // Case 2: 250 attendees + 30 staff -> SUCCEEDS (staff excluded from capacity check)
+    // Case 2: 300 attendees + 30 staff -> SUCCEEDS (staff excluded from capacity check)
     const validWithStaff = makeValidPayload({
       request_key: 'staff-ok-req',
       room_id: 'floor2',
-      attendees_count: 250,
+      attendees_count: 300,
       staff_count: 30,
     });
     const result = await createBookingAtomic(db, validWithStaff);
-    expect(result.booking.attendees_count).toBe(250);
+    expect(result.booking.attendees_count).toBe(300);
     expect(result.booking.staff_count).toBe(30);
   });
 
-  it('4.6.1 should accept 60 attendees and reject 61 attendees for room2205', async () => {
+  it('4.6.1 should accept 40 attendees and reject 41 attendees for room2205', async () => {
     await expect(
       createBookingAtomic(
         db,
         makeValidPayload({
           request_key: 'room2205-over-cap',
           room_id: 'room2205',
-          attendees_count: 61,
+          attendees_count: 41,
           staff_count: 0,
         })
       )
@@ -295,12 +295,12 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       makeValidPayload({
         request_key: 'room2205-max-cap',
         room_id: 'room2205',
-        attendees_count: 60,
+        attendees_count: 40,
         staff_count: 10,
       })
     );
     expect(ok.booking.room_id).toBe('room2205');
-    expect(ok.booking.attendees_count).toBe(60);
+    expect(ok.booking.attendees_count).toBe(40);
   });
 
   it('4.7 should allow early/late same-day bookings without 06:00 – 19:00 cutoff, and reject crossing midnight', async () => {
@@ -527,6 +527,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     const payload = makeValidPayload({
       room_id: 'floor7',
       meeting_type: 'wedding',
+      ends_at: startEpoch + 8 * 3600,
     });
 
     const { booking } = await createBookingAtomic(db, payload);

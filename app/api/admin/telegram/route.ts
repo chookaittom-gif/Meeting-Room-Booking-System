@@ -10,6 +10,7 @@ import {
   clearTelegramConfig,
   setTelegramEnabled,
   sendTelegramTestPing,
+  sendTelegramDailyApprovedSummary,
 } from "@/lib/telegram-service";
 
 const err = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
@@ -82,13 +83,40 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-// Test ping (superadmin only)
+// Test ping or manual daily summary trigger (superadmin only)
 export async function POST(req: NextRequest) {
   const session = await sessionOf(req);
   if (!session) return err("ไม่มีสิทธิ์เข้าถึง", 401);
   if (session.role !== "superadmin") return err("เฉพาะ Superadmin เท่านั้นที่จัดการการแจ้งเตือน Telegram ได้", 403);
   if (!isJson(req)) return err("รูปแบบคำขอไม่ถูกต้อง", 415);
-  const result = await sendTelegramTestPing(await getD1Database(), session.displayName || session.username);
+
+  const body = ((await req.json().catch(() => null)) ?? {}) as { action?: string };
+  const db = await getD1Database();
+
+  if (body.action === "daily_summary") {
+    const status = await getTelegramStatus(db);
+    if (!status.configured || !status.enabled || status.decrypt_failed) {
+      return err("ยังไม่ได้ตั้งค่า หรือปิดการแจ้งเตือน Telegram อยู่", 400);
+    }
+    const res = await sendTelegramDailyApprovedSummary(db);
+    if (!res.success) return err(res.error || "ไม่สามารถส่งสรุปประจำวันได้", 400);
+    if (res.count === 0) {
+      return NextResponse.json({
+        success: true,
+        sent: false,
+        count: 0,
+        message: "วันนี้ไม่มีรายการจองที่อนุมัติ จึงไม่ได้ส่งข้อความเข้า Telegram",
+      });
+    }
+    return NextResponse.json({
+      success: true,
+      sent: res.sent,
+      count: res.count,
+      message: `ส่งสรุปรายการจองวันนี้ (${res.count} รายการ) เข้า Telegram สำเร็จแล้ว`,
+    });
+  }
+
+  const result = await sendTelegramTestPing(db, session.displayName || session.username);
   if (!result.success) return err(result.error || "ไม่สามารถส่งข้อความทดสอบได้", 400);
   return NextResponse.json({ success: true, message: "ส่งข้อความทดสอบเข้า Telegram สำเร็จแล้ว!" });
 }

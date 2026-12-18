@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowRight, Home } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { formatSetupTime } from "@/lib/booking-extras";
-import { getRoomName } from "@/lib/types";
+import { getRoomName, resolveRoomRateTier } from "@/lib/types";
+import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
 
 export default function BookingSuccessPage() {
   const [booking, setBooking] = useState<any>(null);
@@ -22,6 +23,8 @@ export default function BookingSuccessPage() {
   }, []);
 
   const days: number = booking?.days_total > 1 ? booking.days_total : 1;
+  const isHalfDay = booking?.starts_at && booking?.ends_at ? resolveRoomRateTier(booking.ends_at - booking.starts_at) === "half_day" : false;
+  const tierLabel = isHalfDay ? "ครึ่งวัน" : "เต็มวัน";
   const hasRoomFee = typeof booking?.room_fee_thb === "number" && booking.room_fee_thb > 0;
   const roomFeeTotal = (booking?.room_fee_thb || 0) * days;
   const depositTotal = booking?.deposit_thb || 0; // deposit is charged once
@@ -81,7 +84,7 @@ export default function BookingSuccessPage() {
 
             {hasRoomFee ? (
               <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
-                <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : "ค่าห้องจ่ายรายวัน:"}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
+                <p><strong className="text-[#1e1e24]">{days > 1 ? `ค่าห้อง (${tierLabel} ${booking.room_fee_thb.toLocaleString()} × ${days} วัน):` : `ค่าห้อง (${tierLabel}):`}</strong> <span className="font-bold text-[#1e1e24]">{roomFeeTotal.toLocaleString()} บาท</span></p>
                 <p><strong className="text-amber-900">เงินมัดจำการจองห้อง:</strong> <span className="font-bold text-amber-800">{depositTotal.toLocaleString()} บาท{days > 1 ? " (ครั้งเดียว)" : ""}</span></p>
                 {foodTotal > 0 && (
                   <p><strong className="text-[#1e1e24]">ค่าอาหารและเครื่องดื่ม:</strong> {foodTotal.toLocaleString()} บาท</p>
@@ -95,11 +98,13 @@ export default function BookingSuccessPage() {
         </div>
       )}
 
+      <CoordinatorContactCard variant="compact" className="text-left" />
+
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 text-left text-xs sm:text-sm text-amber-900 space-y-1.5">
         <p className="font-bold">ขั้นตอนต่อไป</p>
         <ul className="list-disc pl-5 space-y-1 leading-relaxed">
           <li>เจ้าหน้าที่จะตรวจสอบคำขอและติดต่อกลับภายใน 1 วันทำการ ทาง LINE หรือโทรศัพท์ตามข้อมูลที่ท่านให้ไว้</li>
-          <li>เจ้าหน้าที่จะแจ้งวิธีการและกำหนดเวลาชำระเงินมัดจำให้ท่านเมื่อติดต่อกลับ</li>
+          <li>เจ้าหน้าที่จะแจ้งวิธีการและกำหนดเวลาชำระเงินมัดจำให้ท่านเมื่อติดต่อกลับ (กรณีมีค่าใช้จ่าย)</li>
           <li>หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิงการจอง</li>
           <li>
             ตรวจสอบสถานะได้ที่{" "}

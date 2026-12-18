@@ -2,13 +2,14 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX, TERMS_CONTACT } from "@/lib/terms";
+import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
 import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
 import { formatLunchDietBreakdown } from "@/lib/booking-extras";
-import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange, spansWeekend } from "@/lib/date-utils";
+import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -213,6 +214,13 @@ function BookingWizardContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, fixedLayout, formData.table_layout]);
 
+  useEffect(() => {
+    if (isLoaded && !isMeetingTypeAllowedForRoom(formData.room_id, formData.meeting_type)) {
+      updateFormData({ room_id: "floor2" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, formData.room_id, formData.meeting_type]);
+
   const selectBookingOrgType = (nextType: "internal" | "external") => {
     if (nextType === "internal") {
       updateFormData({ meeting_type: "internal", wants_invoice: false });
@@ -285,12 +293,22 @@ function BookingWizardContent() {
 
   const maxCapacity = getRoomCapacity(formData.room_id);
   const roomName = getRoomName(formData.room_id);
+  const sMin = toMins(formData.start_time);
+  const eMin = toMins(formData.end_time);
+  const setMin = toMins(formData.setup_time);
+  const durationSeconds =
+    !Number.isNaN(sMin) && !Number.isNaN(eMin) && eMin > sMin ? (eMin - sMin) * 60 : 8 * 3600;
+  const rateTier = resolveRoomRateTier(durationSeconds);
+  const isHalfDay = rateTier === "half_day";
+  const rateTierLabel = isHalfDay ? "ครึ่งวัน (≤ 4 ชม.)" : "เต็มวัน (> 4 ชม.)";
   const roomFeeInfo = roomFeeCatalog[formData.room_id]?.[formData.meeting_type] ?? getRoomFee(formData.room_id, formData.meeting_type);
-  const roomDailyFee = roomFeeInfo?.dailyRate ?? 0;
+  const roomFullDayFee = roomFeeInfo?.dailyRate ?? 0;
+  const roomHalfDayFee = roomFeeInfo?.halfDayRate ?? 0;
+  const roomDailyFee = isHalfDay ? roomHalfDayFee : roomFullDayFee;
   const roomDeposit = roomFeeInfo?.deposit ?? 0;
+  const allowedRooms = ROOM_LIST.filter((r) => isMeetingTypeAllowedForRoom(r.id, formData.meeting_type));
   const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;
   const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
-  const hasWeekend = spansWeekend(formData.booking_date, bookingDays > 1 ? formData.end_date : formData.booking_date);
   const isInternal = formData.meeting_type === "internal";
   const wantsInvoice = false; // invoice details are collected on /pay after approval
   const holdStartTime = formData.setup_time || formData.start_time; // the room is held from setup time
@@ -319,9 +337,6 @@ function BookingWizardContent() {
     !!dayBusy && !!formData.booking_date && findConflicts(dayBusy, fromEpoch, toEpoch).length > 0;
   const slotEpoch = (t: string) => toEpochSeconds(formData.booking_date, t);
   // Typed times (minute precision): same rules as validateStep, shown inline while typing
-  const sMin = toMins(formData.start_time);
-  const eMin = toMins(formData.end_time);
-  const setMin = toMins(formData.setup_time);
   const startErr = Number.isNaN(sMin) ? "กรุณาระบุเวลาเริ่มต้น" : null;
   const endErr = Number.isNaN(eMin)
     ? "กรุณาระบุเวลาสิ้นสุด"
@@ -668,7 +683,7 @@ function BookingWizardContent() {
     const end = toEpochSeconds(formData.booking_date, formData.end_time);
     // Availability is only fetched for the event day, so skip suggestions when setup starts on an earlier day
     const earlierSetup = !!formData.setup_time && formData.setup_days_before > 0;
-    const otherCandidates = [...ROOM_LIST]
+    const otherCandidates = [...allowedRooms]
       .filter((r) => r.id !== formData.room_id && formData.attendees_count <= r.capacity)
       .sort((a, b) => a.capacity - b.capacity);
     const [busy, ...otherBusies] = await Promise.all([
@@ -1046,6 +1061,8 @@ function BookingWizardContent() {
               </div>
             </div>
 
+            <CoordinatorContactCard variant="compact" />
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
@@ -1219,12 +1236,19 @@ function BookingWizardContent() {
                   ) : (
                     <select
                       value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
-                      onChange={(e) => updateFormData({ meeting_type: e.target.value as MeetingType })}
+                      onChange={(e) => {
+                        const nextType = e.target.value as MeetingType;
+                        const nextPatch: Partial<BookingFormData> = { meeting_type: nextType };
+                        if (!isMeetingTypeAllowedForRoom(formData.room_id, nextType)) {
+                          nextPatch.room_id = "floor2";
+                        }
+                        updateFormData(nextPatch);
+                      }}
                       aria-required="true"
                       className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                     >
                       <option value="seminar">อบรมสัมมนาทั่วไป</option>
-                      <option value="wedding">จัดเลี้ยงและงานแต่งงาน</option>
+                      <option value="wedding">จัดเลี้ยงและงานแต่งงาน (เฉพาะชั้น 2 / ชั้น 7)</option>
                     </select>
                   )}
                 </div>
@@ -1242,12 +1266,17 @@ function BookingWizardContent() {
                     aria-required="true"
                     className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                   >
-                    {ROOM_LIST.map((r) => (
+                    {allowedRooms.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.name} (ความจุสูงสุด {r.capacity} คน)
                       </option>
                     ))}
                   </select>
+                  {formData.meeting_type === "wedding" && (
+                    <p className="text-[11px] font-semibold text-[#582c83]">
+                      จัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และอาคารประถมศึกษา ชั้น 7
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1263,7 +1292,7 @@ function BookingWizardContent() {
                     </span>
                   </div>
                   <span className="text-xs text-[#595963] font-medium">
-                    คำนวณตามประเภทงานที่เลือก
+                    คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})
                   </span>
                 </div>
                 {formData.meeting_type === "internal" ? (
@@ -1280,12 +1309,16 @@ function BookingWizardContent() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div className="space-y-0.5">
-                      <span className="text-xs text-[#595963] font-medium">ค่าห้องจ่ายรายวัน:</span>
+                    <div className="space-y-1">
+                      <span className="text-xs text-[#595963] font-medium">
+                        ค่าห้อง ({rateTierLabel}):
+                      </span>
                       <p className="text-lg font-black text-[#1e1e24]">
-                        {roomDailyFee.toLocaleString()} <span className="text-xs font-bold text-[#595963]">บาท/วัน</span>
+                        {roomDailyFee.toLocaleString()} <span className="text-xs font-bold text-[#595963]">บาท/{isHalfDay ? "ครั้ง" : "วัน"}</span>
                       </p>
-                      <p className="text-xs text-[#6b6b75] font-normal">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน และใช้นอกเวลาราชการ คิดราคาเดียวกัน</p>
+                      <p className="text-xs text-[#582c83] font-semibold">
+                        ครึ่งวัน (≤ 4 ชม.) {roomHalfDayFee.toLocaleString()} บ. • เต็มวัน (&gt; 4 ชม.) {roomFullDayFee.toLocaleString()} บ.
+                      </p>
                     </div>
                     <div className="space-y-0.5 sm:text-right">
                       <span className="text-xs text-amber-900 font-medium">เงินมัดจำการจองห้อง:</span>
@@ -1372,7 +1405,7 @@ function BookingWizardContent() {
                     onChange={(e) => updateFormData({ multi_day: e.target.checked, end_date: formData.booking_date })}
                     className="w-5 h-5 accent-[#582c83]"
                   />
-                  จองหลายวันต่อเนื่อง (ใช้เวลาเดิมทุกวัน สูงสุด {MAX_BOOKING_DAYS} วัน)
+                  จองหลายวันต่อเนื่อง (ใช้เวลาเดิมทุกวัน)
                 </label>
 
                 {formData.multi_day && (bookingDays < 1 || bookingDays > MAX_BOOKING_DAYS) && (
@@ -1384,7 +1417,7 @@ function BookingWizardContent() {
                 {formData.multi_day && bookingDays >= 1 && bookingDays <= MAX_BOOKING_DAYS && (
                   <div className="rounded-2xl border border-[#582c83]/25 bg-[#f5f0fa] px-4 py-3 space-y-1.5">
                     <p className="text-sm font-black text-[#582c83]">
-                      จอง {bookingDays} วันต่อเนื่อง
+                      จอง {bookingDays} วันต่อเนื่อง ({isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})
                     </p>
                     {roomDailyFee > 0 ? (
                       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs sm:text-sm text-[#1e1e24]">
@@ -1397,12 +1430,6 @@ function BookingWizardContent() {
                       <p className="text-xs sm:text-sm text-[#1e1e24]">ได้รับการยกเว้นค่าห้องและเงินมัดจำ</p>
                     )}
                   </div>
-                )}
-
-                {hasWeekend && (
-                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                    ⚠️ {bookingDays > 1 ? "ช่วงวันที่เลือกรวมวันเสาร์/อาทิตย์" : "วันที่เลือกเป็นวันเสาร์/อาทิตย์"} กรุณาติดต่อล่วงหน้าเพื่อยืนยันการเปิดให้บริการ ({TERMS_CONTACT})
-                  </p>
                 )}
               </div>
 
@@ -1479,7 +1506,7 @@ function BookingWizardContent() {
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เวลาราชการ 08:30 – 16:30 น. (พิมพ์เวลา เช่น 09:15 หรือ 14:30 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
+                  เปิดให้บริการทุกวัน 08:30 – 16:30 น. • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span> (พิมพ์เวลา เช่น 09:15 หรือ 14:30 • จองล่วงหน้าได้ไม่เกิน 30 วัน)
                 </p>
                 {liveClash && (
                   <p className="col-span-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-semibold" role="alert">
@@ -1488,7 +1515,7 @@ function BookingWizardContent() {
                 )}
                 {isOvertime && (
                   <p className="col-span-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                    ⚠️ เวลาที่เลือกอยู่นอกเวลาราชการ เจ้าหน้าที่จะพิจารณาตอนอนุมัติ (ค่าห้องราคาเดียวกับในเวลาราชการ)
+                    ⚠️ เวลาที่เลือกอยู่นอกเวลาทำการปกติ (08:30 – 16:30 น.) เจ้าหน้าที่จะพิจารณาตอนอนุมัติ
                   </p>
                 )}
                 <div className="col-span-2 space-y-1.5">
@@ -2415,14 +2442,14 @@ function BookingWizardContent() {
                 <div className="p-4 bg-[#faf7fd] border-b border-[#e6e2ea] space-y-2">
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#1e1e24]">
-                      ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel})
+                      ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel} • {isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})
                     </span>
                     <span className="font-bold text-[#1e1e24]">
                       {bookingDays > 1 ? `${roomDailyFee.toLocaleString()} × ${bookingDays} วัน = ` : ""}
                       {(roomDailyFee * bookingDays).toLocaleString()} บาท
                     </span>
                   </div>
-                  <p className="text-xs text-[#6b6b75]">*คิดค่าห้องเต็มวันแม้ใช้เพียงครึ่งวัน • ในและนอกเวลาราชการราคาเดียวกัน</p>
+                  <p className="text-xs text-[#6b6b75]">*อัตรานี้คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})</p>
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
                       ค่าอาหารและเครื่องดื่ม ({perDay ? `รวม ${bookingDays} วัน • เมนูแยกรายวัน` : `${selectedItemsList.length} รายการ`})
