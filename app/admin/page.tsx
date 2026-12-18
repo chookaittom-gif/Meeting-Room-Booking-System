@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom } from "@/lib/types";
+import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier } from "@/lib/types";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
 import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { EmailPaymentSettingsCard } from "@/app/components/EmailPaymentSettingsCard";
@@ -323,6 +323,18 @@ export default function AdminDashboardPage() {
       loadBookings();
     }
   }, [adminUser, statusFilter, roomFilter, appliedSearch, dateFrom, dateTo, currentPage, reloadKey]);
+
+  useEffect(() => {
+    if (!selectedBookingDetails) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isProcessingAction) {
+        setPaymentActionNote("");
+        setSelectedBookingDetails(null);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedBookingDetails, isProcessingAction]);
 
   /** Every filter change starts again at page 1. */
   const changeFilter = (setter: (value: string) => void, value: string) => {
@@ -1175,535 +1187,624 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Details & Items Modal */}
-      {selectedBookingDetails && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.18)] p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#e6e2ea]">
-              <div>
-                <h3 className="font-black text-base text-[#1e1e24]">รายละเอียดรายการจอง</h3>
-                <span className="font-mono text-xs text-[#582c83] font-bold bg-[#f5f0fa] border border-[#582c83]/15 px-2.5 py-0.5 rounded-lg">{selectedBookingDetails.booking_code}</span>
-              </div>
-              <button
-                onClick={() => {
-                  setPaymentActionNote("");
-                  setSelectedBookingDetails(null);
-                }}
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-gray-400 hover:bg-gray-100 touch-target"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {selectedBookingDetails && (() => {
+        const closeDetailsModal = () => {
+          if (isProcessingAction) return;
+          setPaymentActionNote("");
+          setSelectedBookingDetails(null);
+        };
+        const statusCfg = STATUS_CONFIG[selectedBookingDetails.status as BookingStatus] ?? STATUS_CONFIG.pending;
+        const modalDays = selectedBookingDetails.days_total > 1 ? selectedBookingDetails.days_total : 1;
+        const isHalfDayBooking =
+          selectedBookingDetails.starts_at && selectedBookingDetails.ends_at
+            ? resolveRoomRateTier(selectedBookingDetails.ends_at - selectedBookingDetails.starts_at) === "half_day"
+            : false;
+        const roomTierText = isHalfDayBooking ? "ครึ่งวัน" : "เต็มวัน";
+        const modalRoomTotal = (selectedBookingDetails.room_fee_thb || 0) * modalDays;
+        const modalFoodTotal = groupFoodTotal(selectedBookingDetails);
+        const modalGrandTotal = modalRoomTotal + modalFoodTotal;
 
-            {/* Financial Summary */}
-            {selectedBookingDetails.room_fee_thb ? (
-              <div className="p-3.5 bg-[#faf7fd] rounded-2xl border border-[#e6e2ea] space-y-2 text-xs">
-                <h4 className="font-bold text-[#582c83]">สรุปยอดค่าบริการ</h4>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#595963]">{(selectedBookingDetails.days_total || 1) > 1 ? `ค่าห้อง (${selectedBookingDetails.room_fee_thb.toLocaleString()} × ${selectedBookingDetails.days_total} วัน):` : "ค่าห้องจ่ายรายวัน:"}</span>
-                  <span className="font-bold text-[#1e1e24]">{(selectedBookingDetails.room_fee_thb * (selectedBookingDetails.days_total || 1)).toLocaleString()} บาท</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-amber-800 font-medium">เงินมัดจำการจองห้อง:</span>
-                  <span className="font-bold text-amber-700">{(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{(selectedBookingDetails.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
-                </div>
-                {groupFoodTotal(selectedBookingDetails) > 0 && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-[#595963]">{(selectedBookingDetails.days_total || 1) > 1 ? (menusDiffer(selectedBookingDetails.day_menus) ? `ค่าอาหารและเครื่องดื่ม (รวม ${selectedBookingDetails.days_total} วัน):` : `ค่าอาหารและเครื่องดื่ม (${selectedBookingDetails.total_price_thb.toLocaleString()} × ${selectedBookingDetails.days_total} วัน):`) : "ค่าอาหารและเครื่องดื่ม:"}</span>
-                    <span className="font-bold text-[#1e1e24]">{groupFoodTotal(selectedBookingDetails).toLocaleString()} บาท</span>
+        return (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 lg:p-5 animate-in fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-detail-modal-title"
+          onClick={closeDetailsModal}
+        >
+          <div
+            className="bg-white rounded-2xl sm:rounded-3xl w-[95vw] sm:w-[94vw] lg:w-[96vw] max-w-6xl max-h-[92dvh] lg:h-[92vh] border border-[#e6e2ea] shadow-[0_25px_60px_rgba(88,44,131,0.22)] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#e6e2ea] bg-[#faf7fd] space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 id="booking-detail-modal-title" className="font-black text-base sm:text-lg text-[#1e1e24]">
+                      รายละเอียดรายการจอง
+                    </h3>
+                    <span className="font-mono text-xs sm:text-sm text-[#582c83] font-bold bg-white border border-[#582c83]/20 px-2.5 py-0.5 rounded-lg">
+                      {selectedBookingDetails.booking_code}
+                    </span>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusCfg.bg} ${statusCfg.text} ${statusCfg.border}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
+                      {statusCfg.label}
+                    </span>
                   </div>
-                )}
-                <div className="pt-2 border-t border-[#e6e2ea] flex justify-between items-center text-sm font-black">
-                  <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
-                  <span className="text-[#582c83]">{(selectedBookingDetails.room_fee_thb * (selectedBookingDetails.days_total || 1) + groupFoodTotal(selectedBookingDetails)).toLocaleString()} บาท</span>
+                  <p className="font-extrabold text-sm sm:text-base text-[#1e1e24] break-words">
+                    {selectedBookingDetails.activity_name}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-[#595963] font-medium">
+                    <span className="inline-flex items-center gap-1.5 text-[#582c83] font-bold">
+                      <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      {getRoomName(selectedBookingDetails.room_id)}
+                    </span>
+                    <span className="text-gray-300 hidden sm:inline">•</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 shrink-0 text-[#582c83]" aria-hidden="true" />
+                      {formatThaiDate(selectedBookingDetails.starts_at)}
+                      {modalDays > 1 ? ` – ${formatThaiDate(selectedBookingDetails.starts_at + (modalDays - 1) * 86400)} (${modalDays} วัน)` : ""}{" "}
+                      ({formatThaiTime(selectedBookingDetails.starts_at)} – {formatThaiTime(selectedBookingDetails.ends_at)}{modalDays > 1 ? " ทุกวัน" : ""})
+                    </span>
+                    <span className="text-gray-300 hidden sm:inline">•</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 shrink-0 text-[#582c83]" aria-hidden="true" />
+                      ผู้เข้าร่วม {selectedBookingDetails.attendees_count} + เจ้าหน้าที่ {selectedBookingDetails.staff_count} = รวม {selectedBookingDetails.attendees_count + selectedBookingDetails.staff_count} คน
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ) : null}
 
-            {/* Event type (admin/superadmin can correct it while pending) */}
-            <div className="space-y-2 p-3.5 rounded-2xl border border-[#e6e2ea] bg-white text-xs">
-              <p>
-                <span className="font-bold text-[#582c83]">ประเภทงาน:</span>{" "}
-                <span className="font-semibold text-[#1e1e24]">{MEETING_TYPE_LABELS[selectedBookingDetails.meeting_type] ?? selectedBookingDetails.meeting_type}</span>
-              </p>
-              {selectedBookingDetails.meeting_type === "internal" && selectedBookingDetails.status === "pending" && (
-                <p className="text-amber-800">ตรวจสอบว่าเป็นหน่วยงานภายในจริง หากไม่ใช่ให้เปลี่ยนเป็นอัตราปกติ</p>
-              )}
-              {adminUser?.role !== "staff" && selectedBookingDetails.status === "pending" && (
-                <MeetingTypeEditor
-                  key={selectedBookingDetails.id}
-                  booking={selectedBookingDetails}
+                <button
+                  type="button"
+                  aria-label="ปิดหน้าต่าง"
                   disabled={isProcessingAction}
-                  onApply={(t) => handleChangeMeetingType(selectedBookingDetails, t)}
-                />
-              )}
-              {selectedBookingDetails.terms_accepted_at ? (
-                <p className="text-[#595963]">
-                  ยอมรับเงื่อนไข/PDPA เมื่อ {formatThaiDate(selectedBookingDetails.terms_accepted_at)} {formatThaiTime(selectedBookingDetails.terms_accepted_at)} (เวอร์ชัน {selectedBookingDetails.terms_version})
-                </p>
-              ) : (
-                <p className="text-gray-500 italic">ไม่มีบันทึกการยอมรับเงื่อนไข (การจองก่อนเริ่มใช้ระบบเงื่อนไข)</p>
-              )}
+                  onClick={closeDetailsModal}
+                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-[#e6e2ea] bg-white hover:bg-gray-50 flex items-center justify-center text-[#595963] shrink-0 touch-target cursor-pointer disabled:opacity-50"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            {/* Organization / invoice / setup / special requests */}
-            {(() => {
-              const d = selectedBookingDetails;
-              const setup = formatSetupTime(d);
-              const diet = formatDietSummary(d);
-              const snack = formatSnackTimes(d);
-              const onlineName = onlineMeetingPlatformName(d);
-              const onlineLink = onlineMeetingUrl(d);
-              if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack && !onlineName) return null;
-              return (
-                <div className="space-y-1.5 p-3.5 rounded-2xl border border-[#e6e2ea] bg-[#faf8fd] text-xs">
-                  <h4 className="font-bold text-[#582c83]">หน่วยงานและความต้องการเพิ่มเติม</h4>
-                  {d.organization_name && <p><span className="text-[#595963]">หน่วยงาน:</span> <span className="font-semibold">{d.organization_name}</span></p>}
-                  {d.coordinator_email && <p className="break-all"><span className="text-[#595963]">อีเมล:</span> {d.coordinator_email}</p>}
-                  {onlineName && (
-                    <p className="break-all">
-                      <span className="text-[#595963]">ประชุมออนไลน์:</span> <span className="font-semibold">{onlineName}</span>
-                      {onlineLink ? (
-                        <>
-                          {" – "}
-                          <a href={onlineLink} target="_blank" rel="noopener noreferrer" className="text-[#582c83] underline relative before:absolute before:-inset-3.5 before:content-['']">{onlineLink}</a>
-                        </>
-                      ) : null}
-                    </p>
-                  )}
-                  {setup && <p><span className="text-[#595963]">เข้าจัดเตรียม/ซ้อม:</span> {setup}</p>}
-                  {snack && <p><span className="text-[#595963]">เสิร์ฟอาหารว่าง:</span> {snack}</p>}
-                  {diet && <p><span className="text-[#595963]">อาหารพิเศษ:</span> {diet}</p>}
-                  {!menusDiffer(d.day_menus) && (() => {
-                    const dietObj = parseExtraDetails(d.extra_details)?.diet;
-                    const lunchHeadcount = Array.isArray(d.items)
-                      ? d.items.reduce(
-                          (sum: number, it: { item_code: string; quantity: number }) =>
-                            sum + lunchHeadcountForItem(it.item_code, it.quantity),
-                          0
-                        )
-                      : 0;
-                    const breakdown = formatLunchDietBreakdown(lunchHeadcount, dietObj);
-                    return breakdown ? (
-                      <p className="font-semibold text-emerald-800">
-                        <span className="text-[#595963] font-normal">ยอดจัดเตรียมอาหารกลางวัน:</span> {breakdown}
-                      </p>
-                    ) : null;
-                  })()}
-                  {d.invoice_requested ? (
-                    <div className="pt-1.5 mt-1.5 border-t border-[#e6e2ea] space-y-0.5">
-                      <p className="font-bold text-[#1e1e24]">ออกใบเสร็จรับเงินในนาม</p>
-                      <p>{d.invoice_name}{d.invoice_branch ? ` (${d.invoice_branch})` : ""}</p>
-                      <p className="text-[#595963] whitespace-pre-line">{d.invoice_address}</p>
-                      <p className="text-[#595963]">เลขผู้เสียภาษี: <span className="font-mono">{d.invoice_tax_id}</span></p>
+            {/* Scrollable Body (2 Columns on Desktop, 1 Column on Mobile) */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+                {/* Left Column: Financial, Meeting Type, Organization/Extra, Payment */}
+                <div className="lg:col-span-5 space-y-4 min-w-0">
+                  {/* Financial Summary */}
+                  {selectedBookingDetails.room_fee_thb ? (
+                    <div className="p-4 bg-[#faf7fd] rounded-2xl border border-[#e6e2ea] space-y-2.5 text-sm">
+                      <h4 className="font-bold text-[#582c83]">สรุปยอดค่าบริการ</h4>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-[#595963]">
+                          {modalDays > 1
+                            ? `ค่าห้อง (${roomTierText} ${selectedBookingDetails.room_fee_thb.toLocaleString()} × ${modalDays} วัน):`
+                            : `ค่าห้อง (${roomTierText}):`}
+                        </span>
+                        <span className="font-bold text-[#1e1e24] shrink-0">{modalRoomTotal.toLocaleString()} บาท</span>
+                      </div>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-amber-800 font-medium">เงินมัดจำการจองห้อง:</span>
+                        <span className="font-bold text-amber-700 shrink-0">
+                          {(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{modalDays > 1 ? " (ครั้งเดียว)" : ""}
+                        </span>
+                      </div>
+                      {modalFoodTotal > 0 && (
+                        <div className="flex justify-between items-center gap-2">
+                          <span className="text-[#595963]">
+                            {modalDays > 1
+                              ? menusDiffer(selectedBookingDetails.day_menus)
+                                ? `ค่าอาหารและเครื่องดื่ม (รวม ${modalDays} วัน):`
+                                : `ค่าอาหารและเครื่องดื่ม (${selectedBookingDetails.total_price_thb.toLocaleString()} × ${modalDays} วัน):`
+                              : "ค่าอาหารและเครื่องดื่ม:"}
+                          </span>
+                          <span className="font-bold text-[#1e1e24] shrink-0">{modalFoodTotal.toLocaleString()} บาท</span>
+                        </div>
+                      )}
+                      <div className="pt-2.5 border-t border-[#e6e2ea] flex justify-between items-center gap-2 text-base font-black">
+                        <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
+                        <span className="text-[#582c83] shrink-0">{modalGrandTotal.toLocaleString()} บาท</span>
+                      </div>
                     </div>
                   ) : null}
-                </div>
-              );
-            })()}
 
-            {/* Food items */}
-            <div className="space-y-2">
-              <h4 className="font-bold text-xs text-[#582c83]">รายการอาหารและเครื่องดื่ม</h4>
-              {menusDiffer(selectedBookingDetails.day_menus) ? (
-                <div className="space-y-3">
-                  {selectedBookingDetails.day_menus.map((m: any) => (
-                    <div key={m.day_index} className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-xs">
-                      <div className="bg-[#f5f0fa] text-[#582c83] font-bold px-3 py-2 flex justify-between border-b border-[#e6e2ea]">
-                        <span>วันที่ {m.day_index}</span>
-                        <span>{(m.total_price_thb || 0).toLocaleString()} บาท</span>
+                  {/* Event type (admin/superadmin can correct it while pending) */}
+                  <div className="space-y-2.5 p-4 rounded-2xl border border-[#e6e2ea] bg-white text-sm">
+                    <p>
+                      <span className="font-bold text-[#582c83]">ประเภทงาน:</span>{" "}
+                      <span className="font-semibold text-[#1e1e24]">{MEETING_TYPE_LABELS[selectedBookingDetails.meeting_type] ?? selectedBookingDetails.meeting_type}</span>
+                    </p>
+                    {selectedBookingDetails.meeting_type === "internal" && selectedBookingDetails.status === "pending" && (
+                      <p className="text-xs sm:text-sm text-amber-800">ตรวจสอบว่าเป็นหน่วยงานภายในจริง หากไม่ใช่ให้เปลี่ยนเป็นอัตราปกติ</p>
+                    )}
+                    {adminUser?.role !== "staff" && selectedBookingDetails.status === "pending" && (
+                      <MeetingTypeEditor
+                        key={selectedBookingDetails.id}
+                        booking={selectedBookingDetails}
+                        disabled={isProcessingAction}
+                        onApply={(t) => handleChangeMeetingType(selectedBookingDetails, t)}
+                      />
+                    )}
+                    {selectedBookingDetails.terms_accepted_at ? (
+                      <p className="text-xs sm:text-sm text-[#595963]">
+                        ยอมรับเงื่อนไข/PDPA เมื่อ {formatThaiDate(selectedBookingDetails.terms_accepted_at)} {formatThaiTime(selectedBookingDetails.terms_accepted_at)} (เวอร์ชัน {selectedBookingDetails.terms_version})
+                      </p>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-gray-500 italic">ไม่มีบันทึกการยอมรับเงื่อนไข (การจองก่อนเริ่มใช้ระบบเงื่อนไข)</p>
+                    )}
+                  </div>
+
+                  {/* Organization / invoice / setup / special requests */}
+                  {(() => {
+                    const d = selectedBookingDetails;
+                    const setup = formatSetupTime(d);
+                    const diet = formatDietSummary(d);
+                    const snack = formatSnackTimes(d);
+                    const onlineName = onlineMeetingPlatformName(d);
+                    const onlineLink = onlineMeetingUrl(d);
+                    if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack && !onlineName) return null;
+                    return (
+                      <div className="space-y-2 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf8fd] text-sm break-words">
+                        <h4 className="font-bold text-[#582c83]">หน่วยงานและความต้องการเพิ่มเติม</h4>
+                        {d.organization_name && <p><span className="text-[#595963]">หน่วยงาน:</span> <span className="font-semibold">{d.organization_name}</span></p>}
+                        {d.coordinator_email && <p className="break-all"><span className="text-[#595963]">อีเมล:</span> {d.coordinator_email}</p>}
+                        {onlineName && (
+                          <p className="break-all">
+                            <span className="text-[#595963]">ประชุมออนไลน์:</span> <span className="font-semibold">{onlineName}</span>
+                            {onlineLink ? (
+                              <>
+                                {" – "}
+                                <a href={onlineLink} target="_blank" rel="noopener noreferrer" className="text-[#582c83] underline relative before:absolute before:-inset-3.5 before:content-['']">{onlineLink}</a>
+                              </>
+                            ) : null}
+                          </p>
+                        )}
+                        {setup && <p><span className="text-[#595963]">เข้าจัดเตรียม/ซ้อม:</span> {setup}</p>}
+                        {snack && <p><span className="text-[#595963]">เสิร์ฟอาหารว่าง:</span> {snack}</p>}
+                        {diet && <p><span className="text-[#595963]">อาหารพิเศษ:</span> {diet}</p>}
+                        {!menusDiffer(d.day_menus) && (() => {
+                          const dietObj = parseExtraDetails(d.extra_details)?.diet;
+                          const lunchHeadcount = Array.isArray(d.items)
+                            ? d.items.reduce(
+                                (sum: number, it: { item_code: string; quantity: number }) =>
+                                  sum + lunchHeadcountForItem(it.item_code, it.quantity),
+                                0
+                              )
+                            : 0;
+                          const breakdown = formatLunchDietBreakdown(lunchHeadcount, dietObj);
+                          return breakdown ? (
+                            <p className="font-semibold text-emerald-800">
+                              <span className="text-[#595963] font-normal">ยอดจัดเตรียมอาหารกลางวัน:</span> {breakdown}
+                            </p>
+                          ) : null;
+                        })()}
+                        {d.invoice_requested ? (
+                          <div className="pt-2 mt-2 border-t border-[#e6e2ea] space-y-1">
+                            <p className="font-bold text-[#1e1e24]">ออกใบเสร็จรับเงินในนาม</p>
+                            <p>{d.invoice_name}{d.invoice_branch ? ` (${d.invoice_branch})` : ""}</p>
+                            <p className="text-[#595963] whitespace-pre-line">{d.invoice_address}</p>
+                            <p className="text-[#595963]">เลขผู้เสียภาษี: <span className="font-mono">{d.invoice_tax_id}</span></p>
+                          </div>
+                        ) : null}
                       </div>
-                      {m.items.length === 0 ? (
-                        <p className="px-3 py-2.5 text-gray-500 italic">ไม่มีอาหารและเครื่องดื่ม</p>
-                      ) : (
-                        <>
+                    );
+                  })()}
+
+                  {/* Payment Slip & Verification */}
+                  {(() => {
+                    const hasPaymentDue = bookingHasPaymentDue(selectedBookingDetails);
+                    const canManagePayLink =
+                      adminUser.role !== "staff" && selectedBookingDetails.status === "approved" && hasPaymentDue;
+                    const canVerifyPayment =
+                      adminUser.role !== "staff" &&
+                      selectedBookingDetails.status === "approved" &&
+                      (hasPaymentDue || Boolean(selectedBookingDetails.payment_slip_url));
+                    const showPaymentSection =
+                      selectedBookingDetails.payment_slip_url ||
+                      (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid") ||
+                      canManagePayLink;
+                    if (!showPaymentSection) return null;
+                    const modalPayCfg = PAYMENT_BADGE_CONFIG[selectedBookingDetails.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
+                    return (
+                    <div className="space-y-3 p-4 rounded-2xl border border-[#e6e2ea] bg-white text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-bold text-[#582c83]">หลักฐานการชำระเงิน (สลิปโอนเงิน)</h4>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${modalPayCfg.cls}`}
+                        >
+                          {modalPayCfg.modalLabel}
+                        </span>
+                      </div>
+
+                      {canManagePayLink && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isGeneratingPayLink}
+                            onClick={async () => {
+                              setIsGeneratingPayLink(true);
+                              try {
+                                let payToken = selectedBookingDetails.payment_token as string | undefined;
+                                let payUrl = payToken
+                                  ? `${window.location.origin}/pay?token=${encodeURIComponent(payToken)}`
+                                  : "";
+                                if (!payUrl) {
+                                  const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                                    method: "POST",
+                                  });
+                                  const data = (await res.json().catch(() => ({}))) as any;
+                                  if (!res.ok || !data.payment_token) {
+                                    throw new Error(data.error || "สร้างลิงก์ชำระเงินไม่สำเร็จ");
+                                  }
+                                  payToken = data.payment_token;
+                                  payUrl = data.pay_url || `${window.location.origin}/pay?token=${encodeURIComponent(data.payment_token)}`;
+                                  setSelectedBookingDetails((prev: any) =>
+                                    prev ? { ...prev, payment_token: payToken } : prev
+                                  );
+                                }
+                                try {
+                                  await navigator.clipboard.writeText(payUrl);
+                                  setCopiedPayLinkId(selectedBookingDetails.id);
+                                  setTimeout(() => {
+                                    setCopiedPayLinkId((curr) => (curr === selectedBookingDetails.id ? null : curr));
+                                  }, 2500);
+                                } catch {
+                                  await dialog.alert({
+                                    title: "ลิงก์แนบสลิปและใบเสร็จ",
+                                    message: payUrl,
+                                    tone: "info",
+                                    confirmLabel: "ปิด",
+                                    cancelLabel: "",
+                                  });
+                                }
+                              } catch (err) {
+                                await dialog.alert({
+                                  title: "เกิดข้อผิดพลาด",
+                                  message: err instanceof Error ? err.message : "สร้างลิงก์ชำระเงินไม่สำเร็จ",
+                                  tone: "danger",
+                                  confirmLabel: "รับทราบ",
+                                  cancelLabel: "",
+                                });
+                              } finally {
+                                setIsGeneratingPayLink(false);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#faf7fd] hover:bg-[#f2eaf9] text-[#582c83] text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer transition-colors"
+                          >
+                            {copiedPayLinkId === selectedBookingDetails.id ? (
+                              <>
+                                <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                                <span>คัดลอกลิงก์แล้ว</span>
+                              </>
+                            ) : (
+                              <>
+                                <Link2 className="w-4 h-4" aria-hidden="true" />
+                                <span>{isGeneratingPayLink ? "กำลังสร้างลิงก์..." : "คัดลอกลิงก์แนบสลิป/ใบเสร็จ"}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+
+                      {selectedBookingDetails.payment_note && (
+                        <p className="text-xs sm:text-sm text-[#595963] break-words">หมายเหตุ: {selectedBookingDetails.payment_note}</p>
+                      )}
+
+                      {selectedBookingDetails.payment_slip_url && (
+                        <div className="space-y-2">
+                          <a
+                            href={selectedBookingDetails.payment_slip_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block max-w-full rounded-2xl border border-[#e6e2ea] overflow-hidden bg-[#faf7fd]"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={selectedBookingDetails.payment_slip_url}
+                              alt="สลิปโอนเงิน"
+                              className="max-h-72 max-w-full object-contain"
+                            />
+                          </a>
+                        </div>
+                      )}
+
+                      {canVerifyPayment && (
+                        <div className="space-y-2 pt-1">
+                          <input
+                            type="text"
+                            value={paymentActionNote}
+                            onChange={(e) => setPaymentActionNote(e.target.value)}
+                            maxLength={500}
+                            aria-label="หมายเหตุการชำระเงิน หรือเหตุผลขอสลิปใหม่"
+                            placeholder="หมายเหตุการชำระเงิน / เหตุผลขอสลิปใหม่ (เช่น ชำระเงินสด, สลิปไม่ชัด)"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-sm text-[#1e1e24] placeholder:text-[#8e8e99] focus:outline-none focus:ring-2 focus:ring-[#582c83] min-h-[44px]"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={isProcessingAction || selectedBookingDetails.payment_status === "verified"}
+                              onClick={async () => {
+                                setIsProcessingAction(true);
+                                try {
+                                  const note = paymentActionNote.trim();
+                                  const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      payment_status: "verified",
+                                      ...(note ? { payment_note: note } : {}),
+                                    }),
+                                  });
+                                  const data = (await res.json().catch(() => ({}))) as any;
+                                  if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+                                  setSelectedBookingDetails((prev: any) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          payment_status: "verified",
+                                          payment_note: data.payment_note ?? prev.payment_note,
+                                          payment_verified_at: data.payment_verified_at ?? prev.payment_verified_at,
+                                        }
+                                      : prev
+                                  );
+                                  setPaymentActionNote("");
+                                  setReloadKey((k) => k + 1);
+                                } catch (err) {
+                                  await dialog.alert({
+                                    title: "เกิดข้อผิดพลาด",
+                                    message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
+                                    tone: "danger",
+                                    confirmLabel: "รับทราบ",
+                                    cancelLabel: "",
+                                  });
+                                } finally {
+                                  setIsProcessingAction(false);
+                                }
+                              }}
+                              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer"
+                            >
+                              ยืนยันรับชำระเงิน
+                            </button>
+                            {(selectedBookingDetails.payment_slip_url ||
+                              selectedBookingDetails.payment_status === "submitted" ||
+                              selectedBookingDetails.payment_status === "verified") && (
+                              <button
+                                type="button"
+                                disabled={isProcessingAction}
+                                onClick={async () => {
+                                  const reason = paymentActionNote.trim();
+                                  if (!reason) {
+                                    await dialog.alert({
+                                      title: "กรุณาระบุเหตุผล",
+                                      message: "กรุณากรอกเหตุผลที่ขอสลิปใหม่ (เช่น สลิปไม่ชัด หรือยอดโอนไม่ครบ) เพื่อแสดงให้ผู้จองเห็น",
+                                      tone: "info",
+                                      confirmLabel: "รับทราบ",
+                                      cancelLabel: "",
+                                    });
+                                    return;
+                                  }
+                                  setIsProcessingAction(true);
+                                  try {
+                                    const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
+                                      method: "PATCH",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ payment_status: "rejected", payment_note: reason }),
+                                    });
+                                    const data = (await res.json().catch(() => ({}))) as any;
+                                    if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+                                    setSelectedBookingDetails((prev: any) =>
+                                      prev
+                                        ? {
+                                            ...prev,
+                                            payment_status: "rejected",
+                                            payment_note: data.payment_note ?? reason,
+                                            payment_verified_at: null,
+                                          }
+                                        : prev
+                                    );
+                                    setPaymentActionNote("");
+                                    setReloadKey((k) => k + 1);
+                                  } catch (err) {
+                                    await dialog.alert({
+                                      title: "เกิดข้อผิดพลาด",
+                                      message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
+                                      tone: "danger",
+                                      confirmLabel: "รับทราบ",
+                                      cancelLabel: "",
+                                    });
+                                  } finally {
+                                    setIsProcessingAction(false);
+                                  }
+                                }}
+                                className="px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer"
+                              >
+                                ขอสลิปใหม่
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Right Column: Food items, Equipment & Notes, Status History */}
+                <div className="lg:col-span-7 space-y-4 min-w-0">
+                  {/* Food items */}
+                  <div className="space-y-2.5 p-4 rounded-2xl border border-[#e6e2ea] bg-white">
+                    <h4 className="font-bold text-sm text-[#582c83]">รายการอาหารและเครื่องดื่ม</h4>
+                    {menusDiffer(selectedBookingDetails.day_menus) ? (
+                      <div className="space-y-3">
+                        {selectedBookingDetails.day_menus.map((m: any) => (
+                          <div key={m.day_index} className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-sm">
+                            <div className="bg-[#f5f0fa] text-[#582c83] font-bold px-3.5 py-2.5 flex justify-between border-b border-[#e6e2ea]">
+                              <span>วันที่ {m.day_index}</span>
+                              <span>{(m.total_price_thb || 0).toLocaleString()} บาท</span>
+                            </div>
+                            {m.items.length === 0 ? (
+                              <p className="px-3.5 py-3 text-gray-500 italic text-xs sm:text-sm">ไม่มีอาหารและเครื่องดื่ม</p>
+                            ) : (
+                              <>
+                                <div className="overflow-x-auto">
+                                  <table className="w-full text-left">
+                                    <tbody className="divide-y divide-[#e6e2ea]">
+                                      {m.items.map((it: any, idx: number) => (
+                                        <tr key={idx}>
+                                          <td className="py-2.5 px-3.5 font-medium text-[#1e1e24]">{it.item_name}</td>
+                                          <td className="py-2.5 px-3 text-center text-[#595963] whitespace-nowrap">{it.quantity}</td>
+                                          <td className="py-2.5 px-3.5 text-right font-bold text-[#1e1e24] whitespace-nowrap">{it.subtotal.toLocaleString()}</td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                                {(() => {
+                                  const dietObj = parseExtraDetails(selectedBookingDetails.extra_details)?.diet;
+                                  const dayHeadcount = m.items.reduce(
+                                    (sum: number, it: { item_code: string; quantity: number }) =>
+                                      sum + lunchHeadcountForItem(it.item_code, it.quantity),
+                                    0
+                                  );
+                                  const dayBreakdown = formatLunchDietBreakdown(dayHeadcount, dietObj);
+                                  return dayBreakdown ? (
+                                    <p className="px-3.5 py-2.5 text-xs sm:text-sm text-emerald-800 font-semibold bg-emerald-50/70 border-t border-[#e6e2ea]">
+                                      จัดเตรียมอาหารกลางวัน: {dayBreakdown}
+                                    </p>
+                                  ) : null;
+                                })()}
+                              </>
+                            )}
+                          </div>
+                        ))}
+                        <div className="flex justify-between px-3.5 py-2.5 rounded-2xl bg-[#faf8fd] border border-[#e6e2ea] text-sm font-bold">
+                          <span className="text-gray-600">ยอดรวมอาหารทุกวัน (VAT):</span>
+                          <span className="text-[#582c83] font-black">{modalFoodTotal.toLocaleString()} บาท</span>
+                        </div>
+                      </div>
+                    ) : !selectedBookingDetails.items || selectedBookingDetails.items.length === 0 ? (
+                      <p className="text-sm text-gray-500 italic p-3 bg-gray-50 rounded-2xl border border-gray-100">ไม่มีรายการอาหารและเครื่องดื่ม</p>
+                    ) : (
+                      <div className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-sm">
+                        <div className="overflow-x-auto">
                           <table className="w-full text-left">
+                            <thead className="bg-[#f5f0fa] text-[#582c83] font-bold border-b border-[#e6e2ea]">
+                              <tr>
+                                <th className="py-2.5 px-3.5">รายการ</th>
+                                <th className="py-2.5 px-3 text-center whitespace-nowrap">จำนวน</th>
+                                <th className="py-2.5 px-3.5 text-right whitespace-nowrap">รวม (บาท)</th>
+                              </tr>
+                            </thead>
                             <tbody className="divide-y divide-[#e6e2ea]">
-                              {m.items.map((it: any, idx: number) => (
-                                <tr key={idx}>
-                                  <td className="py-2 px-3 font-medium text-[#1e1e24]">{it.item_name}</td>
-                                  <td className="py-2 px-3 text-center text-[#595963]">{it.quantity}</td>
-                                  <td className="py-2 px-3 text-right font-bold text-[#1e1e24]">{it.subtotal.toLocaleString()}</td>
+                              {selectedBookingDetails.items.map((it: any) => (
+                                <tr key={it.id} className="hover:bg-gray-50">
+                                  <td className="py-2.5 px-3.5 font-medium text-[#1e1e24]">{it.item_name}</td>
+                                  <td className="py-2.5 px-3 text-center text-[#595963] whitespace-nowrap">{it.quantity}</td>
+                                  <td className="py-2.5 px-3.5 text-right font-bold text-[#1e1e24] whitespace-nowrap">{it.subtotal.toLocaleString()}</td>
                                 </tr>
                               ))}
                             </tbody>
+                            <tfoot className="bg-[#faf8fd] border-t border-[#e6e2ea] font-bold">
+                              <tr>
+                                <td colSpan={2} className="py-2.5 px-3.5 text-right text-gray-600">{modalDays > 1 ? "ยอดรวมต่อวัน (VAT):" : "ยอดรวม (VAT):"}</td>
+                                <td className="py-2.5 px-3.5 text-right text-[#582c83] font-black whitespace-nowrap">{selectedBookingDetails.total_price_thb?.toLocaleString()} บาท</td>
+                              </tr>
+                            </tfoot>
                           </table>
-                          {(() => {
-                            const dietObj = parseExtraDetails(selectedBookingDetails.extra_details)?.diet;
-                            const dayHeadcount = m.items.reduce(
-                              (sum: number, it: { item_code: string; quantity: number }) =>
-                                sum + lunchHeadcountForItem(it.item_code, it.quantity),
-                              0
-                            );
-                            const dayBreakdown = formatLunchDietBreakdown(dayHeadcount, dietObj);
-                            return dayBreakdown ? (
-                              <p className="px-3 py-2 text-emerald-800 font-semibold bg-emerald-50/70 border-t border-[#e6e2ea]">
-                                จัดเตรียมอาหารกลางวัน: {dayBreakdown}
-                              </p>
-                            ) : null;
-                          })()}
-                        </>
-                      )}
-                    </div>
-                  ))}
-                  <div className="flex justify-between px-3 py-2 rounded-2xl bg-[#faf8fd] border border-[#e6e2ea] text-xs font-bold">
-                    <span className="text-gray-600">ยอดรวมอาหารทุกวัน (VAT):</span>
-                    <span className="text-[#582c83] font-black">{groupFoodTotal(selectedBookingDetails).toLocaleString()} บาท</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ) : !selectedBookingDetails.items || selectedBookingDetails.items.length === 0 ? (
-                <p className="text-xs text-gray-500 italic p-3 bg-gray-50 rounded-2xl border border-gray-100">ไม่มีรายการอาหารและเครื่องดื่ม</p>
-              ) : (
-                <div className="border border-[#e6e2ea] rounded-2xl overflow-hidden text-xs">
-                  <table className="w-full text-left">
-                    <thead className="bg-[#f5f0fa] text-[#582c83] font-bold border-b border-[#e6e2ea]">
-                      <tr>
-                        <th className="py-2.5 px-3">รายการ</th>
-                        <th className="py-2.5 px-3 text-center">จำนวน</th>
-                        <th className="py-2.5 px-3 text-right">รวม (บาท)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#e6e2ea]">
-                      {selectedBookingDetails.items.map((it: any) => (
-                        <tr key={it.id} className="hover:bg-gray-50">
-                          <td className="py-2.5 px-3 font-medium text-[#1e1e24]">{it.item_name}</td>
-                          <td className="py-2.5 px-3 text-center text-[#595963]">{it.quantity}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-[#1e1e24]">{it.subtotal.toLocaleString()}</td>
-                        </tr>
+
+                  {/* Equipment & Notes */}
+                  {(() => {
+                    let eqItems: string[] = [];
+                    let eqOther = "";
+                    let eqNotes = "";
+                    if (selectedBookingDetails.equipment_needed) {
+                      try {
+                        const parsed = typeof selectedBookingDetails.equipment_needed === "string"
+                          ? JSON.parse(selectedBookingDetails.equipment_needed)
+                          : selectedBookingDetails.equipment_needed;
+                        if (Array.isArray(parsed.items)) eqItems = parsed.items;
+                        if (parsed.other) eqOther = parsed.other;
+                        if (parsed.notes) eqNotes = parsed.notes;
+                      } catch {
+                        eqOther = String(selectedBookingDetails.equipment_needed);
+                      }
+                    }
+                    const hasEq = eqItems.length > 0 || eqOther || eqNotes;
+                    return (
+                      <div className="space-y-2.5 p-4 rounded-2xl border border-[#e6e2ea] bg-white">
+                        <h4 className="font-bold text-sm text-[#582c83]">อุปกรณ์และหมายเหตุที่ต้องการ</h4>
+                        {!hasEq ? (
+                          <p className="text-sm text-gray-500 italic p-3 bg-gray-50 rounded-2xl border border-gray-100">
+                            ไม่ได้ระบุอุปกรณ์หรือหมายเหตุเพิ่มเติม
+                          </p>
+                        ) : (
+                          <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-100 text-sm space-y-1.5 break-words">
+                            {eqItems.length > 0 && (
+                              <div>
+                                <span className="font-bold text-[#1e1e24]">อุปกรณ์: </span>
+                                <span className="text-[#582c83] font-semibold">{eqItems.join(", ")}</span>
+                              </div>
+                            )}
+                            {eqOther && (
+                              <div>
+                                <span className="font-bold text-[#1e1e24]">อุปกรณ์อื่นๆ: </span>
+                                <span className="text-gray-700">{eqOther}</span>
+                              </div>
+                            )}
+                            {eqNotes && (
+                              <div>
+                                <span className="font-bold text-[#1e1e24]">หมายเหตุเพิ่มเติม: </span>
+                                <span className="text-gray-700">{eqNotes}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Status History */}
+                  <div className="space-y-2.5 p-4 rounded-2xl border border-[#e6e2ea] bg-white">
+                    <h4 className="font-bold text-sm text-[#582c83]">ประวัติการเปลี่ยนสถานะ</h4>
+                    <div className="space-y-2">
+                      {selectedBookingDetails.history?.map((h: any, idx: number) => (
+                        <div key={idx} className="p-3 rounded-xl bg-gray-50 border border-[#e6e2ea] text-xs sm:text-sm space-y-0.5 break-words">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                            <span className="text-[#1e1e24]">
+                              {h.from_status ? `${h.from_status} → ` : ""}{h.to_status}
+                            </span>
+                            <span className="text-gray-500 text-xs">{formatThaiDate(h.changed_at)} {formatThaiTime(h.changed_at)}</span>
+                          </div>
+                          {h.changed_by_name && <p className="text-gray-600 text-xs sm:text-sm">โดย: {h.changed_by_name}</p>}
+                          {h.reason && <p className="text-gray-600 text-xs sm:text-sm">เหตุผล: {h.reason}</p>}
+                        </div>
                       ))}
-                    </tbody>
-                    <tfoot className="bg-[#faf8fd] border-t border-[#e6e2ea] font-bold">
-                      <tr>
-                        <td colSpan={2} className="py-2.5 px-3 text-right text-gray-600">{(selectedBookingDetails.days_total || 1) > 1 ? "ยอดรวมต่อวัน (VAT):" : "ยอดรวม (VAT):"}</td>
-                        <td className="py-2.5 px-3 text-right text-[#582c83] font-black">{selectedBookingDetails.total_price_thb?.toLocaleString()} บาท</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {/* Equipment & Notes */}
-            {(() => {
-              let eqItems: string[] = [];
-              let eqOther = "";
-              let eqNotes = "";
-              if (selectedBookingDetails.equipment_needed) {
-                try {
-                  const parsed = typeof selectedBookingDetails.equipment_needed === "string"
-                    ? JSON.parse(selectedBookingDetails.equipment_needed)
-                    : selectedBookingDetails.equipment_needed;
-                  if (Array.isArray(parsed.items)) eqItems = parsed.items;
-                  if (parsed.other) eqOther = parsed.other;
-                  if (parsed.notes) eqNotes = parsed.notes;
-                } catch {
-                  eqOther = String(selectedBookingDetails.equipment_needed);
-                }
-              }
-              const hasEq = eqItems.length > 0 || eqOther || eqNotes;
-              return (
-                <div className="space-y-2 pt-2 border-t border-[#e6e2ea]">
-                  <h4 className="font-bold text-xs text-[#582c83]">อุปกรณ์และหมายเหตุที่ต้องการ</h4>
-                  {!hasEq ? (
-                    <p className="text-xs text-gray-500 italic p-3 bg-gray-50 rounded-2xl border border-gray-100">
-                      ไม่ได้ระบุอุปกรณ์หรือหมายเหตุเพิ่มเติม
-                    </p>
-                  ) : (
-                    <div className="p-3 bg-gray-50 rounded-2xl border border-gray-100 text-xs space-y-1.5">
-                      {eqItems.length > 0 && (
-                        <div>
-                          <span className="font-bold text-[#1e1e24]">อุปกรณ์: </span>
-                          <span className="text-[#582c83] font-semibold">{eqItems.join(", ")}</span>
-                        </div>
-                      )}
-                      {eqOther && (
-                        <div>
-                          <span className="font-bold text-[#1e1e24]">อุปกรณ์อื่นๆ: </span>
-                          <span className="text-gray-700">{eqOther}</span>
-                        </div>
-                      )}
-                      {eqNotes && (
-                        <div>
-                          <span className="font-bold text-[#1e1e24]">หมายเหตุเพิ่มเติม: </span>
-                          <span className="text-gray-700">{eqNotes}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* Payment Slip & Verification */}
-            {(() => {
-              const hasPaymentDue = bookingHasPaymentDue(selectedBookingDetails);
-              const canManagePayLink =
-                adminUser.role !== "staff" && selectedBookingDetails.status === "approved" && hasPaymentDue;
-              const canVerifyPayment =
-                adminUser.role !== "staff" &&
-                selectedBookingDetails.status === "approved" &&
-                (hasPaymentDue || Boolean(selectedBookingDetails.payment_slip_url));
-              const showPaymentSection =
-                selectedBookingDetails.payment_slip_url ||
-                (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid") ||
-                canManagePayLink;
-              if (!showPaymentSection) return null;
-              const modalPayCfg = PAYMENT_BADGE_CONFIG[selectedBookingDetails.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
-              return (
-              <div className="space-y-2.5 pt-2 border-t border-[#e6e2ea]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="font-bold text-xs text-[#582c83]">หลักฐานการชำระเงิน (สลิปโอนเงิน)</h4>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${modalPayCfg.cls}`}
-                  >
-                    {modalPayCfg.modalLabel}
-                  </span>
-                </div>
-
-                {canManagePayLink && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isGeneratingPayLink}
-                      onClick={async () => {
-                        setIsGeneratingPayLink(true);
-                        try {
-                          let payToken = selectedBookingDetails.payment_token as string | undefined;
-                          let payUrl = payToken
-                            ? `${window.location.origin}/pay?token=${encodeURIComponent(payToken)}`
-                            : "";
-                          if (!payUrl) {
-                            const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                              method: "POST",
-                            });
-                            const data = (await res.json().catch(() => ({}))) as any;
-                            if (!res.ok || !data.payment_token) {
-                              throw new Error(data.error || "สร้างลิงก์ชำระเงินไม่สำเร็จ");
-                            }
-                            payToken = data.payment_token;
-                            payUrl = data.pay_url || `${window.location.origin}/pay?token=${encodeURIComponent(data.payment_token)}`;
-                            setSelectedBookingDetails((prev: any) =>
-                              prev ? { ...prev, payment_token: payToken } : prev
-                            );
-                          }
-                          try {
-                            await navigator.clipboard.writeText(payUrl);
-                            setCopiedPayLinkId(selectedBookingDetails.id);
-                            setTimeout(() => {
-                              setCopiedPayLinkId((curr) => (curr === selectedBookingDetails.id ? null : curr));
-                            }, 2500);
-                          } catch {
-                            await dialog.alert({
-                              title: "ลิงก์แนบสลิปและใบเสร็จ",
-                              message: payUrl,
-                              tone: "info",
-                              confirmLabel: "ปิด",
-                              cancelLabel: "",
-                            });
-                          }
-                        } catch (err) {
-                          await dialog.alert({
-                            title: "เกิดข้อผิดพลาด",
-                            message: err instanceof Error ? err.message : "สร้างลิงก์ชำระเงินไม่สำเร็จ",
-                            tone: "danger",
-                            confirmLabel: "รับทราบ",
-                            cancelLabel: "",
-                          });
-                        } finally {
-                          setIsGeneratingPayLink(false);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#faf7fd] hover:bg-[#f2eaf9] text-[#582c83] text-xs font-bold touch-target disabled:opacity-50 cursor-pointer transition-colors"
-                    >
-                      {copiedPayLinkId === selectedBookingDetails.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                          <span>คัดลอกลิงก์แล้ว</span>
-                        </>
-                      ) : (
-                        <>
-                          <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{isGeneratingPayLink ? "กำลังสร้างลิงก์..." : "คัดลอกลิงก์แนบสลิป/ใบเสร็จ"}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-
-                {selectedBookingDetails.payment_note && (
-                  <p className="text-xs text-[#595963]">หมายเหตุ: {selectedBookingDetails.payment_note}</p>
-                )}
-
-                {selectedBookingDetails.payment_slip_url && (
-                  <div className="space-y-2">
-                    <a
-                      href={selectedBookingDetails.payment_slip_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-block rounded-2xl border border-[#e6e2ea] overflow-hidden bg-[#faf7fd]"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={selectedBookingDetails.payment_slip_url}
-                        alt="สลิปโอนเงิน"
-                        className="max-h-64 object-contain"
-                      />
-                    </a>
-                  </div>
-                )}
-
-                {canVerifyPayment && (
-                  <div className="space-y-2 pt-1">
-                    <input
-                      type="text"
-                      value={paymentActionNote}
-                      onChange={(e) => setPaymentActionNote(e.target.value)}
-                      maxLength={500}
-                      aria-label="หมายเหตุการชำระเงิน หรือเหตุผลขอสลิปใหม่"
-                      placeholder="หมายเหตุการชำระเงิน / เหตุผลขอสลิปใหม่ (เช่น ชำระเงินสด, สลิปไม่ชัด)"
-                      className="w-full px-3.5 py-2 rounded-xl border border-[#e6e2ea] bg-white text-xs text-[#1e1e24] placeholder:text-[#8e8e99] focus:outline-none focus:ring-2 focus:ring-[#582c83] min-h-[44px]"
-                    />
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={isProcessingAction || selectedBookingDetails.payment_status === "verified"}
-                        onClick={async () => {
-                          setIsProcessingAction(true);
-                          try {
-                            const note = paymentActionNote.trim();
-                            const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                payment_status: "verified",
-                                ...(note ? { payment_note: note } : {}),
-                              }),
-                            });
-                            const data = (await res.json().catch(() => ({}))) as any;
-                            if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
-                            setSelectedBookingDetails((prev: any) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    payment_status: "verified",
-                                    payment_note: data.payment_note ?? prev.payment_note,
-                                    payment_verified_at: data.payment_verified_at ?? prev.payment_verified_at,
-                                  }
-                                : prev
-                            );
-                            setPaymentActionNote("");
-                            setReloadKey((k) => k + 1);
-                          } catch (err) {
-                            await dialog.alert({
-                              title: "เกิดข้อผิดพลาด",
-                              message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
-                              tone: "danger",
-                              confirmLabel: "รับทราบ",
-                              cancelLabel: "",
-                            });
-                          } finally {
-                            setIsProcessingAction(false);
-                          }
-                        }}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
-                      >
-                        ยืนยันรับชำระเงิน
-                      </button>
-                      {(selectedBookingDetails.payment_slip_url ||
-                        selectedBookingDetails.payment_status === "submitted" ||
-                        selectedBookingDetails.payment_status === "verified") && (
-                        <button
-                          type="button"
-                          disabled={isProcessingAction}
-                          onClick={async () => {
-                            const reason = paymentActionNote.trim();
-                            if (!reason) {
-                              await dialog.alert({
-                                title: "กรุณาระบุเหตุผล",
-                                message: "กรุณากรอกเหตุผลที่ขอสลิปใหม่ (เช่น สลิปไม่ชัด หรือยอดโอนไม่ครบ) เพื่อแสดงให้ผู้จองเห็น",
-                                tone: "info",
-                                confirmLabel: "รับทราบ",
-                                cancelLabel: "",
-                              });
-                              return;
-                            }
-                            setIsProcessingAction(true);
-                            try {
-                              const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                                method: "PATCH",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ payment_status: "rejected", payment_note: reason }),
-                              });
-                              const data = (await res.json().catch(() => ({}))) as any;
-                              if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
-                              setSelectedBookingDetails((prev: any) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      payment_status: "rejected",
-                                      payment_note: data.payment_note ?? reason,
-                                      payment_verified_at: null,
-                                    }
-                                  : prev
-                              );
-                              setPaymentActionNote("");
-                              setReloadKey((k) => k + 1);
-                            } catch (err) {
-                              await dialog.alert({
-                                title: "เกิดข้อผิดพลาด",
-                                message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
-                                tone: "danger",
-                                confirmLabel: "รับทราบ",
-                                cancelLabel: "",
-                              });
-                            } finally {
-                              setIsProcessingAction(false);
-                            }
-                          }}
-                          className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold touch-target disabled:opacity-50 cursor-pointer"
-                        >
-                          ขอสลิปใหม่
-                        </button>
-                      )}
                     </div>
                   </div>
-                )}
-              </div>
-              );
-            })()}
-
-            {/* Status History */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e2ea]">
-              <h4 className="font-bold text-xs text-[#582c83]">ประวัติการเปลี่ยนสถานะ</h4>
-              <div className="space-y-2">
-                {selectedBookingDetails.history?.map((h: any, idx: number) => (
-                  <div key={idx} className="p-2.5 rounded-xl bg-gray-50 border border-[#e6e2ea] text-xs space-y-0.5">
-                    <div className="flex items-center justify-between font-bold">
-                      <span className="text-[#1e1e24]">
-                        {h.from_status ? `${h.from_status} → ` : ""}{h.to_status}
-                      </span>
-                      <span className="text-gray-500 text-xs">{formatThaiDate(h.changed_at)} {formatThaiTime(h.changed_at)}</span>
-                    </div>
-                    {h.changed_by_name && <p className="text-gray-600 text-xs">โดย: {h.changed_by_name}</p>}
-                    {h.reason && <p className="text-gray-600 text-xs">เหตุผล: {h.reason}</p>}
-                  </div>
-                ))}
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end pt-2">
+            {/* Sticky Footer */}
+            <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#e6e2ea] bg-[#faf7fd] flex items-center justify-end">
               <button
-                onClick={() => {
-                  setPaymentActionNote("");
-                  setSelectedBookingDetails(null);
-                }}
-                className="px-5 py-2 rounded-xl bg-white border border-[#e6e2ea] text-xs font-bold text-[#1e1e24] hover:bg-gray-50 touch-target transition-colors"
+                type="button"
+                disabled={isProcessingAction}
+                onClick={closeDetailsModal}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white border border-[#e6e2ea] text-sm font-bold text-[#1e1e24] hover:bg-gray-50 touch-target transition-colors cursor-pointer disabled:opacity-50"
               >
                 ปิดหน้าต่าง
               </button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
       {/* User Management Modal */}
       {adminUser.role === 'superadmin' && (
         <AdminUserManagementModal
