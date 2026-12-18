@@ -36,7 +36,7 @@ function bookingPayload() {
 test("home: page loads with calendar rooms", async ({ page }) => {
   const res = await page.goto("/");
   expect(res?.status()).toBe(200);
-  await expect(page.getByText("ห้องประชุมชั้น 2").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2" })).toBeVisible();
 });
 
 test("book: form page renders", async ({ page }) => {
@@ -137,7 +137,7 @@ test("admin: approving paid booking warns when bank account is missing", async (
 
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("ยังไม่ได้ตั้งค่าเลขที่บัญชีโอนเงิน");
+  await expect(dialog).toContainText("ยังไม่ได้ตั้งค่าเลขที่บัญชีหรือ QR Code รับโอนเงิน");
 
   await dialog.getByRole("button", { name: "ยกเลิก" }).click();
   await expect(dialog).toBeHidden();
@@ -182,7 +182,7 @@ test("report: monthly report renders", async ({ page }) => {
 test("mobile 375: home and book have no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/");
-  await expect(page.getByText("ห้องประชุมชั้น 2").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2" })).toBeVisible();
   const homeOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
