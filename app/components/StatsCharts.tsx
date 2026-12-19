@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { MonthlyStat, RoomStat, TopItemStat } from "@/lib/stats";
 
 const PURPLE = "#582c83";
@@ -20,6 +20,7 @@ interface MonthlyTrendProps {
 
 export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const W = 720;
   const H = 260;
   const PAD_L = 34;
@@ -27,6 +28,10 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
   const PAD_T = 14;
   const plotW = W - PAD_L - 8;
   const plotH = H - PAD_B - PAD_T;
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth;
+  }, [monthly.length]);
 
   const values = useMemo(
     () =>
@@ -42,98 +47,136 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
   const barW = Math.min(38, barSlot * 0.56);
   const yOf = (v: number) => PAD_T + plotH - (v / yMax) * plotH;
 
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((f) => ({
-    y: PAD_T + plotH * f,
-    label: Math.round(yMax * (1 - f)),
+  const tickValues =
+    yMax <= 4
+      ? Array.from({ length: yMax + 1 }, (_, i) => yMax - i)
+      : Array.from(new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(yMax * (1 - f)))));
+  const gridLines = tickValues.map((v) => ({
+    y: yOf(v),
+    label: v,
   }));
 
   const hovered = hoverIdx != null ? monthly[hoverIdx] : null;
+  const tooltipAlign =
+    hoverIdx == null
+      ? ""
+      : hoverIdx <= 1
+        ? "translate-x-0"
+        : hoverIdx >= monthly.length - 2
+          ? "-translate-x-full"
+          : "-translate-x-1/2";
+  const tooltipLeft =
+    hoverIdx == null
+      ? "0%"
+      : hoverIdx <= 1
+        ? "4%"
+        : hoverIdx >= monthly.length - 2
+          ? "96%"
+          : `${((PAD_L + barSlot * hoverIdx + barSlot / 2) / W) * 100}%`;
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none" role="img" aria-label="กราฟแนวโน้มการจองรายเดือน">
-        {/* gridlines */}
-        {gridLines.map((g, i) => (
-          <g key={i}>
-            <line x1={PAD_L} x2={W - 8} y1={g.y} y2={g.y} stroke="#e8e4ee" strokeWidth="1" />
-            <text x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="10" fill="#8e8e99">
-              {g.label}
-            </text>
-          </g>
-        ))}
-
-        {monthly.map((m, i) => {
-          const cx = PAD_L + barSlot * i + barSlot / 2;
-          const x = cx - barW / 2;
-          const isHover = hoverIdx === i;
-          if (mode === "hours") {
-            const v = m.hours_approved;
-            const y = yOf(v);
-            const h = PAD_T + plotH - y;
-            return (
-              <g key={m.month} onMouseEnter={() => setHoverIdx(i)} onMouseLeave={() => setHoverIdx(null)}>
-                <rect x={x} y={y} width={barW} height={Math.max(h, v > 0 ? 3 : 0)} rx="5" fill={EMERALD} opacity={isHover ? 1 : 0.88} />
-                {!isHover && v > 0 && (
-                  <rect x={x} y={y} width={barW} height={Math.min(10, Math.max(h, 0))} rx="5" fill={EMERALD_LIGHT} opacity="0.55" />
-                )}
-                <MonthLabel cx={cx} y={H - 8} month={m.label_th} idx={i} total={monthly.length} />
+    <div>
+      <div ref={scrollRef} className="overflow-x-auto -mx-1 px-1 pb-1">
+        <div className="relative min-w-[540px] sm:min-w-0">
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none" role="img" aria-label="กราฟแนวโน้มการจองรายเดือน">
+            {/* gridlines */}
+            {gridLines.map((g) => (
+              <g key={g.label}>
+                <line x1={PAD_L} x2={W - 8} y1={g.y} y2={g.y} stroke="#e8e4ee" strokeWidth="1" />
+                <text x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="10" fill="#8e8e99">
+                  {g.label}
+                </text>
               </g>
-            );
-          }
-          // stacked: approved (bottom), pending, rejected, cancelled (top)
-          const segs = [
-            { v: m.counts.approved, fill: EMERALD },
-            { v: m.counts.pending, fill: AMBER },
-            { v: m.counts.rejected, fill: ROSE },
-            { v: m.counts.cancelled, fill: GRAY },
-          ];
-          let acc = 0;
-          const bands = segs
-            .filter((s) => s.v > 0)
-            .map((s) => {
-              const band = {
-                key: s.fill,
-                fill: s.fill,
-                y: yOf(acc + s.v),
-                h: Math.max((s.v / yMax) * plotH, 2),
-              };
-              acc += s.v;
-              return band;
-            });
-          return (
-            <g key={m.month} onMouseEnter={() => setHoverIdx(i)} onMouseLeave={() => setHoverIdx(null)}>
-              {bands.map((b) => (
-                <rect key={b.key} x={x} y={b.y} width={barW} height={b.h} rx="2" fill={b.fill} opacity={isHover ? 1 : 0.9} />
-              ))}
-              {bands.length === 0 && <circle cx={cx} cy={PAD_T + plotH - 2} r="2.5" fill="#d4cfe0" />}
-              <MonthLabel cx={cx} y={H - 8} month={m.label_th} idx={i} total={monthly.length} />
-            </g>
-          );
-        })}
-      </svg>
+            ))}
 
-      {hovered && (
-        <div
-          className="absolute z-10 pointer-events-none -translate-x-1/2 -translate-y-full rounded-2xl bg-[#1e1e24] text-white text-xs px-3 py-2 shadow-xl whitespace-nowrap"
-          style={{
-            left: `${((PAD_L + barSlot * hoverIdx! + barSlot / 2) / W) * 100}%`,
-            top: `${(yOf(values[hoverIdx!]) / H) * 100 - 2}%`,
-          }}
-        >
-          <p className="font-bold mb-1">{hovered.label_th}</p>
-          {mode === "hours" ? (
-            <p>ใช้งาน {hovered.hours_approved.toLocaleString("th-TH")} ชม. (อนุมัติ)</p>
-          ) : (
-            <div className="space-y-0.5">
-              <p className="text-emerald-300">อนุมัติ {hovered.counts.approved}</p>
-              <p className="text-amber-300">รออนุมัติ {hovered.counts.pending}</p>
-              <p className="text-rose-300">ไม่อนุมัติ {hovered.counts.rejected}</p>
-              <p className="text-gray-300">ยกเลิก {hovered.counts.cancelled}</p>
-              <p className="font-bold border-t border-white/20 mt-1 pt-1">รวม {hovered.total}</p>
+            {monthly.map((m, i) => {
+              const slotX = PAD_L + barSlot * i;
+              const cx = slotX + barSlot / 2;
+              const x = cx - barW / 2;
+              const isHover = hoverIdx === i;
+              const toggle = () => setHoverIdx((prev) => (prev === i ? null : i));
+              if (mode === "hours") {
+                const v = m.hours_approved;
+                const y = yOf(v);
+                const h = PAD_T + plotH - y;
+                return (
+                  <g
+                    key={m.month}
+                    onMouseEnter={() => setHoverIdx(i)}
+                    onMouseLeave={() => setHoverIdx(null)}
+                    onClick={toggle}
+                  >
+                    <rect x={slotX} y={PAD_T} width={barSlot} height={plotH} fill="transparent" className="cursor-pointer" />
+                    <rect x={x} y={y} width={barW} height={Math.max(h, v > 0 ? 3 : 0)} rx="5" fill={EMERALD} opacity={isHover ? 1 : 0.88} />
+                    {!isHover && v > 0 && (
+                      <rect x={x} y={y} width={barW} height={Math.min(10, Math.max(h, 0))} rx="5" fill={EMERALD_LIGHT} opacity="0.55" />
+                    )}
+                    <MonthLabel cx={cx} y={H - 8} month={m.label_th} idx={i} total={monthly.length} />
+                  </g>
+                );
+              }
+              // stacked: approved (bottom), pending, rejected, cancelled (top)
+              const segs = [
+                { v: m.counts.approved, fill: EMERALD },
+                { v: m.counts.pending, fill: AMBER },
+                { v: m.counts.rejected, fill: ROSE },
+                { v: m.counts.cancelled, fill: GRAY },
+              ];
+              let acc = 0;
+              const bands = segs
+                .filter((s) => s.v > 0)
+                .map((s) => {
+                  const band = {
+                    key: s.fill,
+                    fill: s.fill,
+                    y: yOf(acc + s.v),
+                    h: Math.max((s.v / yMax) * plotH, 2),
+                  };
+                  acc += s.v;
+                  return band;
+                });
+              return (
+                <g
+                  key={m.month}
+                  onMouseEnter={() => setHoverIdx(i)}
+                  onMouseLeave={() => setHoverIdx(null)}
+                  onClick={toggle}
+                >
+                  <rect x={slotX} y={PAD_T} width={barSlot} height={plotH} fill="transparent" className="cursor-pointer" />
+                  {bands.map((b) => (
+                    <rect key={b.key} x={x} y={b.y} width={barW} height={b.h} rx="2" fill={b.fill} opacity={isHover ? 1 : 0.9} />
+                  ))}
+                  {bands.length === 0 && <circle cx={cx} cy={PAD_T + plotH - 2} r="2.5" fill="#d4cfe0" />}
+                  <MonthLabel cx={cx} y={H - 8} month={m.label_th} idx={i} total={monthly.length} />
+                </g>
+              );
+            })}
+          </svg>
+
+          {hovered && (
+            <div
+              className={`absolute z-10 pointer-events-none ${tooltipAlign} rounded-2xl bg-[#1e1e24] text-white text-xs px-3 py-2 shadow-xl whitespace-nowrap`}
+              style={{
+                left: tooltipLeft,
+                top: "8px",
+              }}
+            >
+              <p className="font-bold mb-1">{hovered.label_th}</p>
+              {mode === "hours" ? (
+                <p>ใช้งาน {hovered.hours_approved.toLocaleString("th-TH")} ชม. (อนุมัติ)</p>
+              ) : (
+                <div className="space-y-0.5">
+                  <p className="text-emerald-300">อนุมัติ {hovered.counts.approved}</p>
+                  <p className="text-amber-300">รออนุมัติ {hovered.counts.pending}</p>
+                  <p className="text-rose-300">ไม่อนุมัติ {hovered.counts.rejected}</p>
+                  <p className="text-gray-300">ยกเลิก {hovered.counts.cancelled}</p>
+                  <p className="font-bold border-t border-white/20 mt-1 pt-1">รวม {hovered.total}</p>
+                </div>
+              )}
             </div>
           )}
         </div>
-      )}
+      </div>
 
       {/* legend */}
       {mode === "bookings" ? (
@@ -238,9 +281,9 @@ export function RoomBars({ rooms }: { rooms: RoomStat[] }) {
     <div className="space-y-4">
       {rooms.map((r, i) => (
         <div key={r.room_id}>
-          <div className="flex items-center justify-between text-xs mb-1.5">
-            <span className="font-bold text-[#1e1e24]">{r.room_name}</span>
-            <span className="text-[#595963]">
+          <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+            <span className="font-bold text-[#1e1e24] min-w-0 leading-snug">{r.room_name}</span>
+            <span className="text-[#595963] shrink-0 whitespace-nowrap">
               {r.count} ครั้ง · {r.hours_approved.toLocaleString("th-TH")} ชม.
             </span>
           </div>
