@@ -330,7 +330,7 @@ export function PublicCalendar() {
           <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-[#e4e2ea]">
             {/* Empty offset days */}
             {Array.from({ length: firstDayIndex }).map((_, i) => (
-              <div key={`empty-${i}`} className="min-h-[56px] sm:min-h-[110px] bg-[#fafafa] p-1 sm:p-1.5" />
+              <div key={`empty-${i}`} className="min-h-[56px] sm:min-h-[110px] bg-[#fafafa] p-0 sm:p-1.5" />
             ))}
 
             {/* Days in month */}
@@ -349,7 +349,7 @@ export function PublicCalendar() {
               return (
                 <div
                   key={`day-${dayNum}`}
-                  className={`min-h-[56px] sm:min-h-[110px] p-1 sm:p-1.5 flex flex-col transition-colors hover:bg-[#faf8fd] ${
+                  className={`min-h-[56px] sm:min-h-[110px] p-0 sm:p-1.5 flex flex-col transition-colors hover:bg-[#faf8fd] ${
                     isToday ? "bg-purple-50/60 ring-1 ring-inset ring-[#582c83]/25" : ""
                   }`}
                 >
@@ -360,7 +360,7 @@ export function PublicCalendar() {
                         type="button"
                         onClick={() => setDayModalData({ dateStr: dayDateStr, events: dayEvents })}
                         aria-label={`วันที่ ${dayNum} มี ${dayEvents.length} รายการ`}
-                        className="w-full flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-lg active:bg-[#f5f0fa]"
+                        className="w-full flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-md active:bg-[#f5f0fa]"
                       >
                         <span className={dayBadgeClass}>{dayNum}</span>
                         <span className="flex items-center justify-center gap-0.5" aria-hidden="true">
