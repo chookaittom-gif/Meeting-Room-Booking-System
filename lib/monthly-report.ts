@@ -40,11 +40,13 @@ export interface ApprovedBookingDetail {
   project_name?: string | null;
   coordinator_name: string;
   coordinator_phone: string;
+  meeting_type: string;
   attendees_count: number;
   starts_at: number;
   ends_at: number;
   setup_starts_at: number | null;
   total_amount_thb: number;
+  deposit_thb: number;
   day_index: number;
   days_total: number;
 }
@@ -202,11 +204,13 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
          b.project_name,
          b.coordinator_name,
          b.coordinator_phone,
+         b.meeting_type,
          b.attendees_count,
          b.starts_at,
          b.ends_at,
          b.setup_starts_at,
          (b.room_fee_thb + b.total_price_thb) AS total_amount_thb,
+         b.deposit_thb,
          b.day_index,
          b.days_total
        FROM bookings b

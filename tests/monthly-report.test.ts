@@ -201,4 +201,49 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     expect(internalPurpose?.label_th).toBe('ประชุมภายในองค์กร');
     expect(internalPurpose?.count).toBe(1);
   });
+
+  it('returns deposit_thb and meeting_type per approved row matching financial summary', async () => {
+    const insert = (
+      id: string,
+      roomId: string,
+      meetingType: string,
+      groupId: string | null,
+      dayIndex: number,
+      daysTotal: number,
+      start: number,
+      end: number,
+      roomFee: number,
+      deposit: number
+    ) =>
+      db.prepare(`
+        INSERT INTO bookings (
+          id, request_key, booking_code, room_id, booking_group_id, day_index, days_total,
+          activity_name, coordinator_name, coordinator_phone, meeting_type,
+          attendees_count, staff_count, table_layout, starts_at, ends_at,
+          status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'act', 'coord', '0812345678', ?, 20, 0, 'classroom', ?, ?, 'approved', 0, ?, ?, 1730000000, 1730000000)
+      `).bind(id, `rk_${id}`, `BK-${id}`, roomId, groupId, dayIndex, daysTotal, meetingType, start, end, roomFee, deposit).run();
+
+    // Multi-day full-day group (deposit charged once on day 1)
+    await insert('md1', 'aviation4', 'seminar', 'grp1', 1, 2, startsAt, startsAt + 8 * 3600, 8000, 5000);
+    await insert('md2', 'aviation4', 'seminar', 'grp1', 2, 2, startsAt + 86400, startsAt + 86400 + 8 * 3600, 8000, 0);
+    // Half-day (3h <= 4h) paid
+    await insert('hd1', 'floor2', 'small_group', null, 1, 1, startsAt + 2 * 86400, startsAt + 2 * 86400 + 3 * 3600, 7500, 10000);
+    // Internal (0 fee, 0 deposit)
+    await insert('in1', 'floor7', 'internal', null, 1, 1, startsAt + 3 * 86400, startsAt + 3 * 86400 + 3 * 3600, 0, 0);
+
+    const report = await getMonthlyReport(db, monthKey);
+    const byId = new Map(report.approved_bookings.map((r) => [r.id, r]));
+
+    expect(byId.get('md1')?.deposit_thb).toBe(5000);
+    expect(byId.get('md2')?.deposit_thb).toBe(0);
+    expect(byId.get('hd1')?.deposit_thb).toBe(10000);
+    expect(byId.get('hd1')?.meeting_type).toBe('small_group');
+    expect(byId.get('in1')?.meeting_type).toBe('internal');
+    expect(byId.get('in1')?.deposit_thb).toBe(0);
+
+    const sumRowDeposit = report.approved_bookings.reduce((s, r) => s + r.deposit_thb, 0);
+    expect(sumRowDeposit).toBe(report.financial.deposit_thb);
+    expect(report.financial.deposit_thb).toBe(15000);
+  });
 });

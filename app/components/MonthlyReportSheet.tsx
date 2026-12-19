@@ -1,7 +1,7 @@
 import { thaiMonthYearFull } from "@/lib/monthly-report";
 import type { MonthlyReport } from "@/lib/monthly-report";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
-import { baseBookingCode } from "@/lib/types";
+import { baseBookingCode, resolveRoomRateTier } from "@/lib/types";
 import { formatSetupTime } from "@/lib/booking-extras";
 
 interface Props {
@@ -41,6 +41,9 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
   const approvedBookings = report.approved_bookings || [];
   const hasApprovedBookings = approvedBookings.length > 0;
   const internalCount = report.purposes?.find((p) => p.meeting_type === "internal")?.count ?? 0;
+  const paidBookings = approvedBookings.filter((b) => b.meeting_type !== "internal");
+  const fullDayPaidDays = paidBookings.filter((b) => resolveRoomRateTier(b.ends_at - b.starts_at) === "full_day").length;
+  const halfDayPaidDays = paidBookings.filter((b) => resolveRoomRateTier(b.ends_at - b.starts_at) === "half_day").length;
 
   const sheetStyle: React.CSSProperties = {
     fontFamily: SHEET_FONT,
@@ -219,8 +222,18 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                 <td style={tdStyle}>ค่าบำรุงสถานที่/ค่าห้องประชุม</td>
                 <td style={{ ...tdStyle, textAlign: "right" }}>{fmtMoney(report.financial.room_fee_thb)}</td>
                 <td style={tdStyle}>
-                  คำนวณตามประเภทห้องและลักษณะการใช้งาน
-                  {internalCount > 0 && ` (รวมการจองภายในองค์กร ${internalCount} ครั้ง — ไม่มีค่าใช้จ่าย)`}
+                  คำนวณตามประเภทห้อง ประเภทงาน และช่วงเวลา (เต็มวัน / ครึ่งวัน ≤ 4 ชม.)
+                  {(fullDayPaidDays > 0 || halfDayPaidDays > 0 || internalCount > 0) && (
+                    <>
+                      {" ("}
+                      {[
+                        fullDayPaidDays > 0 ? `เต็มวัน ${fullDayPaidDays} วัน` : null,
+                        halfDayPaidDays > 0 ? `ครึ่งวัน ${halfDayPaidDays} วัน` : null,
+                        internalCount > 0 ? `ภายในองค์กร ${internalCount} ครั้ง — ยกเว้นค่าใช้จ่าย` : null,
+                      ].filter(Boolean).join(" · ")}
+                      {")"}
+                    </>
+                  )}
                 </td>
               </tr>
               <tr>
@@ -239,7 +252,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   {fmtMoney(report.financial.deposit_thb)}
                 </td>
                 <td style={{ ...tdStyle, color: "#582c83" }}>
-                  เงินมัดจำการจองล่วงหน้าเพื่อยืนยันสิทธิ์ (เพื่อการตรวจสอบ)
+                  เงินมัดจำล่วงหน้าเพื่อยืนยันสิทธิ์ตามอัตราห้อง/ประเภทงาน (ไม่นับรวมซ้ำในยอดรวมข้างต้น)
                 </td>
               </tr>
             </tbody>
@@ -330,7 +343,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           style={sheetStyle}
         >
           {/* หัวตารางหน้า 2 */}
-          <header className="text-center mb-2 pb-1.5 border-b border-[#d4d4d8] report-section">
+          <header className="text-center mb-1.5 pb-1 border-b border-[#d4d4d8] report-section">
             <p>มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง</p>
             <h2 className="font-bold" style={{ fontSize: SZ.title, margin: "1px 0" }}>
               รายละเอียดรายการจองห้องประชุมที่ได้รับการอนุมัติ
@@ -343,7 +356,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           {/* ตารางรายการจองที่อนุมัติ: ไม่ครอบด้วย report-section เพื่อให้แถวไหลต่อข้ามหน้าได้ */}
           <div className="report-scroll report-scroll-annex"><table
             className="w-full table-fixed"
-            style={{ ...tableStyle, fontSize: SZ.annex, lineHeight: 1.25 }}
+            style={{ ...tableStyle, fontSize: SZ.annex, lineHeight: 1.2, marginTop: "2px" }}
           >
             <thead>
               <tr style={{ backgroundColor: "#f0eaf6" }}>
@@ -353,11 +366,16 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                 <th style={annexTdStyle}>ชื่อกิจกรรม / โครงการ</th>
                 <th style={{ ...annexTdStyle, width: "15%" }}>ผู้ขอจอง /<br />โทรศัพท์</th>
                 <th style={{ ...annexTdStyle, width: "9%" }}>ผู้เข้าร่วม<br />(คน)</th>
-                <th style={{ ...annexTdStyle, width: "11%" }}>ยอดรวม<br />(บาท)</th>
+                <th style={{ ...annexTdStyle, width: "13%" }}>ยอดรวม<br />(บาท)</th>
               </tr>
             </thead>
             <tbody>
-              {approvedBookings.map((b, idx) => (
+              {approvedBookings.map((b, idx) => {
+                const isHalfDay = resolveRoomRateTier(b.ends_at - b.starts_at) === "half_day";
+                const tierLabel = b.meeting_type === "internal"
+                  ? `${isHalfDay ? "ครึ่งวัน ≤ 4 ชม." : "เต็มวัน"} · ภายใน`
+                  : (isHalfDay ? "ครึ่งวัน (≤ 4 ชม.)" : "เต็มวัน");
+                return (
                 <tr key={b.id || idx}>
                   <td style={{ ...annexTdStyle, textAlign: "center" }}>{idx + 1}</td>
                   <td style={annexTdStyle}>
@@ -365,6 +383,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                     <div style={{ color: "#444" }}>
                       {formatThaiEpochTime(b.starts_at)} – {formatThaiEpochTime(b.ends_at)}
                     </div>
+                    <div style={{ color: "#555", fontSize: "0.9em" }}>{tierLabel}</div>
                     {formatSetupTime(b) && (
                       <div style={{ color: "#666", fontSize: "0.9em" }}>เข้าจัดเตรียม {formatSetupTime(b)}</div>
                     )}
@@ -391,10 +410,16 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                     {fmt(b.attendees_count)}
                   </td>
                   <td style={{ ...annexTdStyle, textAlign: "right", fontWeight: "600" }}>
-                    {fmtMoney(b.total_amount_thb)}
+                    <div>{fmtMoney(b.total_amount_thb)}</div>
+                    {(b.deposit_thb || 0) > 0 && (
+                      <div style={{ color: "#582c83", fontSize: "0.88em", fontWeight: "normal", whiteSpace: "nowrap" }}>
+                        มัดจำ {fmtMoney(b.deposit_thb)}
+                      </div>
+                    )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               <tr style={{ backgroundColor: "#faf7fd", fontWeight: "bold" }}>
                 <td style={{ ...annexTdStyle, textAlign: "center" }} colSpan={5}>
                   รวมทั้งสิ้น ({approvedBookings.length} รายการ)
@@ -403,14 +428,19 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   {fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.attendees_count || 0), 0))}<br />คน-วัน
                 </td>
                 <td style={{ ...annexTdStyle, textAlign: "right", color: "#582c83" }}>
-                  {fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.total_amount_thb || 0), 0))}
+                  <div>{fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.total_amount_thb || 0), 0))}</div>
+                  {report.financial.deposit_thb > 0 && (
+                    <div style={{ fontSize: "0.82em", fontWeight: "normal" }}>
+                      มัดจำรวม {fmtMoney(report.financial.deposit_thb)}
+                    </div>
+                  )}
                 </td>
               </tr>
             </tbody>
           </table></div>
 
           {/* ท้ายแผ่นที่ 2 */}
-          <footer className="report-section mt-2 pt-1.5" style={{ borderTop: "1px dashed #ccc", fontSize: SZ.annex, color: "#555" }}>
+          <footer className="report-section mt-1.5 pt-1" style={{ borderTop: "1px dashed #ccc", fontSize: SZ.annex, color: "#555" }}>
             <div className="flex justify-between items-center gap-2">
               <span>จัดทำโดย: ระบบจองห้องประชุมอัตโนมัติ มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง</span>
               <span>ข้อมูล ณ {printedAt}</span>
