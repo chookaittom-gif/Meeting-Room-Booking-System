@@ -102,8 +102,8 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
                 return (
                   <g
                     key={m.month}
-                    onMouseEnter={() => setHoverIdx(i)}
-                    onMouseLeave={() => setHoverIdx(null)}
+                    onPointerEnter={(e) => { if (e.pointerType === "mouse") setHoverIdx(i); }}
+                    onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
                     onClick={toggle}
                   >
                     <rect x={slotX} y={PAD_T} width={barSlot} height={plotH} fill="transparent" className="cursor-pointer" />
@@ -138,8 +138,8 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
               return (
                 <g
                   key={m.month}
-                  onMouseEnter={() => setHoverIdx(i)}
-                  onMouseLeave={() => setHoverIdx(null)}
+                  onPointerEnter={(e) => { if (e.pointerType === "mouse") setHoverIdx(i); }}
+                  onPointerLeave={(e) => { if (e.pointerType === "mouse") setHoverIdx(null); }}
                   onClick={toggle}
                 >
                   <rect x={slotX} y={PAD_T} width={barSlot} height={plotH} fill="transparent" className="cursor-pointer" />
