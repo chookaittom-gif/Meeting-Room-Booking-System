@@ -222,7 +222,7 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-3xl bg-white border border-[#e6e2ea] shadow-[0_20px_50px_rgba(88,44,131,0.12)] z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="fixed left-3 right-3 top-20 sm:absolute sm:top-auto sm:left-auto sm:right-0 sm:mt-2 sm:w-96 rounded-3xl bg-white border border-[#e6e2ea] shadow-[0_20px_50px_rgba(88,44,131,0.12)] z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 bg-[#faf8fd] border-b border-[#e6e2ea]">
             <div className="flex items-center gap-2">
@@ -238,7 +238,7 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
                 <button
                   type="button"
                   onClick={(e) => handleMarkAsRead("all", e)}
-                  className="inline-flex items-center gap-1 text-xs text-[#582c83] hover:text-[#432066] font-medium py-1 px-2 rounded-lg hover:bg-white transition-colors"
+                  className="inline-flex items-center gap-1 text-xs text-[#582c83] hover:text-[#432066] font-medium py-2 px-2.5 rounded-lg hover:bg-white transition-colors touch-target"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   อ่านทั้งหมด
@@ -250,7 +250,7 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
                 aria-pressed={soundEnabled}
                 aria-label={soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}
                 title={soundEnabled ? "ปิดเสียงแจ้งเตือน" : "เปิดเสียงแจ้งเตือน"}
-                className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
+                className={`inline-flex items-center justify-center w-11 h-11 rounded-lg transition-colors touch-target ${
                   soundEnabled ? "text-[#582c83] hover:bg-white" : "text-[#b9b4c4] hover:bg-white"
                 }`}
               >
