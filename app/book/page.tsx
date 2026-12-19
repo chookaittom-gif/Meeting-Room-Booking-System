@@ -8,6 +8,7 @@ import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
+import { RoomSelect } from "@/app/components/RoomSelect";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
 import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
@@ -1254,24 +1255,22 @@ function BookingWizardContent() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  <label id="book-room-label" htmlFor="book-room-select" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                     ห้องประชุมที่ต้องการจอง <span className="text-red-500">*</span>
                   </label>
-                  <select
+                  <RoomSelect
+                    id="book-room-select"
+                    labelledBy="book-room-label"
+                    sheetTitle="เลือกห้องประชุมที่ต้องการจอง"
+                    rooms={allowedRooms}
                     value={formData.room_id}
-                    onChange={(e) => {
-                      const fl = getRoomFixedLayout(e.target.value);
-                      updateFormData({ room_id: e.target.value, ...(fl ? { table_layout: fl } : {}) });
+                    onChange={(nextId) => {
+                      const fl = getRoomFixedLayout(nextId);
+                      updateFormData({ room_id: nextId, ...(fl ? { table_layout: fl } : {}) });
                     }}
-                    aria-required="true"
-                    className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
-                  >
-                    {allowedRooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} (ความจุสูงสุด {r.capacity} คน)
-                      </option>
-                    ))}
-                  </select>
+                    showCapacity
+                    required
+                  />
                   {formData.meeting_type === "wedding" && (
                     <p className="text-[11px] font-semibold text-[#582c83]">
                       จัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และอาคารประถมศึกษา ชั้น 7

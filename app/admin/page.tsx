@@ -13,6 +13,7 @@ import { LayoutImagesManagementModal } from "@/app/components/LayoutImagesManage
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
+import { RoomSelect } from "@/app/components/RoomSelect";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
 import {
@@ -746,18 +747,19 @@ export default function AdminDashboardPage() {
           </button>
         </form>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-          <span className="font-bold text-[#1e1e24] shrink-0 text-xs">ห้อง:</span>
-          <select
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[220px] sm:max-w-[340px] min-w-0 shrink-0">
+          <span id="admin-room-filter-label" className="font-bold text-[#1e1e24] shrink-0 text-xs">ห้อง:</span>
+          <RoomSelect
+            id="admin-room-filter"
+            labelledBy="admin-room-filter-label"
+            sheetTitle="กรองตามห้องประชุม"
+            rooms={ROOM_LIST}
             value={roomFilter}
-            onChange={(e) => changeFilter(setRoomFilter, e.target.value)}
-            className="flex-1 sm:flex-initial w-full sm:w-auto px-3 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] text-xs touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83] font-medium shadow-2xs"
-          >
-            <option value="all">ทุกห้อง</option>
-            {ROOM_LIST.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
+            onChange={(val) => changeFilter(setRoomFilter, val)}
+            allOptionLabel="ทุกห้อง"
+            size="sm"
+            className="flex-1 min-w-0"
+          />
         </div>
       </div>
 

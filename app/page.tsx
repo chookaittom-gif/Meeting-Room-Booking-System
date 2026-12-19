@@ -5,6 +5,7 @@ import Image from "next/image";
 import { PublicCalendar } from "./components/PublicCalendar";
 import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
 import { CoordinatorContactCard } from "./components/CoordinatorContactCard";
+import { RoomSelect } from "./components/RoomSelect";
 import { ROOM_LIST, type RoomId } from "@/lib/types";
 import {
   CalendarDays,
@@ -183,17 +184,16 @@ export default function HomePage() {
 
             {/* Room Tabs Switcher: stacked cleanly under image on all screen sizes */}
             <div className="px-3 py-2.5 bg-[#f8f8fc] border-b border-[#e4e2ea] flex items-center justify-between gap-2">
-              <label htmlFor="room-select" className="sr-only">เลือกห้องประชุม</label>
-              <select
+              <label id="room-select-label" htmlFor="room-select" className="sr-only">เลือกห้องประชุม</label>
+              <RoomSelect
                 id="room-select"
+                labelledBy="room-select-label"
+                sheetTitle="เลือกห้องประชุม"
+                rooms={ROOM_LIST}
                 value={activeRoom}
-                onChange={(e) => setActiveRoom(e.target.value as RoomId)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[#e4e2ea] bg-white text-[#18181b] text-sm font-bold touch-target focus:outline-none focus:ring-2 focus:ring-[#582c83]"
-              >
-                {ROOM_LIST.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name} ({r.capacity} คน)</option>
-                ))}
-              </select>
+                onChange={(val) => setActiveRoom(val as RoomId)}
+                showCapacity
+              />
             </div>
           </div>
 
