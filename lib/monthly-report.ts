@@ -63,6 +63,8 @@ export interface MonthlyReport {
   financial: FinancialSummary;
   catering: CateringReportRow[];
   approved_bookings: ApprovedBookingDetail[];
+  pending_count: number;
+  rejected_count: number;
   cancelled_count: number;
 }
 
@@ -223,13 +225,16 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
 
   const approvedBookings: ApprovedBookingDetail[] = approvedRes.results || [];
 
-  const cancelledRes = await db
+  const otherStatusRes = await db
     .prepare(
-      `SELECT COUNT(DISTINCT COALESCE(booking_group_id, id)) AS cnt FROM bookings
-       WHERE status = 'cancelled' AND starts_at >= ? AND starts_at < ?`
+      `SELECT status, COUNT(DISTINCT COALESCE(booking_group_id, id)) AS cnt FROM bookings
+       WHERE status IN ('pending', 'rejected', 'cancelled') AND starts_at >= ? AND starts_at < ?
+       GROUP BY status`
     )
     .bind(start, end)
-    .first<{ cnt: number }>();
+    .all<{ status: string; cnt: number }>();
+
+  const otherCounts = new Map((otherStatusRes.results || []).map((r) => [r.status, r.cnt]));
 
   return {
     month_key: monthKey,
@@ -248,7 +253,9 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
     },
     catering,
     approved_bookings: approvedBookings,
-    cancelled_count: cancelledRes?.cnt || 0,
+    pending_count: otherCounts.get("pending") || 0,
+    rejected_count: otherCounts.get("rejected") || 0,
+    cancelled_count: otherCounts.get("cancelled") || 0,
   };
 }
 

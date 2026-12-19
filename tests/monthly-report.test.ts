@@ -122,10 +122,29 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
       )
     `).bind(startsAt + 259200, endsAt + 259200).run();
 
+    // 5. Rejected booking (MUST NOT be counted in financial or catering)
+    await db.prepare(`
+      INSERT INTO bookings (
+        id, request_key, booking_code, room_id,
+        activity_name, coordinator_name, coordinator_phone,
+        meeting_type, attendees_count, staff_count, table_layout,
+        starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb,
+        created_at, updated_at
+      ) VALUES (
+        'b5', 'rk_5', 'BK-005', 'floor2',
+        'งานไม่อนุมัติ', 'นายไม่อนุมัติ', '0822222222',
+        'seminar', 20, 1, 'classroom',
+        ?, ?, 'rejected', 4500, 10000, 5000,
+        1730000000, 1730000000
+      )
+    `).bind(startsAt + 345600, endsAt + 345600).run();
+
     const report = await getMonthlyReport(db, monthKey);
 
     // Verify bookings count
     expect(report.total_bookings).toBe(2); // b1 and b2
+    expect(report.pending_count).toBe(1); // b3
+    expect(report.rejected_count).toBe(1); // b5
     expect(report.cancelled_count).toBe(1); // b4
 
     // Verify financial summary (only b1 + b2: room_fee = 30000 + 10000, catering = 10000 + 3000, deposit = 15000 + 5000)

@@ -58,13 +58,28 @@ export function PublicCalendar() {
   const [selectedEvent, setSelectedEvent] = useState<PublicCalendarEvent | null>(null);
   const [dayModalData, setDayModalData] = useState<{ dateStr: string; events: PublicCalendarEvent[] } | null>(null);
 
-  // Pagination states for List view (10 items per page)
-  const PAGE_SIZE = 10;
+  // Pagination states for List view (mobile: 5, desktop: 10 items per page)
+  const [isMobile, setIsMobile] = useState(false);
+  const pageSize = isMobile ? 5 : 10;
   const [currentPage, setCurrentPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement>(null);
   const totalItems = events.length;
-  const totalPages = Math.ceil(totalItems / PAGE_SIZE);
+  const totalPages = Math.ceil(totalItems / pageSize);
   const safeCurrentPage = Math.min(Math.max(currentPage, 1), Math.max(totalPages, 1));
-  const paginatedEvents = events.slice((safeCurrentPage - 1) * PAGE_SIZE, safeCurrentPage * PAGE_SIZE);
+  const paginatedEvents = events.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // Current calendar month view state (Bangkok time)
   const [currentDate, setCurrentDate] = useState(() => {
@@ -103,6 +118,10 @@ export function PublicCalendar() {
     fetchEvents();
   }, [roomFilter, statusFilter, monthKey]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [isMobile]);
+
   // Calendar calculations
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -133,7 +152,7 @@ export function PublicCalendar() {
 
   // Shared by both views: the month decides what is loaded
   const monthNav = (
-    <div className="flex items-center justify-between px-6 py-4 border-b border-[#e4e2ea] bg-[#faf9fd]">
+    <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#e4e2ea] bg-[#faf9fd]">
       <h3 className="font-extrabold text-base sm:text-lg text-[#18181b]">
         {thaiMonthName}
       </h3>
@@ -311,7 +330,7 @@ export function PublicCalendar() {
           <div className="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-[#e4e2ea]">
             {/* Empty offset days */}
             {Array.from({ length: firstDayIndex }).map((_, i) => (
-              <div key={`empty-${i}`} className="min-h-[90px] sm:min-h-[110px] bg-[#fafafa] p-1.5" />
+              <div key={`empty-${i}`} className="min-h-[56px] sm:min-h-[110px] bg-[#fafafa] p-1 sm:p-1.5" />
             ))}
 
             {/* Days in month */}
@@ -322,58 +341,86 @@ export function PublicCalendar() {
                 new Date().getDate() === dayNum &&
                 new Date().getMonth() === month &&
                 new Date().getFullYear() === year;
+              const dayDateStr = `${dayNum} ${thaiMonths[month]} ${year + 543}`;
+              const dayBadgeClass = `text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center ${
+                isToday ? "bg-[#582c83] text-white" : "text-[#18181b]"
+              }`;
 
               return (
                 <div
                   key={`day-${dayNum}`}
-                  className={`min-h-[90px] sm:min-h-[110px] p-1.5 flex flex-col transition-colors hover:bg-[#faf8fd] ${
+                  className={`min-h-[56px] sm:min-h-[110px] p-1 sm:p-1.5 flex flex-col transition-colors hover:bg-[#faf8fd] ${
                     isToday ? "bg-purple-50/60 ring-1 ring-inset ring-[#582c83]/25" : ""
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-1">
-                    <span
-                      className={`text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center ${
-                        isToday
-                          ? "bg-[#582c83] text-white"
-                          : "text-[#18181b]"
-                      }`}
-                    >
-                      {dayNum}
-                    </span>
+                  {/* Mobile (< 640px): compact dots + count, tap to open day modal */}
+                  <div className="sm:hidden flex-1 flex">
+                    {dayEvents.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setDayModalData({ dateStr: dayDateStr, events: dayEvents })}
+                        aria-label={`วันที่ ${dayNum} มี ${dayEvents.length} รายการ`}
+                        className="w-full flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-lg active:bg-[#f5f0fa]"
+                      >
+                        <span className={dayBadgeClass}>{dayNum}</span>
+                        <span className="flex items-center justify-center gap-0.5" aria-hidden="true">
+                          {dayEvents.slice(0, 3).map((ev) => (
+                            <span
+                              key={ev.id}
+                              className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[ev.status].dot}`}
+                            />
+                          ))}
+                        </span>
+                        <span className="text-[10px] font-bold text-[#582c83] leading-none">
+                          {dayEvents.length}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="w-full flex-1 min-h-[44px] flex items-center justify-center">
+                        <span className={dayBadgeClass}>{dayNum}</span>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Day Events Badges */}
-                  <div className="space-y-1 flex-1 overflow-hidden">
-                    {dayEvents.slice(0, 2).map((ev) => {
-                      const cfg = STATUS_CONFIG[ev.status];
-                      return (
-                        <button
-                          key={ev.id}
-                          onClick={() => setSelectedEvent(ev)}
-                          className={`w-full text-left p-1 rounded-md border text-xs leading-tight block truncate font-medium transition-opacity hover:opacity-80 active:scale-95 ${cfg.bg} ${cfg.text} ${cfg.border}`}
-                          title={`${ev.room_name} (${formatThaiTime(ev.starts_at)} - ${formatThaiTime(ev.ends_at)}): ${ev.activity_name}`}
-                        >
-                          <span className="font-bold text-[#582c83]">[{getRoomShortLabel(ev.room_id)}]</span>{" "}
-                          {formatThaiTime(ev.starts_at)} {ev.activity_name}
-                        </button>
-                      );
-                    })}
+                  {/* Desktop (>= 640px): full day cell with event badges */}
+                  <div className="hidden sm:flex sm:flex-col sm:flex-1">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className={dayBadgeClass}>{dayNum}</span>
+                    </div>
 
-                    {dayEvents.length > 2 && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDayModalData({
-                            dateStr: `${dayNum} ${thaiMonths[month]} ${year + 543}`,
-                            events: dayEvents,
-                          });
-                        }}
-                        className="w-full text-left px-1.5 py-0.5 rounded text-xs font-bold text-[#582c83] bg-[#f5f0fa] hover:bg-[#ede6f5] border border-[#582c83]/20 transition-colors block truncate"
-                        title={`ดูรายการทั้งหมดของวันที่ ${dayNum} (${dayEvents.length} รายการ)`}
-                      >
-                        + อีก {dayEvents.length - 2} รายการ
-                      </button>
-                    )}
+                    {/* Day Events Badges */}
+                    <div className="space-y-1 flex-1 overflow-hidden">
+                      {dayEvents.slice(0, 2).map((ev) => {
+                        const cfg = STATUS_CONFIG[ev.status];
+                        return (
+                          <button
+                            key={ev.id}
+                            onClick={() => setSelectedEvent(ev)}
+                            className={`w-full text-left p-1 rounded-md border text-xs leading-tight block truncate font-medium transition-opacity hover:opacity-80 active:scale-95 ${cfg.bg} ${cfg.text} ${cfg.border}`}
+                            title={`${ev.room_name} (${formatThaiTime(ev.starts_at)} - ${formatThaiTime(ev.ends_at)}): ${ev.activity_name}`}
+                          >
+                            <span className="font-bold text-[#582c83]">[{getRoomShortLabel(ev.room_id)}]</span>{" "}
+                            {formatThaiTime(ev.starts_at)} {ev.activity_name}
+                          </button>
+                        );
+                      })}
+
+                      {dayEvents.length > 2 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDayModalData({
+                              dateStr: dayDateStr,
+                              events: dayEvents,
+                            });
+                          }}
+                          className="w-full text-left px-1.5 py-0.5 rounded text-xs font-bold text-[#582c83] bg-[#f5f0fa] hover:bg-[#ede6f5] border border-[#582c83]/20 transition-colors block truncate"
+                          title={`ดูรายการทั้งหมดของวันที่ ${dayNum} (${dayEvents.length} รายการ)`}
+                        >
+                          + อีก {dayEvents.length - 2} รายการ
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -382,7 +429,7 @@ export function PublicCalendar() {
         </div>
       ) : (
         /* =================== LIST VIEW =================== */
-        <div className="card overflow-hidden">
+        <div ref={listTopRef} className="card overflow-hidden">
           {monthNav}
           {events.length === 0 ? (
             <div className="p-12 text-center text-[#52525b] text-sm font-medium">
@@ -435,8 +482,8 @@ export function PublicCalendar() {
                 <Pagination
                   currentPage={safeCurrentPage}
                   totalItems={totalItems}
-                  pageSize={PAGE_SIZE}
-                  onPageChange={setCurrentPage}
+                  pageSize={pageSize}
+                  onPageChange={handlePageChange}
                   className="border-t-0 pt-0"
                 />
               </div>

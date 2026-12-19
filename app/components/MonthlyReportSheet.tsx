@@ -301,13 +301,15 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           )}
         </section>
 
-        {/* 6. การยกเลิก */}
+        {/* 6. สรุปสถานะคำขอจองอื่น ๆ */}
         <section className="report-section mb-2.5">
           <h2 className="font-bold" style={h2Style}>
-            6. รายงานสถิติการยกเลิกการจอง
+            6. สรุปสถานะคำขอจองอื่น ๆ (ไม่นับรวมในสถิติการใช้งานและรายรับ)
           </h2>
           <ul className="space-y-0.5" style={{ paddingLeft: "1.4em", listStyle: "disc" }}>
-            <li>จำนวนการยกเลิกการจอง: {fmt(report.cancelled_count)} ครั้ง</li>
+            <li>
+              รอการอนุมัติ: {fmt(report.pending_count ?? 0)} ครั้ง · ไม่อนุมัติ: {fmt(report.rejected_count ?? 0)} ครั้ง · ยกเลิก: {fmt(report.cancelled_count)} ครั้ง
+            </li>
           </ul>
         </section>
 

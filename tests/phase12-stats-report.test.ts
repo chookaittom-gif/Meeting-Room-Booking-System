@@ -48,10 +48,15 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     expect(r.financial.deposit_thb).toBe(2 * 15000); // deposit once per booking (group + single)
   });
 
-  it('12.31 monthly report: cancelled group counts once', async () => {
+  it('12.31 monthly report: non-approved groups count once per status', async () => {
     await seedGroup('G2', 3, 'cancelled');
+    await seedGroup('G3', 2, 'pending', day1 + 5 * DAY);
+    await seedGroup('G4', 2, 'rejected', day1 + 10 * DAY);
     const r = await getMonthlyReport(db, '2030-03');
+    expect(r.pending_count).toBe(1);
+    expect(r.rejected_count).toBe(1);
     expect(r.cancelled_count).toBe(1);
+    expect(r.total_bookings).toBe(0);
   });
 
   it('12.33 utilization is capped at 100% while hours stay real', async () => {
