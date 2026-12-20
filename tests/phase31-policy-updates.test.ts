@@ -244,6 +244,11 @@ describe('Phase 31: 7 policy & feature updates', () => {
     const mockText = tgCalls[0].body.text as string;
     expect(mockText).toContain('🧪');
     expect(mockText).toContain('BK-MOCK-001');
+    expect(mockText).toContain('/admin?code=BK-MOCK-001');
+    expect(mockText).toContain('ผังห้อง:');
+    expect(mockText).toContain('อุปกรณ์:');
+    expect(mockText).toContain('อาหาร/เครื่องดื่ม:');
+    expect(mockText).toContain('อาหารพิเศษ:');
     expect(mockText).toContain('สรุปรายการจองห้องประชุมวันนี้');
     const afterCount = ((await db.prepare('SELECT COUNT(*) as c FROM bookings').first<{ c: number }>())?.c ?? 0);
     expect(afterCount).toBe(beforeCount);
@@ -366,6 +371,129 @@ describe('Phase 31: 7 policy & feature updates', () => {
         expect(tgCalls[i].body.reply_markup).toBeDefined();
       }
     }
+  });
+
+  it('31.3c: daily summary shows ops details & deep links for today, omits optional empties, hides catering on advance setup', async () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    const tgCalls: any[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        tgCalls.push({ url, body: JSON.parse(String(init?.body ?? '{}')) });
+        return new Response(JSON.stringify({ ok: true, result: { message_id: tgCalls.length } }), { status: 200 });
+      })
+    );
+    await saveTelegramConfig(db, '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', '-100999888', 'bot', KEY);
+
+    const runAtTomorrow0500 = new Date((tomorrowNine - 4 * H) * 1000);
+
+    // 1. Today's approved booking with full ops details + items
+    const { booking: fullB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor2',
+        table_layout: 'theater',
+        activity_name: 'ประชุมพร้อมข้อมูลครบ',
+        starts_at: tomorrowNine,
+        ends_at: tomorrowNine + 4 * H,
+        equipment_needed: JSON.stringify({ items: ['ไมค์ลอย', 'โปรเจคเตอร์'] }),
+        extra_details: {
+          online_meeting: { platform: 'zoom', url: 'https://zoom.us/j/123456789' },
+          snack_times: { morning: '10:00' },
+          diet: { halal: 2, allergy: 1, allergy_note: 'แพ้ถั่ว' },
+        },
+      })
+    );
+    await db
+      .prepare(
+        `INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
+         VALUES (?, ?, 'SNACK_AM', 'อาหารว่างรอบเช้า', 22, 50, 1100)`
+      )
+      .bind('item-full-1', fullB.id)
+      .run();
+
+    // 2. Today's approved booking without optional equipment / catering / snack / diet / online link
+    const { booking: minimalB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'hybridLearning',
+        table_layout: 'boardroom',
+        activity_name: 'ประชุมแบบเรียบง่าย',
+        starts_at: tomorrowNine + 5 * H,
+        ends_at: tomorrowNine + 7 * H,
+      })
+    );
+
+    // 3. Cross-day advance setup booking that also has catering/snack/diet (must NOT show food lines today)
+    const { booking: advB } = await createBookingAtomic(
+      db,
+      payload({
+        room_id: 'floor7',
+        table_layout: 'classroom',
+        activity_name: 'งานพรุ่งนี้เตรียมห้องวันนี้',
+        starts_at: tomorrowNine + DAY,
+        ends_at: tomorrowNine + DAY + 4 * H,
+        setup_starts_at: tomorrowNine + 8 * H,
+        equipment_needed: JSON.stringify({ items: ['ระบบเสียง'] }),
+        extra_details: {
+          snack_times: { afternoon: '14:30' },
+          diet: { jay: 3 },
+        },
+      })
+    );
+    await db
+      .prepare(
+        `INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
+         VALUES (?, ?, 'LUNCH_ADV', 'อาหารกลางวันวันถัดไป', 50, 150, 7500)`
+      )
+      .bind('item-adv-1', advB.id)
+      .run();
+
+    await db
+      .prepare(`UPDATE bookings SET status = 'approved' WHERE id IN (?, ?, ?)`)
+      .bind(fullB.id, minimalB.id, advB.id)
+      .run();
+
+    const res = await sendTelegramDailyApprovedSummary(db, runAtTomorrow0500, KEY);
+    expect(res).toEqual({ success: true, sent: true, count: 3 });
+    expect(tgCalls).toHaveLength(1);
+    const text = tgCalls[0].body.text as string;
+
+    // Split text into the 3 booking blocks
+    const fullStart = text.indexOf('ประชุมพร้อมข้อมูลครบ');
+    const minStart = text.indexOf('ประชุมแบบเรียบง่าย');
+    const advStart = text.indexOf('เข้าจัดเตรียมล่วงหน้าวันนี้');
+    const fullBlock = text.slice(fullStart, minStart);
+    const minBlock = text.slice(minStart, advStart);
+    const advBlock = text.slice(advStart);
+
+    // Full block assertions
+    expect(fullBlock).toContain('🪑 ผังห้อง:');
+    expect(fullBlock).toContain('🎤 อุปกรณ์: ไมค์ลอย, โปรเจคเตอร์');
+    expect(fullBlock).toContain('💻 ประชุมออนไลน์: Zoom – https://zoom.us/j/123456789');
+    expect(fullBlock).toContain('🍽️ อาหาร/เครื่องดื่ม: อาหารว่างรอบเช้า (22 ชุด)');
+    expect(fullBlock).toContain('☕ เสิร์ฟอาหารว่าง: เช้า 10:00 น.');
+    expect(fullBlock).toContain('🥗 อาหารพิเศษ: ฮาลาล 2, แพ้อาหาร 1 • แพ้ถั่ว');
+    expect(fullBlock).toContain(`<a href="https://meeting-room-booking-system.chookait-tom.workers.dev/admin?code=${fullB.booking_code}">${fullB.booking_code}</a>`);
+
+    // Minimal block omits empty optional lines
+    expect(minBlock).toContain('🪑 ผังห้อง:');
+    expect(minBlock).not.toContain('🎤 อุปกรณ์:');
+    expect(minBlock).not.toContain('💻 ประชุมออนไลน์:');
+    expect(minBlock).not.toContain('🍽️ อาหาร/เครื่องดื่ม:');
+    expect(minBlock).not.toContain('☕ เสิร์ฟอาหารว่าง:');
+    expect(minBlock).not.toContain('🥗 อาหารพิเศษ:');
+    expect(minBlock).toContain(`/admin?code=${minimalB.booking_code}`);
+
+    // Advance setup shows layout + equipment + deep link, omits catering/snack/diet
+    expect(advBlock).toContain('🪑 ผังห้อง:');
+    expect(advBlock).toContain('🎤 อุปกรณ์: ระบบเสียง');
+    expect(advBlock).toContain(`/admin?code=${advB.booking_code}`);
+    expect(advBlock).not.toContain('🍽️ อาหาร/เครื่องดื่ม:');
+    expect(advBlock).not.toContain('อาหารกลางวันวันถัดไป');
+    expect(advBlock).not.toContain('☕ เสิร์ฟอาหารว่าง:');
+    expect(advBlock).not.toContain('🥗 อาหารพิเศษ:');
   });
 
   it('31.4 Item 4: free internal approved booking skips LINE & Telegram (still sends Email); paid internal food still sends both', async () => {

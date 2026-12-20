@@ -12,7 +12,13 @@ import {
   adminBookingUrl,
   SITE_URL,
 } from "./line-service";
-import { notificationExtras } from "./booking-extras";
+import {
+  notificationExtras,
+  formatDietSummary,
+  formatSnackTimes,
+  formatOnlineMeeting,
+  onlineMeetingUrl,
+} from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
@@ -209,7 +215,7 @@ function closedKeyboard(bookingCode?: string) {
   return { inline_keyboard: [[{ text: "📋 ดูในระบบ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
 }
 
-function parseEquipment(b: BookingWithDetails): string {
+function parseEquipment(b: { equipment_needed?: string | null }, maxChars = 400): string {
   let equipment = "ไม่ได้ระบุ";
   if (b.equipment_needed) {
     try {
@@ -221,7 +227,7 @@ function parseEquipment(b: BookingWithDetails): string {
       equipment = String(b.equipment_needed);
     }
   }
-  return equipment.length > 400 ? `${equipment.slice(0, 399)}…` : equipment;
+  return equipment.length > maxChars ? `${equipment.slice(0, maxChars - 1)}…` : equipment;
 }
 
 function cateringLines(b: BookingWithDetails): string[] {
@@ -464,6 +470,10 @@ export interface DailySummaryBookingRow {
   setup_starts_at?: number | null;
   day_index?: number | null;
   days_total?: number | null;
+  table_layout?: string | null;
+  equipment_needed?: string | null;
+  extra_details?: string | null;
+  items?: { item_name: string; quantity: number }[];
 }
 
 const THAI_WEEKDAYS_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
@@ -507,6 +517,21 @@ function formatDailySummaryBlock(
     !isAdvanceSetup && b.setup_starts_at
       ? [`   🔧 เข้าจัดเตรียม: ${esc(formatThaiEpochTime(b.setup_starts_at))}`]
       : [];
+  const layoutLine = b.table_layout?.trim()
+    ? [`   🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`]
+    : [];
+  const eq = parseEquipment(b, 200);
+  const equipmentLine = eq !== "ไม่ได้ระบุ" ? [`   🎤 อุปกรณ์: ${esc(eq)}`] : [];
+  const online = onlineMeetingUrl(b) ? formatOnlineMeeting(b) : null;
+  const onlineLine = online ? [`   💻 ประชุมออนไลน์: ${esc(online)}`] : [];
+  const cateringLine =
+    !isAdvanceSetup && b.items && b.items.length > 0
+      ? [`   🍽️ อาหาร/เครื่องดื่ม: ${esc(formatCateringText({ items: b.items }, 250))}`]
+      : [];
+  const snack = !isAdvanceSetup ? formatSnackTimes(b) : null;
+  const snackLine = snack ? [`   ☕ เสิร์ฟอาหารว่าง: ${esc(snack)}`] : [];
+  const diet = !isAdvanceSetup ? formatDietSummary(b) : null;
+  const dietLine = diet ? [`   🥗 อาหารพิเศษ: ${esc(diet)}`] : [];
 
   return [
     headerLine,
@@ -516,7 +541,13 @@ function formatDailySummaryBlock(
     `   👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
     `   👥 ผู้เข้าร่วม: ${totalPeople} คน`,
     ...setupLine,
-    `   🔖 รหัส: <code>${esc(b.booking_code)}</code>`,
+    ...layoutLine,
+    ...equipmentLine,
+    ...onlineLine,
+    ...cateringLine,
+    ...snackLine,
+    ...dietLine,
+    `   🔖 รหัส: <a href="${esc(adminBookingUrl(b.booking_code))}">${esc(b.booking_code)}</a>`,
   ].join("\n");
 }
 
@@ -607,14 +638,15 @@ export function buildDailyApprovedSummaryMessages(
   }
 
   const total = chunks.length;
-  return chunks.map((chunkBlocks, i) =>
-    renderChunk(
+  return chunks.map((chunkBlocks, i) => {
+    const rendered = renderChunk(
       chunkBlocks,
       i === 0 ? prefix : "",
       total > 1 ? ` (${i + 1}/${total})` : "",
       i === total - 1 && pendingCount > 0
-    )
-  );
+    );
+    return maxChars < Number.MAX_SAFE_INTEGER ? fitTelegramLimit(rendered, 4000) : rendered;
+  });
 }
 
 export function buildDailyApprovedSummaryText(
@@ -652,6 +684,10 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
       setup_starts_at: startSec + 8 * 3600,
       day_index: 1,
       days_total: 1,
+      table_layout: "boardroom",
+      equipment_needed: JSON.stringify({ items: ["ไมค์ตั้งโต๊ะ", "จอโปรเจคเตอร์"] }),
+      extra_details: JSON.stringify({ snack_times: { morning: "10:00" } }),
+      items: [{ item_name: "อาหารว่างรอบเช้า", quantity: 25 }],
     },
     {
       id: "mock-2",
@@ -668,6 +704,16 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
       setup_starts_at: null,
       day_index: 1,
       days_total: 2,
+      table_layout: "theater",
+      equipment_needed: JSON.stringify({ items: ["ไมค์ลอย 2 ตัว", "ระบบเสียงห้องประชุม"] }),
+      extra_details: JSON.stringify({
+        snack_times: { afternoon: "14:30" },
+        diet: { halal: 3, allergy: 1, allergy_note: "แพ้กุ้ง" },
+      }),
+      items: [
+        { item_name: "อาหารว่างรอบบ่าย", quantity: 320 },
+        { item_name: "อาหารกลางวันบุฟเฟ่ต์", quantity: 320 },
+      ],
     },
   ];
 }
@@ -689,7 +735,8 @@ export async function sendTelegramDailyApprovedSummary(
         .prepare(
           `SELECT id, booking_code, room_id, activity_name, organization_name,
                   coordinator_name, coordinator_phone, attendees_count, staff_count,
-                  starts_at, ends_at, setup_starts_at, day_index, days_total
+                  starts_at, ends_at, setup_starts_at, day_index, days_total,
+                  table_layout, equipment_needed, extra_details
            FROM bookings
            WHERE status = 'approved'
              AND (
@@ -721,6 +768,30 @@ export async function sendTelegramDailyApprovedSummary(
       .sort((a, b) => (a.setup_starts_at ?? 0) - (b.setup_starts_at ?? 0));
     const pendingCount = Number(pendingRow?.c ?? 0);
     const approvedTotal = todayMeetings.length + advanceSetups.length;
+
+    if (todayMeetings.length > 0) {
+      const itemsByBooking = new Map<string, { item_name: string; quantity: number }[]>();
+      const chunkSize = 80;
+      for (let i = 0; i < todayMeetings.length; i += chunkSize) {
+        const ids = todayMeetings.slice(i, i + chunkSize).map((r) => r.id);
+        const placeholders = ids.map(() => "?").join(", ");
+        const res = await db
+          .prepare(
+            `SELECT booking_id, item_name, quantity FROM booking_items
+             WHERE booking_id IN (${placeholders}) ORDER BY rowid ASC`
+          )
+          .bind(...ids)
+          .all<{ booking_id: string; item_name: string; quantity: number }>();
+        for (const row of res.results ?? []) {
+          const list = itemsByBooking.get(row.booking_id);
+          if (list) list.push({ item_name: row.item_name, quantity: row.quantity });
+          else itemsByBooking.set(row.booking_id, [{ item_name: row.item_name, quantity: row.quantity }]);
+        }
+      }
+      for (const meeting of todayMeetings) {
+        meeting.items = itemsByBooking.get(meeting.id);
+      }
+    }
 
     if (approvedTotal === 0 && pendingCount === 0 && !options?.fallbackMockup) {
       return { success: true, sent: false, count: 0, skipped: true };
