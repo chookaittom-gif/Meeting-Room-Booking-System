@@ -46,18 +46,7 @@ Thumbs.db
 Pic/
 Prompt*.txt
 scratch/
-
-# graft's local graph cache — regenerable, not committed (run `graft build`).
-/graft/
-
 .playwright-cli/
-
-# Repomix
-repomix-output.*
-
-
-# ZCode workspace session data (plans, local tooling)
-.zcode/
 
 # Local credential notes (never commit)
 stafft*.txt

@@ -9,6 +9,12 @@
         "dev"
       ],
       "port": 3000
+    },
+    {
+      "name": "worker",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["wrangler", "dev", "--ip", "127.0.0.1", "--port", "8900"],
+      "port": 8900
     }
   ]
 }
