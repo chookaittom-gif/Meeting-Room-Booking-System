@@ -218,7 +218,7 @@ function BookingWizardContent() {
 
   useEffect(() => {
     if (isLoaded && !isMeetingTypeAllowedForRoom(formData.room_id, formData.meeting_type)) {
-      updateFormData({ room_id: "floor2" });
+      updateFormData({ room_id: "floor7" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, formData.room_id, formData.meeting_type]);

@@ -286,6 +286,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
         makeValidPayload({
           request_key: 'hybridLearning-over-cap',
           room_id: 'hybridLearning',
+          table_layout: 'boardroom',
           attendees_count: 41,
           staff_count: 0,
         })
@@ -297,6 +298,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       makeValidPayload({
         request_key: 'hybridLearning-max-cap',
         room_id: 'hybridLearning',
+        table_layout: 'boardroom',
         attendees_count: 40,
         staff_count: 10,
       })

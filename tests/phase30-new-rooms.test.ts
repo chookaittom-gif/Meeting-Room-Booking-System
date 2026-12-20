@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic, ValidationError } from '../lib/booking-service';
-import { CreateBookingPayload, ROOM_LIST, ROOM_FEE_CATALOG } from '../lib/types';
+import { CreateBookingPayload, ROOM_LIST, ROOM_FEE_CATALOG, getLayoutCapacity } from '../lib/types';
 
 const t = new Date();
 t.setUTCDate(t.getUTCDate() + 1);
@@ -39,14 +39,15 @@ describe('Phase 30: Boardroom-only rooms', () => {
   });
 
   it('lists 6 rooms and new rooms use the Hybrid Learning Room rate', () => {
-    expect(ROOM_LIST.map((r) => r.id)).toEqual(['floor2', 'floor7', 'hybridLearning', 'owlActivity', 'aviation4', 'teak']);
+    expect(ROOM_LIST.map((r) => r.id)).toEqual(['floor7', 'floor2', 'owlActivity', 'hybridLearning', 'aviation4', 'teak']);
     expect(ROOM_FEE_CATALOG.owlActivity).toEqual(ROOM_FEE_CATALOG.hybridLearning);
     expect(ROOM_FEE_CATALOG.teak.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.hybridLearning.seminar.dailyRate);
     expect(ROOM_FEE_CATALOG.aviation4.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.hybridLearning.seminar.dailyRate);
   });
 
   it('accepts boardroom and rejects other layouts for fixed-layout rooms', async () => {
-    for (const room_id of ['teak', 'aviation4']) {
+    expect(getLayoutCapacity('hybridLearning', 'boardroom')).toBe(40);
+    for (const room_id of ['hybridLearning', 'teak', 'aviation4']) {
       const { booking } = await createBookingAtomic(db, payload({ room_id, starts_at: nine, ends_at: nine + 3 * H }));
       expect(booking.room_id).toBe(room_id);
       await expect(createBookingAtomic(db, payload({ room_id, table_layout: 'theater' }))).rejects.toThrow(ValidationError);

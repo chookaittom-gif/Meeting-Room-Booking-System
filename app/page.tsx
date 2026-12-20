@@ -93,7 +93,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
       "ระบบปรับอากาศควบคุมอุณหภูมิเย็นสบาย",
       "เครือข่ายอินเทอร์เน็ต Wi-Fi ความเร็วสูง",
     ],
-    layouts: ["Theater (40)", "Classroom (30)", "Cluster (24)", "U-Shape (20)", "Boardroom (20)", "Hollow Square (20)"],
+    layouts: ["Boardroom (40)"],
     imageSrc: "/images/room-2205.jpg",
     imageWidth: 1024,
     imageHeight: 682,
@@ -151,7 +151,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
 };
 
 export default function HomePage() {
-  const [activeRoom, setActiveRoom] = useState<RoomId>("floor2");
+  const [activeRoom, setActiveRoom] = useState<RoomId>("floor7");
   const currentRoom = ROOM_DATA[activeRoom];
 
   // Current Thai formatted date
@@ -307,10 +307,10 @@ export default function HomePage() {
                   <span>6 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
-                  <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
                   <li>• อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง 500 ท่าน</li>
-                  <li>• Hybrid Learning Room: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
+                  <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
                   <li>• ห้องกิจกรรม OWL ลานทางเชื่อม: 100 ท่าน</li>
+                  <li>• Hybrid Learning Room (Boardroom): 40 ท่าน</li>
                   <li>• อาคารการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
                   <li>• ห้องไม้สัก (Boardroom): 20 ท่าน</li>
                 </ul>

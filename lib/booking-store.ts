@@ -129,7 +129,7 @@ export function getDefaultFormData(): BookingFormData {
     meeting_type: "seminar",
     attendees_count: 50,
     staff_count: 5,
-    room_id: "floor2",
+    room_id: "floor7",
     booking_date: tomorrowStr,
     multi_day: false,
     end_date: tomorrowStr,

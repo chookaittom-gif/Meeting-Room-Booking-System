@@ -14,10 +14,10 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: st
 
 const ROOM_FILTER_OPTIONS = [
   { id: "all", label: "ทั้งหมด" },
-  { id: "floor2", label: "อาคารอาหารนานาชาติ ชั้น 2" },
   { id: "floor7", label: "อาคารประถมศึกษา ชั้น 7" },
-  { id: "hybridLearning", label: "Hybrid Learning Room" },
+  { id: "floor2", label: "อาคารอาหารนานาชาติ ชั้น 2" },
   { id: "owlActivity", label: "ห้องกิจกรรม OWL ลานทางเชื่อม" },
+  { id: "hybridLearning", label: "Hybrid Learning Room" },
   { id: "aviation4", label: "อาคารการบริการการบิน ชั้น 4" },
   { id: "teak", label: "ห้องไม้สัก" },
 ] as const;

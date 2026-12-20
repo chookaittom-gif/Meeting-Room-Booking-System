@@ -58,7 +58,8 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     name: 'ห้องประชุม Hybrid Learning Room',
     shortLabel: 'Hybrid',
     capacity: 40,
-    layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20, hollow_square: 20 },
+    layoutCapacities: { theater: 40, classroom: 40, cluster: 40, ushape: 40, boardroom: 40, hollow_square: 40 },
+    fixedLayout: 'boardroom',
   },
   owlActivity: {
     id: 'owlActivity',
@@ -85,8 +86,8 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
   },
 };
 
-export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.hybridLearning, ROOM_CATALOG.owlActivity, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak];
-export const WEDDING_ALLOWED_ROOMS: readonly RoomId[] = ['floor2', 'floor7'];
+export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor7, ROOM_CATALOG.floor2, ROOM_CATALOG.owlActivity, ROOM_CATALOG.hybridLearning, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak];
+export const WEDDING_ALLOWED_ROOMS: readonly RoomId[] = ['floor7', 'floor2'];
 export function isMeetingTypeAllowedForRoom(roomId: string, meetingType: MeetingType): boolean {
   if (meetingType !== 'wedding') return true;
   return (WEDDING_ALLOWED_ROOMS as readonly string[]).includes(roomId);
