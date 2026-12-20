@@ -26,7 +26,7 @@ export interface Room {
   created_at: number;
 }
 
-export type RoomId = 'floor2' | 'floor7' | 'room2205' | 'aviation4' | 'teak';
+export type RoomId = 'floor2' | 'floor7' | 'hybridLearning' | 'owlActivity' | 'aviation4' | 'teak';
 
 export interface RoomInfo {
   id: RoomId;
@@ -53,10 +53,17 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     capacity: 500,
     layoutCapacities: { theater: 500, classroom: 280, cluster: 160, ushape: 90, boardroom: 50, hollow_square: 90 },
   },
-  room2205: {
-    id: 'room2205',
-    name: 'ห้องประชุม OWL: One World Library',
-    shortLabel: '2205',
+  hybridLearning: {
+    id: 'hybridLearning',
+    name: 'ห้องประชุม Hybrid Learning Room',
+    shortLabel: 'Hybrid',
+    capacity: 40,
+    layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20, hollow_square: 20 },
+  },
+  owlActivity: {
+    id: 'owlActivity',
+    name: 'ห้องกิจกรรม OWL ลานทางเชื่อม',
+    shortLabel: 'OWL กิจกรรม',
     capacity: 40,
     layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20, hollow_square: 20 },
   },
@@ -78,7 +85,7 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
   },
 };
 
-export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.room2205, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak];
+export const ROOM_LIST: RoomInfo[] = [ROOM_CATALOG.floor2, ROOM_CATALOG.floor7, ROOM_CATALOG.hybridLearning, ROOM_CATALOG.owlActivity, ROOM_CATALOG.aviation4, ROOM_CATALOG.teak];
 export const WEDDING_ALLOWED_ROOMS: readonly RoomId[] = ['floor2', 'floor7'];
 export function isMeetingTypeAllowedForRoom(roomId: string, meetingType: MeetingType): boolean {
   if (meetingType !== 'wedding') return true;
@@ -86,6 +93,9 @@ export function isMeetingTypeAllowedForRoom(roomId: string, meetingType: Meeting
 }
 export function getRoomFixedLayout(roomId: string): TableLayout | undefined { return ROOM_CATALOG[roomId as RoomId]?.fixedLayout; }
 export function isRoomId(id: string): id is RoomId { return Object.prototype.hasOwnProperty.call(ROOM_CATALOG, id); }
+/** Legacy room ids kept only so old links (e.g. ?room=room2205) still resolve. */
+const LEGACY_ROOM_ID_ALIASES: Record<string, RoomId> = { room2205: 'hybridLearning' };
+export function normalizeRoomId(id: string): string { return LEGACY_ROOM_ID_ALIASES[id] ?? id; }
 export function getRoomName(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.name ?? roomId; }
 export function getRoomShortLabel(roomId: string): string { return ROOM_CATALOG[roomId as RoomId]?.shortLabel ?? roomId; }
 export function getRoomCapacity(roomId: string): number { return ROOM_CATALOG[roomId as RoomId]?.capacity ?? 300; }
@@ -244,7 +254,13 @@ export const ROOM_FEE_CATALOG: Record<string, Record<MeetingType, RoomFeeInfo>> 
     wedding: { dailyRate: 35000, halfDayRate: 17500, deposit: 17500, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
     internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
   },
-  room2205: {
+  hybridLearning: {
+    seminar: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    small_group: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
+    wedding: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },
+    internal: { dailyRate: 0, halfDayRate: 0, deposit: 0, categoryLabel: 'ประชุมภายในองค์กร' },
+  },
+  owlActivity: {
     seminar: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     small_group: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'อบรมสัมมนาทั่วไป' },
     wedding: { dailyRate: 8000, halfDayRate: 4000, deposit: 4000, categoryLabel: 'จัดเลี้ยงและงานแต่งงาน' },

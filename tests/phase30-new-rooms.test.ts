@@ -38,10 +38,11 @@ describe('Phase 30: Boardroom-only rooms', () => {
     ...o,
   });
 
-  it('lists 5 rooms and new rooms use the OWL rate', () => {
-    expect(ROOM_LIST.map((r) => r.id)).toEqual(['floor2', 'floor7', 'room2205', 'aviation4', 'teak']);
-    expect(ROOM_FEE_CATALOG.teak.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.room2205.seminar.dailyRate);
-    expect(ROOM_FEE_CATALOG.aviation4.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.room2205.seminar.dailyRate);
+  it('lists 6 rooms and new rooms use the Hybrid Learning Room rate', () => {
+    expect(ROOM_LIST.map((r) => r.id)).toEqual(['floor2', 'floor7', 'hybridLearning', 'owlActivity', 'aviation4', 'teak']);
+    expect(ROOM_FEE_CATALOG.owlActivity).toEqual(ROOM_FEE_CATALOG.hybridLearning);
+    expect(ROOM_FEE_CATALOG.teak.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.hybridLearning.seminar.dailyRate);
+    expect(ROOM_FEE_CATALOG.aviation4.seminar.dailyRate).toBe(ROOM_FEE_CATALOG.hybridLearning.seminar.dailyRate);
   });
 
   it('accepts boardroom and rejects other layouts for fixed-layout rooms', async () => {

@@ -618,7 +618,7 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
     {
       id: "mock-1",
       booking_code: "BK-MOCK-001",
-      room_id: "room2205",
+      room_id: "hybridLearning",
       activity_name: "ประชุมวางแผนงานประจำเดือน (ตัวอย่าง)",
       organization_name: "ศูนย์การศึกษาลำปาง",
       coordinator_name: "นางสาวทดสอบ ระบบ",

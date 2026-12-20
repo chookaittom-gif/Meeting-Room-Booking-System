@@ -82,7 +82,7 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(data.catalog.floor2.seminar.dailyRate).toBe(15000);
     expect(data.catalog.floor2.seminar.deposit).toBe(7500);
     expect(data.catalog.floor7.wedding.dailyRate).toBe(35000);
-    expect(data.catalog.room2205.seminar.dailyRate).toBe(8000);
+    expect(data.catalog.hybridLearning.seminar.dailyRate).toBe(8000);
     expect(data.catalog.floor2.internal.dailyRate).toBe(0);
     expect(data.catalog.floor2.internal.deposit).toBe(0);
   });
@@ -132,7 +132,7 @@ describe('Phase 29: admin & superadmin room fee management', () => {
         body: {
           rooms: allRoomFeesPayload({
             floor2: { seminar: 18000, wedding: 24000 },
-            room2205: { seminar: 9500 },
+            hybridLearning: { seminar: 9500 },
           }),
         },
       })
@@ -147,8 +147,8 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(putData.catalog.floor2.wedding.deposit).toBe(12000);
     expect(putData.catalog.floor2.internal.dailyRate).toBe(0);
     expect(putData.catalog.floor2.internal.deposit).toBe(0);
-    expect(putData.catalog.room2205.seminar.dailyRate).toBe(9500);
-    expect(putData.catalog.room2205.seminar.deposit).toBe(4750);
+    expect(putData.catalog.hybridLearning.seminar.dailyRate).toBe(9500);
+    expect(putData.catalog.hybridLearning.seminar.deposit).toBe(4750);
 
     // Public API reflects updates immediately
     const pubData = (await (await publicRoomFeesGET()).json()) as any;

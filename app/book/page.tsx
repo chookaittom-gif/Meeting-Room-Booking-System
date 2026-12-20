@@ -10,7 +10,7 @@ import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, B
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -188,8 +188,9 @@ function BookingWizardContent() {
   useEffect(() => {
     if (!isLoaded) return;
     const patch: Partial<BookingFormData> = {};
-    if (urlRoom && isRoomId(urlRoom) && urlRoom !== formData.room_id) {
-      patch.room_id = urlRoom;
+    const normalizedUrlRoom = urlRoom ? normalizeRoomId(urlRoom) : urlRoom;
+    if (normalizedUrlRoom && isRoomId(normalizedUrlRoom) && normalizedUrlRoom !== formData.room_id) {
+      patch.room_id = normalizedUrlRoom;
     }
     if (urlType === "internal") {
       if (formData.meeting_type !== "internal" || formData.wants_invoice) {

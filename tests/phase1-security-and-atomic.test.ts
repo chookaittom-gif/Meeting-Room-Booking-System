@@ -29,13 +29,15 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
   // -------------------------------------------------------------
   it('1.1 should run migration and seed rooms and admins', async () => {
     const rooms = await db.prepare('SELECT * FROM rooms ORDER BY id ASC').all();
-    expect(rooms.results).toHaveLength(5);
+    expect(rooms.results).toHaveLength(6);
     expect(rooms.results[1].id).toBe('floor2');
     expect(rooms.results[1].capacity_max).toBe(300);
     expect(rooms.results[2].id).toBe('floor7');
     expect(rooms.results[2].capacity_max).toBe(500);
-    expect(rooms.results[3].id).toBe('room2205');
+    expect(rooms.results[3].id).toBe('hybridLearning');
     expect(rooms.results[3].capacity_max).toBe(40);
+    expect(rooms.results[4].id).toBe('owlActivity');
+    expect(rooms.results[4].capacity_max).toBe(40);
 
     const admins = await db.prepare('SELECT username, display_name FROM admins ORDER BY username ASC').all();
     expect(admins.results).toHaveLength(3);
@@ -277,13 +279,13 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(result.booking.staff_count).toBe(30);
   });
 
-  it('4.6.1 should accept 40 attendees and reject 41 attendees for room2205', async () => {
+  it('4.6.1 should accept 40 attendees and reject 41 attendees for hybridLearning', async () => {
     await expect(
       createBookingAtomic(
         db,
         makeValidPayload({
-          request_key: 'room2205-over-cap',
-          room_id: 'room2205',
+          request_key: 'hybridLearning-over-cap',
+          room_id: 'hybridLearning',
           attendees_count: 41,
           staff_count: 0,
         })
@@ -293,13 +295,13 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     const ok = await createBookingAtomic(
       db,
       makeValidPayload({
-        request_key: 'room2205-max-cap',
-        room_id: 'room2205',
+        request_key: 'hybridLearning-max-cap',
+        room_id: 'hybridLearning',
         attendees_count: 40,
         staff_count: 10,
       })
     );
-    expect(ok.booking.room_id).toBe('room2205');
+    expect(ok.booking.room_id).toBe('hybridLearning');
     expect(ok.booking.attendees_count).toBe(40);
   });
 
@@ -498,22 +500,22 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     });
 
     // Room 2205
-    expect(calculateRoomFee('room2205', 'seminar')).toEqual({
+    expect(calculateRoomFee('hybridLearning', 'seminar')).toEqual({
       roomFee: 8000,
       deposit: 4000,
       categoryLabel: 'อบรมสัมมนาทั่วไป',
     });
-    expect(calculateRoomFee('room2205', 'small_group')).toEqual({
+    expect(calculateRoomFee('hybridLearning', 'small_group')).toEqual({
       roomFee: 8000,
       deposit: 4000,
       categoryLabel: 'อบรมสัมมนาทั่วไป',
     });
-    expect(calculateRoomFee('room2205', 'wedding')).toEqual({
+    expect(calculateRoomFee('hybridLearning', 'wedding')).toEqual({
       roomFee: 8000,
       deposit: 4000,
       categoryLabel: 'จัดเลี้ยงและงานแต่งงาน',
     });
-    expect(calculateRoomFee('room2205', 'internal')).toEqual({
+    expect(calculateRoomFee('hybridLearning', 'internal')).toEqual({
       roomFee: 0,
       deposit: 0,
       categoryLabel: 'ประชุมภายในองค์กร',

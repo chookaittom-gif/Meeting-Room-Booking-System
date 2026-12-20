@@ -119,7 +119,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     await expect(createBookingAtomic(db, payload({ setup_starts_at: nine }))).rejects.toThrow(/จัดเตรียม/);
     // early setup before 06:00 (05:00 on the event day) is now allowed
     const okEarly = await createBookingAtomic(db, payload({
-      room_id: 'room2205',
+      room_id: 'hybridLearning',
       attendees_count: 30,
       starts_at: nine - 2 * H,
       ends_at: nine + H,
@@ -142,7 +142,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     // 3 days before: too early
     await expect(createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - 3 * DAY, request_key: 'setup-3d' }))).rejects.toThrow(/จัดเตรียม/);
     // previous day 20:00 (after 19:00): now allowed
-    const okLateSetup = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, room_id: 'room2205', attendees_count: 30, request_key: 'setup-late-2000' }));
+    const okLateSetup = await createBookingAtomic(db, payload({ starts_at: ev, ends_at: ev + 3 * H, setup_starts_at: ev - DAY + 11 * H, room_id: 'hybridLearning', attendees_count: 30, request_key: 'setup-late-2000' }));
     expect(okLateSetup.booking.setup_starts_at).toBe(ev - DAY + 11 * H);
   });
 
@@ -248,7 +248,7 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
     const okRoot = await post(payload({ room_id: 'floor7', meeting_type: 'internal', coordinator_email: 'staff@dusit.ac.th' }));
     expect(okRoot.status).toBe(200);
     const okSub = await post(payload({
-      room_id: 'room2205',
+      room_id: 'hybridLearning',
       attendees_count: 30,
       meeting_type: 'internal',
       coordinator_email: 'officer@lampang.dusit.ac.th',

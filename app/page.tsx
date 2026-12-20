@@ -79,10 +79,10 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     imageHeight: 576,
     imageAlt: "ภาพบรรยากาศห้องประชุมชั้น 7 มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
-  room2205: {
-    id: "room2205",
-    floorLabel: "OWL",
-    title: "ห้องประชุม OWL: One World Library",
+  hybridLearning: {
+    id: "hybridLearning",
+    floorLabel: "Hybrid",
+    title: "ห้องประชุม Hybrid Learning Room",
     capacity: "ความจุสูงสุด 40 คน",
     badgeColor: "bg-emerald-50 text-emerald-900 border-emerald-300",
     tagColor: "text-emerald-800",
@@ -97,7 +97,26 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     imageSrc: "/images/room-2205.jpg",
     imageWidth: 1024,
     imageHeight: 682,
-    imageAlt: "ภาพบรรยากาศห้องประชุม OWL มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+    imageAlt: "ภาพบรรยากาศห้องประชุม Hybrid Learning Room มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+  },
+  owlActivity: {
+    id: "owlActivity",
+    floorLabel: "OWL",
+    title: "ห้องกิจกรรม OWL ลานทางเชื่อม",
+    capacity: "ความจุสูงสุด 40 คน",
+    badgeColor: "bg-lime-50 text-lime-900 border-lime-300",
+    tagColor: "text-lime-800",
+    description: "ห้องกิจกรรม OWL (Activity Room) พื้นที่เอนกประสงค์ OWL Learning Space เหมาะสำหรับกิจกรรมกลุ่ม อบรม สัมมนา และ Workshop",
+    features: [
+      "พื้นที่เอนกประสงค์สำหรับจัดกิจกรรม",
+      "รองรับการเรียนรู้แบบกลุ่ม / Workshop",
+      "เหมาะสำหรับอบรม สัมมนา และกิจกรรมสร้างสรรค์",
+    ],
+    layouts: ["Theater (40)", "Classroom (30)", "Cluster (24)", "U-Shape (20)", "Boardroom (20)", "Hollow Square (20)"],
+    imageSrc: "/images/room-owl-activity.jpg",
+    imageWidth: 1672,
+    imageHeight: 941,
+    imageAlt: "ภาพบรรยากาศห้องกิจกรรม OWL ลานทางเชื่อม มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   },
   aviation4: {
     id: "aviation4",
@@ -285,12 +304,13 @@ export default function HomePage() {
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 flex flex-col gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#582c83]">
                   <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>5 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
+                  <span>6 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
                 <ul className="text-xs text-[#52525b] space-y-1 pl-1">
                   <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
                   <li>• อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง 500 ท่าน</li>
-                  <li>• OWL: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
+                  <li>• Hybrid Learning Room: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
+                  <li>• ห้องกิจกรรม OWL ลานทางเชื่อม: 40 ท่าน</li>
                   <li>• อาคารการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
                   <li>• ห้องไม้สัก (Boardroom): 20 ท่าน</li>
                 </ul>

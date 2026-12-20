@@ -86,10 +86,10 @@ describe('Phase 31: 7 policy & feature updates', () => {
     ...o,
   });
 
-  it('31.1 Item 1: wedding allowed only in floor2 & floor7; rejected on room2205, aviation4, teak', async () => {
+  it('31.1 Item 1: wedding allowed only in floor2 & floor7; rejected on hybridLearning, aviation4, teak', async () => {
     expect(isMeetingTypeAllowedForRoom('floor2', 'wedding')).toBe(true);
     expect(isMeetingTypeAllowedForRoom('floor7', 'wedding')).toBe(true);
-    for (const r of ['room2205', 'aviation4', 'teak']) {
+    for (const r of ['hybridLearning', 'aviation4', 'teak']) {
       expect(isMeetingTypeAllowedForRoom(r, 'wedding')).toBe(false);
       await expect(
         createBookingAtomic(
@@ -97,7 +97,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
           payload({
             room_id: r,
             meeting_type: 'wedding',
-            table_layout: r === 'room2205' ? 'theater' : 'boardroom',
+            table_layout: r === 'hybridLearning' ? 'theater' : 'boardroom',
             attendees_count: 10,
           })
         )
@@ -106,7 +106,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
 
     const { booking: owl } = await createBookingAtomic(
       db,
-      payload({ room_id: 'room2205', meeting_type: 'seminar', attendees_count: 20 })
+      payload({ room_id: 'hybridLearning', meeting_type: 'seminar', attendees_count: 20 })
     );
     await expect(updateBookingMeetingType(db, owl.id, 'wedding', 'admin_user')).rejects.toThrow(
       ValidationError
@@ -182,7 +182,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     const { booking: pendingB } = await createBookingAtomic(
       db,
       payload({
-        room_id: 'room2205',
+        room_id: 'hybridLearning',
         activity_name: 'รออนุมัติไม่ควรขึ้น',
         starts_at: tomorrowNine,
         ends_at: tomorrowNine + 3 * H,
@@ -267,7 +267,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     await createBookingAtomic(
       db,
       payload({
-        room_id: 'room2205',
+        room_id: 'hybridLearning',
         activity_name: 'งานค้างอนุมัติ',
         starts_at: tomorrowNine,
         ends_at: tomorrowNine + 2 * H,
@@ -388,7 +388,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     // A) Free internal (0 room fee, 0 food) -> skip LINE + Telegram, still send GAS email
     const { booking: freeInternal } = await createBookingAtomic(
       db,
-      payload({ room_id: 'room2205', meeting_type: 'internal', items: [] })
+      payload({ room_id: 'hybridLearning', meeting_type: 'internal', items: [] })
     );
     fetchTargets.length = 0;
     const resFree = await statusPATCH(
@@ -439,7 +439,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(tenDays.attendees_count).toBe(500);
 
     // Verify new capacities in catalog and D1
-    expect(ROOM_CATALOG.room2205.capacity).toBe(40);
+    expect(ROOM_CATALOG.hybridLearning.capacity).toBe(40);
     expect(ROOM_CATALOG.floor2.capacity).toBe(300);
     expect(ROOM_CATALOG.aviation4.capacity).toBe(40);
     expect(ROOM_CATALOG.teak.capacity).toBe(20);

@@ -10,7 +10,7 @@ import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
 
 export const metadata: Metadata = {
   title: "ระบบจองห้องประชุม | มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
-  description: "ระบบบริการจองห้องประชุม 5 ห้อง มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
+  description: "ระบบบริการจองห้องประชุม 6 ห้อง มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16 32x32", type: "image/x-icon" },
