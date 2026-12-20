@@ -7,7 +7,7 @@ import { GET, PUT, PATCH, POST, DELETE } from '../app/api/admin/telegram/route';
 import { POST as createBookingPOST } from '../app/api/bookings/route';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
 import { PATCH as meetingTypePATCH } from '../app/api/bookings/[id]/meeting-type/route';
-import { encryptToken, decryptToken, pendingText, approvedText, pendingKeyboard, approvedKeyboard } from '../lib/telegram-service';
+import { encryptToken, decryptToken, pendingText, approvedText, pendingKeyboard, approvedKeyboard, fitTelegramLimit } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { saveRoomFeeOverrides } from '../lib/room-fees';
 
@@ -160,12 +160,20 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(p).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
     expect(p).toContain('หมายเหตุ: ทดสอบเสียงก่อน');
     expect(p).toContain('089-123-4567');
+    expect(p).toContain('💰 ค่าบริการรวม:');
+    expect(p).toContain('ที่นั่งพิเศษ: VVIP 2 | VIP 4');
+    expect(p).toContain('อาหาร/เครื่องดื่ม: อาหารกลางวัน (60 ชุด)');
+    expect(p).not.toContain('| LINE:');
     expect(p).not.toContain('/admin'); // link now lives in the inline button
     expect(pendingKeyboard().inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
     expect(approvedKeyboard().inline_keyboard[0][0].url).toMatch(/^https:\/\/[^/]+$/);
     expect(p).toContain('<blockquote expandable>');
     const evil = pendingText({ ...b, activity_name: 'A <b>&</b> B' });
     expect(evil).toContain('A &lt;b&gt;&amp;&lt;/b&gt; B');
+
+    const withLine = { ...b, coordinator_line_id: 'suda.line' };
+    expect(pendingText(withLine)).toContain('| LINE: suda.line');
+    expect(approvedText(withLine)).toContain('| LINE: suda.line');
 
     const a = approvedText(b);
     expect(a).toContain('🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>');
@@ -175,7 +183,44 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(a).toContain('ที่นั่งพิเศษ: VVIP 2 | VIP 4');
     expect(a).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
     expect(a).toContain('หมายเหตุ: ทดสอบเสียงก่อน');
+    expect(a).not.toContain('| LINE:');
     expect(a).not.toContain('โครงการ:');
+  });
+
+  it('10.9b 30-day distinct long menus stay within Telegram 4096-char limit with balanced HTML', () => {
+    const dayMenus = Array.from({ length: 30 }, (_, i) => ({
+      day_index: i + 1,
+      total_price_thb: 1000 * (i + 1),
+      items: [
+        { item_code: `m${i}`, item_name: `ชุดอาหารกลางวันและอาหารว่างพิเศษประจำวันที่ ${i + 1} `.repeat(2), quantity: 100 + i, subtotal: 1000 },
+        { item_code: `d${i}`, item_name: `เครื่องดื่มสมุนไพรพร้อมน้ำดื่มบรรจุขวดประจำวันที่ ${i + 1} `, quantity: 100 + i, subtotal: 500 },
+      ],
+    }));
+    const longBooking: any = {
+      ...booking(),
+      id: 'long30',
+      booking_code: 'BK-202612-LONG',
+      status: 'pending',
+      days_total: 30,
+      day_index: 1,
+      day_menus: dayMenus,
+      group_food_total_thb: dayMenus.reduce((s, m) => s + m.total_price_thb, 0),
+      items: dayMenus[0].items,
+      equipment_needed: JSON.stringify({ items: Array(40).fill('ไมโครโฟนไร้สายพร้อมขาตั้ง'), other: 'ก'.repeat(900), notes: 'ข'.repeat(900) }),
+    };
+
+    for (const msg of [pendingText(longBooking), approvedText({ ...longBooking, status: 'approved' })]) {
+      expect(msg.length).toBeLessThanOrEqual(4096);
+      expect(msg).toContain('ดูทั้งหมดในระบบ');
+      expect((msg.match(/<blockquote expandable>/g) ?? []).length).toBe(1);
+      expect((msg.match(/<\/blockquote>/g) ?? []).length).toBe(1);
+      expect((msg.match(/<b>/g) ?? []).length).toBe((msg.match(/<\/b>/g) ?? []).length);
+    }
+
+    const hardCapped = fitTelegramLimit(`<b>หัวข้อ</b>\n<blockquote expandable>${'ก'.repeat(5000)}</blockquote>`);
+    expect(hardCapped.length).toBeLessThanOrEqual(4000);
+    expect(hardCapped.endsWith('</blockquote>')).toBe(true);
+    expect((hardCapped.match(/<b>/g) ?? []).length).toBe((hardCapped.match(/<\/b>/g) ?? []).length);
   });
   it('10.10 approvedText includes meeting type and formatted fee for internal meetings', () => {
     const internalFree: any = {

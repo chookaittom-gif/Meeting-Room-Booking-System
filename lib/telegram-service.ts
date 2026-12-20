@@ -8,6 +8,7 @@ import {
   formatCateringText,
   bookingGrandTotal,
   attachGroupMenus,
+  attachBookingItems,
   formatFeeDisplay,
   SITE_URL,
 } from "./line-service";
@@ -228,69 +229,113 @@ function parseEquipment(b: BookingWithDetails): { equipment: string; notes: stri
   return { equipment: clip(equipment, 600), notes: clip(String(notes), 400) };
 }
 
+function cateringLines(b: BookingWithDetails): string[] {
+  // Catering is one line per day when menus differ; indent those under a single label.
+  const parts = formatCateringText(b, 1400).split("\n");
+  return parts.length > 1
+    ? ["🍽️ อาหาร/เครื่องดื่ม:", ...parts.map((l) => `   • ${esc(l)}`)]
+    : [`🍽️ อาหาร/เครื่องดื่ม: ${esc(parts[0])}`];
+}
+
+function coordinatorLine(b: BookingWithDetails): string {
+  return `👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} ${esc(phone(b.coordinator_phone))}${b.coordinator_line_id ? ` | LINE: ${esc(b.coordinator_line_id)}` : ""}`;
+}
+
+function safeHtmlSlice(s: string, limit: number): string {
+  let out = s.slice(0, Math.max(0, limit)).replace(/&[a-zA-Z0-9#]*$/, "").replace(/<[^>]*$/, "");
+  let unclosed = (out.match(/<b>/g) ?? []).length - (out.match(/<\/b>/g) ?? []).length;
+  while (unclosed > 0 && out.length + unclosed * 4 > limit) {
+    out = out.slice(0, Math.max(0, limit - unclosed * 4)).replace(/&[a-zA-Z0-9#]*$/, "").replace(/<[^>]*$/, "");
+    unclosed = (out.match(/<b>/g) ?? []).length - (out.match(/<\/b>/g) ?? []).length;
+  }
+  return unclosed > 0 ? `${out}${"</b>".repeat(unclosed)}` : out;
+}
+
+export function fitTelegramLimit(html: string, max = 4000): string {
+  if (html.length <= max) return html;
+  const openTag = "<blockquote expandable>";
+  const closeTag = "</blockquote>";
+  const bqStart = html.indexOf(openTag);
+  if (bqStart !== -1 && html.endsWith(closeTag)) {
+    const prefix = html.slice(0, bqStart + openTag.length);
+    const inner = html.slice(prefix.length, -closeTag.length);
+    const suffix = `…\n(ดูรายละเอียดทั้งหมดในระบบ)${closeTag}`;
+    const budget = max - prefix.length - suffix.length;
+    if (budget > 0) {
+      return `${prefix}${safeHtmlSlice(inner, budget)}${suffix}`;
+    }
+  }
+  const hasOpenBq = html.includes(openTag);
+  const reserve = hasOpenBq ? 1 + closeTag.length : 1;
+  const trimmed = safeHtmlSlice(html, max - reserve);
+  const closeBq = trimmed.includes(openTag) && !trimmed.includes(closeTag) ? closeTag : "";
+  return `${trimmed}…${closeBq}`;
+}
+
 export function pendingText(b: BookingWithDetails): string {
   const { equipment, notes } = parseEquipment(b);
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const feeLine = formatFeeBreakdown(b);
-  return [
-    "🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>",
-    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
-    "",
-    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
-    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
-    `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
-    `📅 วันที่: ${esc(dateStr)}`,
-    `⏰ เวลา: ${esc(timeStr)}`,
-    "",
-    detailBlock([
-      ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
-      `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
-      `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
-      `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
-      ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
-      `🎤 อุปกรณ์: ${esc(equipment)}`,
-      ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
-      ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
-      `👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} ${esc(phone(b.coordinator_phone))}`,
-    ]),
-  ].join("\n");
+  return fitTelegramLimit(
+    [
+      "🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>",
+      `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
+      "",
+      `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+      ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
+      `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+      `📅 วันที่: ${esc(dateStr)}`,
+      `⏰ เวลา: ${esc(timeStr)}`,
+      `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
+      "",
+      detailBlock([
+        ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
+        `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
+        `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
+        `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
+        ...(b.vvip_seats > 0 || b.vip_seats > 0 ? [`⭐ ที่นั่งพิเศษ: VVIP ${b.vvip_seats} | VIP ${b.vip_seats}`] : []),
+        ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
+        `🎤 อุปกรณ์: ${esc(equipment)}`,
+        ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
+        ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
+        ...cateringLines(b),
+        coordinatorLine(b),
+      ]),
+    ].join("\n")
+  );
 }
 
 export function approvedText(b: BookingWithDetails): string {
   const { equipment, notes } = parseEquipment(b);
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const feeLine = formatFeeBreakdown(b);
-  // Catering is one line per day when menus differ; indent those under a single label.
-  const cateringParts = formatCateringText(b).split("\n");
-  const cateringBlock =
-    cateringParts.length > 1
-      ? ["🍽️ อาหาร/เครื่องดื่ม:", ...cateringParts.map((l) => `   • ${esc(l)}`)]
-      : [`🍽️ อาหาร/เครื่องดื่ม: ${esc(cateringParts[0])}`];
-  return [
-    "🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>",
-    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
-    "",
-    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
-    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
-    `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
-    `📅 วันที่: ${esc(dateStr)}`,
-    `⏰ เวลา: ${esc(timeStr)}`,
-    `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
-    "",
-    detailBlock([
-      ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
-      `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
-      `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
-      `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
-      ...(b.vvip_seats > 0 || b.vip_seats > 0 ? [`⭐ ที่นั่งพิเศษ: VVIP ${b.vvip_seats} | VIP ${b.vip_seats}`] : []),
-      `🎤 อุปกรณ์: ${esc(equipment)}`,
-      ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
-      ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
-      ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
-      ...cateringBlock,
-      `👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} ${esc(phone(b.coordinator_phone))}`,
-    ]),
-  ].join("\n");
+  return fitTelegramLimit(
+    [
+      "🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>",
+      `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
+      "",
+      `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+      ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
+      `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
+      `📅 วันที่: ${esc(dateStr)}`,
+      `⏰ เวลา: ${esc(timeStr)}`,
+      `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
+      "",
+      detailBlock([
+        ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
+        `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
+        `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
+        `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
+        ...(b.vvip_seats > 0 || b.vip_seats > 0 ? [`⭐ ที่นั่งพิเศษ: VVIP ${b.vvip_seats} | VIP ${b.vip_seats}`] : []),
+        `🎤 อุปกรณ์: ${esc(equipment)}`,
+        ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
+        ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
+        ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
+        ...cateringLines(b),
+        coordinatorLine(b),
+      ]),
+    ].join("\n")
+  );
 }
 
 export type ClosedInfo = { status: "rejected" | "cancelled"; wasApproved: boolean; byAdmin: string; reason?: string };
@@ -385,14 +430,10 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
     const booking = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(bookingId).first<BookingWithDetails>();
     if (!booking) return { success: false, error: `Booking not found: ${bookingId}` };
 
-    if (kind === "approved") {
-      const items = await db
-        .prepare("SELECT item_code, item_name, quantity, subtotal FROM booking_items WHERE booking_id = ?")
-        .bind(bookingId)
-        .all<{ item_code: string; item_name: string; quantity: number; subtotal: number }>();
-      booking.items = items.results || [];
-    }
     await attachGroupMenus(db, booking);
+    if (kind === "pending" || kind === "approved") {
+      await attachBookingItems(db, booking);
+    }
 
     const message =
       kind === "pending"
@@ -404,7 +445,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
             : "status" in kind
               ? { text: closedText(booking, kind), reply_markup: closedKeyboard() }
               : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard() };
-    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message });
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message, text: fitTelegramLimit(message.text) });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
     return { success: false, error: "Telegram notification failed" }; // no err.message: could carry the token URL

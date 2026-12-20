@@ -3,6 +3,7 @@ import {
   BookingWithDetails,
   formatBookingSchedule,
   formatThaiDateTimeRange,
+  formatCateringText,
   buildLineFlexMessage,
   buildLinePendingFlexMessage,
 } from '../lib/line-service';
@@ -185,5 +186,43 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(text).toContain('฿1,500 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)');
       expect(text).not.toContain('ค่าห้อง 1 วัน');
     }
+  });
+
+  it('12.44 LINE pending flex includes VVIP/VIP, catering, total, optional LINE ID, and caps altText at 400 chars', () => {
+    const b = base({
+      status: 'pending',
+      activity_name: 'ก'.repeat(200),
+      vvip_seats: 2,
+      vip_seats: 5,
+      coordinator_line_id: 'coord.line',
+      items: [{ item_code: 'lunch_set', item_name: 'ชุดอาหาร', quantity: 50, subtotal: 1500 }],
+    });
+    const pending = buildLinePendingFlexMessage(b) as any;
+    const json = JSON.stringify(pending);
+    expect(pending.altText.length).toBeLessThanOrEqual(400);
+    expect(json).toContain('VVIP: 2 ที่นั่ง | VIP: 5 ที่นั่ง');
+    expect(json).toContain('อาหาร/เครื่องดื่ม:');
+    expect(json).toContain('ชุดอาหาร (50 ชุด)');
+    expect(json).toContain('ค่าบริการรวม:');
+    expect(json).toContain('฿31,500 (รวม VAT)');
+    expect(json).toContain('LINE ID: coord.line');
+
+    const noLine = JSON.stringify(buildLinePendingFlexMessage(base({ status: 'pending' })));
+    expect(noLine).not.toContain('LINE ID:');
+
+    const approved = buildLineFlexMessage(b) as any;
+    expect(approved.altText.length).toBeLessThanOrEqual(400);
+  });
+
+  it('12.45 formatCateringText truncates 30 distinct daily menus within maxChars', () => {
+    const day_menus = Array.from({ length: 30 }, (_, i) => ({
+      day_index: i + 1,
+      total_price_thb: 1000 + i,
+      items: [{ item_code: `m${i}`, item_name: `ชุดอาหารกลางวันและเครื่องดื่มประจำวันที่ ${i + 1} แบบจัดเต็ม`, quantity: 50 + i, subtotal: 1000 }],
+    }));
+    const text = formatCateringText({ day_menus, days_total: 30 }, 1500);
+    expect(text.length).toBeLessThanOrEqual(1500);
+    expect(text).toContain('ดูทั้งหมดในระบบ');
+    expect(text).toContain('วันที่ 1:');
   });
 });

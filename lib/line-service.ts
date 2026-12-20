@@ -136,24 +136,47 @@ export function formatFeeBreakdown(b: FeeFields): string | null {
   ].join(" · ");
 }
 
+function clipText(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 // Food quantity/total are stored per day. Identical menus: "ต่อวัน × N วัน"; different menus: one line per day.
-export function formatCateringText(b: {
-  items?: { item_name: string; quantity: number }[];
-  days_total?: number;
-  day_menus?: DayMenu[];
-}): string {
+export function formatCateringText(
+  b: {
+    items?: { item_name: string; quantity: number }[];
+    days_total?: number;
+    day_menus?: DayMenu[];
+  },
+  maxChars?: number
+): string {
   if (b.day_menus && menusDiffer(b.day_menus)) {
-    return b.day_menus
-      .map((m) => {
-        const text = m.items.length > 0 ? m.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ") : "ไม่มีอาหาร/เครื่องดื่ม";
-        return `วันที่ ${m.day_index}: ${text}`;
-      })
-      .join("\n");
+    const lines = b.day_menus.map((m) => {
+      const text = m.items.length > 0 ? m.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ") : "ไม่มีอาหาร/เครื่องดื่ม";
+      return `วันที่ ${m.day_index}: ${text}`;
+    });
+    const full = lines.join("\n");
+    if (!maxChars || full.length <= maxChars) return full;
+    const kept: string[] = [];
+    let used = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const suffix = `\n… อีก ${lines.length - (i + 1)} วัน (ดูทั้งหมดในระบบ)`;
+      const added = (kept.length > 0 ? 1 : 0) + lines[i].length;
+      if (kept.length > 0 && used + added + suffix.length > maxChars) break;
+      if (kept.length === 0 && lines[i].length + suffix.length > maxChars) {
+        const budget = Math.max(20, maxChars - suffix.length);
+        return `${clipText(lines[i], budget)}\n… อีก ${lines.length - 1} วัน (ดูทั้งหมดในระบบ)`;
+      }
+      kept.push(lines[i]);
+      used += added;
+    }
+    const remaining = lines.length - kept.length;
+    return remaining > 0 ? `${kept.join("\n")}\n… อีก ${remaining} วัน (ดูทั้งหมดในระบบ)` : kept.join("\n");
   }
   if (!b.items || b.items.length === 0) return "ไม่ระบุอาหาร/เครื่องดื่ม";
   const days = b.days_total ?? 1;
   const text = b.items.map((i) => `${i.item_name} (${i.quantity} ชุด)`).join(", ");
-  return days > 1 ? `${text} ต่อวัน × ${days} วัน` : text;
+  const result = days > 1 ? `${text} ต่อวัน × ${days} วัน` : text;
+  return maxChars ? clipText(result, maxChars) : result;
 }
 
 export { groupFoodTotal, menusDiffer };
@@ -194,6 +217,19 @@ export async function attachGroupMenus(
   }
   booking.day_menus = menus;
   booking.group_food_total_thb = menus.reduce((sum, m) => sum + m.total_price_thb, 0);
+}
+
+// Multi-day bookings reuse day 1 items already loaded by attachGroupMenus (0 extra D1 queries).
+export async function attachBookingItems(db: D1Database, booking: BookingWithDetails): Promise<void> {
+  if ((booking.days_total ?? 1) > 1) {
+    booking.items = booking.day_menus?.[0]?.items ?? [];
+    return;
+  }
+  const items = await db
+    .prepare("SELECT item_code, item_name, quantity, subtotal FROM booking_items WHERE booking_id = ?")
+    .bind(booking.id)
+    .all<{ item_code: string; item_name: string; quantity: number; subtotal: number }>();
+  booking.items = items.results || [];
 }
 
 // ponytail: single fee formatter for both LINE Flex & Telegram messages
@@ -316,9 +352,11 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
     }
   }
 
+  const cateringSummary = formatCateringText(booking, 1500);
+
   return {
     type: "flex",
-    altText: `[คำขอใหม่] การจองห้องประชุม: ${booking.activity_name} (${booking.booking_code})`,
+    altText: clipText(`[คำขอใหม่] การจองห้องประชุม: ${booking.activity_name} (${booking.booking_code})`, 400),
     contents: {
       type: "bubble",
       size: "giga",
@@ -424,6 +462,24 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                 ],
               },
               ...lineExtraRows(booking),
+              ...(booking.vvip_seats > 0 || booking.vip_seats > 0
+                ? [
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "ที่นั่งพิเศษ:", size: "xs", color: "#8e8e99", flex: 3 },
+                        {
+                          type: "text",
+                          text: `VVIP: ${booking.vvip_seats} ที่นั่ง | VIP: ${booking.vip_seats} ที่นั่ง`,
+                          size: "xs",
+                          color: "#1e1e24",
+                          flex: 5,
+                        },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 type: "box",
                 layout: "vertical",
@@ -432,6 +488,17 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                   { type: "text", text: "ผู้ประสานงาน:", size: "xs", color: "#8e8e99", weight: "bold" },
                   { type: "text", text: booking.coordinator_name, size: "xs", color: "#1e1e24", weight: "bold", wrap: true, margin: "xs" },
                   { type: "text", text: `โทร. ${formattedPhone}`, size: "xs", color: "#1e1e24", margin: "xs" },
+                  ...(booking.coordinator_line_id
+                    ? [
+                        {
+                          type: "text",
+                          text: `LINE ID: ${booking.coordinator_line_id}`,
+                          size: "xs",
+                          color: "#595963",
+                          margin: "xs",
+                        },
+                      ]
+                    : []),
                 ],
               },
               {
@@ -444,6 +511,36 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                   ...(equipmentNotesText ? [
                     { type: "text", text: `หมายเหตุ: ${equipmentNotesText}`, size: "xs", color: "#b45309", wrap: true, margin: "xs" },
                   ] : []),
+                ],
+              },
+              {
+                type: "box",
+                layout: "horizontal",
+                contents: [
+                  { type: "text", text: "อาหาร/เครื่องดื่ม:", size: "xs", color: "#8e8e99", flex: 3 },
+                  {
+                    type: "text",
+                    text: cateringSummary,
+                    size: "xs",
+                    color: "#1e1e24",
+                    flex: 5,
+                    wrap: true,
+                  },
+                ],
+              },
+              {
+                type: "box",
+                layout: "horizontal",
+                contents: [
+                  { type: "text", text: "ค่าบริการรวม:", size: "xs", color: "#8e8e99", flex: 3 },
+                  {
+                    type: "text",
+                    text: formatFeeDisplay(bookingGrandTotal(booking), booking.meeting_type),
+                    size: "xs",
+                    color: "#582c83",
+                    flex: 5,
+                    weight: "bold",
+                  },
                 ],
               },
             ],
@@ -509,11 +606,11 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
   }
 
   // Summary of items (catering) if any
-  const cateringSummary = formatCateringText(booking);
+  const cateringSummary = formatCateringText(booking, 1500);
 
   return {
     type: "flex",
-    altText: `[อนุมัติแล้ว] การจองห้องประชุม: ${booking.activity_name} (${booking.booking_code})`,
+    altText: clipText(`[อนุมัติแล้ว] การจองห้องประชุม: ${booking.activity_name} (${booking.booking_code})`, 400),
     contents: {
       type: "bubble",
       size: "giga",
@@ -892,13 +989,8 @@ export async function sendLineApprovedNotification(
       };
     }
 
-    const items = await db
-      .prepare("SELECT item_code, item_name, quantity, subtotal FROM booking_items WHERE booking_id = ?")
-      .bind(bookingId)
-      .all<{ item_code: string; item_name: string; quantity: number; subtotal: number }>();
-
-    booking.items = items.results || [];
     await attachGroupMenus(db, booking);
+    await attachBookingItems(db, booking);
 
     // 3. Get secrets
     const { token, groupId } = await getLineCredentials();
@@ -967,6 +1059,7 @@ export async function sendLinePendingNotification(
       return { success: false, error: `Booking not found: ${bookingId}` };
     }
     await attachGroupMenus(db, booking);
+    await attachBookingItems(db, booking);
 
     // Lazily reuse (or create) the queue row for this pending push — the OLDEST
     // row per booking (approval inserts its own later, read newest-first).
