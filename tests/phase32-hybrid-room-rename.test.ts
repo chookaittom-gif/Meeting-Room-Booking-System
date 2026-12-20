@@ -4,6 +4,8 @@ import path from 'node:path';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic } from '../lib/booking-service';
+import { NextRequest } from 'next/server';
+import { GET as getAvailability } from '../app/api/availability/route';
 import { CreateBookingPayload, ROOM_CATALOG, isRoomId, normalizeRoomId } from '../lib/types';
 
 const t = new Date();
@@ -68,5 +70,14 @@ describe('Phase 32: Hybrid Learning Room rename and OWL activity room', () => {
   it('accepts a booking in owlActivity', async () => {
     const { booking } = await createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 40, table_layout: 'theater' }));
     expect(booking.room_id).toBe('owlActivity');
+  });
+
+  it('allows camelCase room IDs on /api/availability', async () => {
+    for (const room of ['hybridLearning', 'owlActivity']) {
+      const res = await getAvailability(new NextRequest(`http://localhost/api/availability?room=${room}&date=2026-12-25`));
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data).toEqual({ success: true, busy: expect.any(Array) });
+    }
   });
 });

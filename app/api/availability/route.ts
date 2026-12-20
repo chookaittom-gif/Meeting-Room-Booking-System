@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const room = searchParams.get("room") ?? "";
     const date = searchParams.get("date") ?? "";
 
-    if (!/^[a-z0-9_-]{1,32}$/.test(room) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) {
+    if (!/^[a-zA-Z0-9_-]{1,32}$/.test(room) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) {
       return NextResponse.json({ error: "พารามิเตอร์ไม่ถูกต้อง", code: "VALIDATION_ERROR" }, { status: 400 });
     }
 
