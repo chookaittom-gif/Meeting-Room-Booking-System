@@ -356,7 +356,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                                 className="p-3.5 rounded-xl border border-dashed border-[#e6e2ea] bg-[#f8f8fc] flex flex-col justify-center gap-1 text-xs text-[#71717a]"
                               >
                                 <span className="font-bold text-[#52525b]">{ft.label}</span>
-                                <span>ห้องนี้ไม่รองรับการจัดเลี้ยงและงานแต่งงาน (เฉพาะชั้น 2 และชั้น 7)</span>
+                                <span>ห้องนี้ไม่รองรับการจัดเลี้ยงและงานแต่งงาน (เฉพาะชั้น 7 และชั้น 2)</span>
                               </div>
                             );
                           }

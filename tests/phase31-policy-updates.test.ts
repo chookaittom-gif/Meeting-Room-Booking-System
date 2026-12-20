@@ -101,7 +101,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
             attendees_count: 10,
           })
         )
-      ).rejects.toThrow(ValidationError);
+      ).rejects.toThrow(/ห้องประชุมอาคารประถมศึกษา ชั้น 7 และห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2/);
     }
 
     const { booking: owl } = await createBookingAtomic(
@@ -109,7 +109,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
       payload({ room_id: 'hybridLearning', table_layout: 'boardroom', meeting_type: 'seminar', attendees_count: 20 })
     );
     await expect(updateBookingMeetingType(db, owl.id, 'wedding', 'admin_user')).rejects.toThrow(
-      ValidationError
+      /ห้องประชุมอาคารประถมศึกษา ชั้น 7 และห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2/
     );
 
     const { booking: f2 } = await createBookingAtomic(

@@ -175,9 +175,9 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('จำนวนเจ้าหน้าที่ต้องไม่ติดลบ');
   }
 
-  // Meeting type restriction: wedding only allowed in floor2 & floor7
+  // Meeting type restriction: wedding only allowed in floor7 & floor2
   if (!isMeetingTypeAllowedForRoom(payload.room_id, payload.meeting_type)) {
-    throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และห้องประชุมอาคารประถมศึกษา ชั้น 7 เท่านั้น');
+    throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารประถมศึกษา ชั้น 7 และห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 เท่านั้น');
   }
 
   // Capacity rule: compare attendees_count against roomCapacity (staff excluded)
@@ -942,7 +942,7 @@ export async function updateBookingMeetingType(
     throw new StatusTransitionError('เปลี่ยนประเภทงานได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น');
   }
   if (!isMeetingTypeAllowedForRoom(lead.room_id, newType)) {
-    throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และห้องประชุมอาคารประถมศึกษา ชั้น 7 เท่านั้น');
+    throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารประถมศึกษา ชั้น 7 และห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 เท่านั้น');
   }
   if (lead.meeting_type === newType) {
     throw new ValidationError('ประเภทงานนี้ตรงกับที่เลือกไว้แล้ว');

@@ -1242,7 +1242,7 @@ function BookingWizardContent() {
                         const nextType = e.target.value as MeetingType;
                         const nextPatch: Partial<BookingFormData> = { meeting_type: nextType };
                         if (!isMeetingTypeAllowedForRoom(formData.room_id, nextType)) {
-                          nextPatch.room_id = "floor2";
+                          nextPatch.room_id = "floor7";
                         }
                         updateFormData(nextPatch);
                       }}
@@ -1250,7 +1250,7 @@ function BookingWizardContent() {
                       className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target font-medium shadow-2xs"
                     >
                       <option value="seminar">อบรมสัมมนาทั่วไป</option>
-                      <option value="wedding">จัดเลี้ยงและงานแต่งงาน (เฉพาะชั้น 2 / ชั้น 7)</option>
+                      <option value="wedding">จัดเลี้ยงและงานแต่งงาน (เฉพาะชั้น 7 / ชั้น 2)</option>
                     </select>
                   )}
                 </div>
@@ -1274,7 +1274,7 @@ function BookingWizardContent() {
                   />
                   {formData.meeting_type === "wedding" && (
                     <p className="text-[11px] font-semibold text-[#582c83]">
-                      จัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 และอาคารประถมศึกษา ชั้น 7
+                      จัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารประถมศึกษา ชั้น 7 และอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2
                     </p>
                   )}
                 </div>
