@@ -52,7 +52,7 @@ export const TABLE_LAYOUT_NAMES: Record<string, string> = {
   cluster: "แบบจัดกลุ่ม 4–6 คน (Cluster / Group)",
   ushape: "แบบตัวยู (U-Shape)",
   boardroom: "แบบโต๊ะประชุมยาว/วงรี (Boardroom)",
-  hollow_square: "แบบสี่เหลี่ยมกลวง (Hollow Square)",
+  hollow_square: "แบบโต๊ะสี่เหลี่ยมล้อมวง (Hollow Square)",
 };
 
 export const MEETING_TYPE_NAMES: Record<string, string> = {
