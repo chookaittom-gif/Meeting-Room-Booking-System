@@ -64,8 +64,8 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
     id: 'owlActivity',
     name: 'ห้องกิจกรรม OWL ลานทางเชื่อม',
     shortLabel: 'OWL กิจกรรม',
-    capacity: 40,
-    layoutCapacities: { theater: 40, classroom: 30, cluster: 24, ushape: 20, boardroom: 20, hollow_square: 20 },
+    capacity: 100,
+    layoutCapacities: { theater: 100, classroom: 60, cluster: 48, ushape: 35, boardroom: 30, hollow_square: 40 },
   },
   aviation4: {
     id: 'aviation4',

@@ -103,7 +103,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
     id: "owlActivity",
     floorLabel: "OWL",
     title: "ห้องกิจกรรม OWL ลานทางเชื่อม",
-    capacity: "ความจุสูงสุด 40 คน",
+    capacity: "ความจุสูงสุด 100 คน",
     badgeColor: "bg-lime-50 text-lime-900 border-lime-300",
     tagColor: "text-lime-800",
     description: "ห้องกิจกรรม OWL (Activity Room) พื้นที่เอนกประสงค์ OWL Learning Space เหมาะสำหรับกิจกรรมกลุ่ม อบรม สัมมนา และ Workshop",
@@ -112,7 +112,7 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
       "รองรับการเรียนรู้แบบกลุ่ม / Workshop",
       "เหมาะสำหรับอบรม สัมมนา และกิจกรรมสร้างสรรค์",
     ],
-    layouts: ["Theater (40)", "Classroom (30)", "Cluster (24)", "U-Shape (20)", "Boardroom (20)", "Hollow Square (20)"],
+    layouts: ["Theater (100)", "Classroom (60)", "Cluster (48)", "U-Shape (35)", "Boardroom (30)", "Hollow Square (40)"],
     imageSrc: "/images/room-owl-activity.jpg",
     imageWidth: 1672,
     imageHeight: 941,
@@ -310,7 +310,7 @@ export default function HomePage() {
                   <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
                   <li>• อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง 500 ท่าน</li>
                   <li>• Hybrid Learning Room: ประชุม หารือ ขนาดเล็ก 40 ท่าน</li>
-                  <li>• ห้องกิจกรรม OWL ลานทางเชื่อม: 40 ท่าน</li>
+                  <li>• ห้องกิจกรรม OWL ลานทางเชื่อม: 100 ท่าน</li>
                   <li>• อาคารการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
                   <li>• ห้องไม้สัก (Boardroom): 20 ท่าน</li>
                 </ul>

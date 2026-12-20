@@ -54,7 +54,7 @@ describe('Phase 32: Hybrid Learning Room rename and OWL activity room', () => {
   it('seeds renamed room and new OWL activity room in DB', async () => {
     const rows = await db.prepare("SELECT id, name, capacity_max FROM rooms WHERE id IN ('hybridLearning','owlActivity','room2205') ORDER BY id").all();
     expect(rows.results.map((r: any) => r.id)).toEqual(['hybridLearning', 'owlActivity']);
-    expect((rows.results[1] as any).capacity_max).toBe(40);
+    expect((rows.results[1] as any).capacity_max).toBe(100);
   });
 
   it('moves existing bookings between ids on migrate and rollback', async () => {
@@ -67,9 +67,18 @@ describe('Phase 32: Hybrid Learning Room rename and OWL activity room', () => {
     expect(row?.room_id).toBe('hybridLearning');
   });
 
-  it('accepts a booking in owlActivity', async () => {
-    const { booking } = await createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 40, table_layout: 'theater' }));
+  it('accepts up to 100 attendees in owlActivity, rejects 101, and rolls back to 40', async () => {
+    const { booking } = await createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 100, table_layout: 'theater' }));
     expect(booking.room_id).toBe('owlActivity');
+    await expect(
+      createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 101, table_layout: 'theater' }))
+    ).rejects.toThrow('เกินความจุสูงสุดของห้อง (100 คน)');
+    await db.exec(readSql('migrations', 'rollback', '0024_rollback_update_owl_activity_capacity_100.sql'));
+    let row = await db.prepare("SELECT capacity_max FROM rooms WHERE id = 'owlActivity'").first<{ capacity_max: number }>();
+    expect(row?.capacity_max).toBe(40);
+    await db.exec(readSql('migrations', '0024_update_owl_activity_capacity_100.sql'));
+    row = await db.prepare("SELECT capacity_max FROM rooms WHERE id = 'owlActivity'").first<{ capacity_max: number }>();
+    expect(row?.capacity_max).toBe(100);
   });
 
   it('allows camelCase room IDs on /api/availability', async () => {

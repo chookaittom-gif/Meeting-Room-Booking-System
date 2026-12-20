@@ -37,7 +37,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(rooms.results[3].id).toBe('hybridLearning');
     expect(rooms.results[3].capacity_max).toBe(40);
     expect(rooms.results[4].id).toBe('owlActivity');
-    expect(rooms.results[4].capacity_max).toBe(40);
+    expect(rooms.results[4].capacity_max).toBe(100);
 
     const admins = await db.prepare('SELECT username, display_name FROM admins ORDER BY username ASC').all();
     expect(admins.results).toHaveLength(3);
