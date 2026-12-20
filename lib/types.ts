@@ -16,7 +16,7 @@ export const TABLE_LAYOUT_CATALOG: readonly TableLayoutMeta[] = [
   { id: 'cluster', name: 'Cluster / Group (จัดกลุ่ม 4–6 คน)', desc: 'Active Learning, Workshop, ระดมสมอง' },
   { id: 'ushape', name: 'U-Shape (รูปตัว U)', desc: 'ประชุมเชิงปฏิบัติการ สัมมนาแลกเปลี่ยน อบรมบุคลากร' },
   { id: 'boardroom', name: 'Boardroom (โต๊ะประชุมยาว/วงรี)', desc: 'ประชุมผู้บริหาร คณะ/สาขา สอบโครงร่าง' },
-  { id: 'hollow_square', name: 'Hollow Square (สี่เหลี่ยมกลวง)', desc: 'ประชุมร่วมหลายหน่วยงาน ตัวแทนนักศึกษา/สโมสร' },
+  { id: 'hollow_square', name: 'Hollow Square (โต๊ะสี่เหลี่ยมล้อมวง)', desc: 'ประชุมร่วมหลายหน่วยงาน ตัวแทนนักศึกษา/สโมสร' },
 ];
 
 export interface Room {
