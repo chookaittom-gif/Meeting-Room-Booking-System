@@ -150,41 +150,40 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect((await status()).configured).toBe(false);
   });
 
-  it('10.9 message formats: pending has equipment + admin link, approved has catering and setup details', () => {
+  it('10.9 message formats: pending is concise with equipment + admin link, approved adds catering + deep link', () => {
     const b: any = { ...booking(), id: 'x', booking_code: 'BK-202611-A1B2', status: 'pending', total_price_thb: 0,
-      vvip_seats: 2, vip_seats: 4,
+      project_name: 'โครงการตัวอย่าง', vvip_seats: 2, vip_seats: 4, coordinator_line_id: 'suda.line',
       items: [{ item_code: 'lunch_set', item_name: 'อาหารกลางวัน', quantity: 60, subtotal: 9000 }] };
     const p = pendingText(b);
     expect(p).toContain('🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>');
     expect(p).toContain('รหัสการจอง: BK-202611-A1B2');
-    expect(p).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
-    expect(p).toContain('หมายเหตุ: ทดสอบเสียงก่อน');
-    expect(p).toContain('089-123-4567');
+    expect(p).toContain('👥 จำนวนคน: รวม 65 คน');
     expect(p).toContain('💰 ค่าบริการรวม:');
-    expect(p).toContain('ที่นั่งพิเศษ: VVIP 2 | VIP 4');
-    expect(p).toContain('อาหาร/เครื่องดื่ม: อาหารกลางวัน (60 ชุด)');
+    expect(p).toContain('ผังห้อง:');
+    expect(p).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
+    expect(p).toContain('089-123-4567');
+    expect(p).not.toContain('หมายเหตุ:');
+    expect(p).not.toContain('โครงการ:');
+    expect(p).not.toContain('VVIP');
+    expect(p).not.toContain('อาหาร/เครื่องดื่ม:');
     expect(p).not.toContain('| LINE:');
     expect(p).not.toContain('/admin'); // link now lives in the inline button
-    expect(pendingKeyboard().inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
-    expect(approvedKeyboard().inline_keyboard[0][0].url).toMatch(/^https:\/\/[^/]+$/);
+    expect(pendingKeyboard('BK-202611-A1B2').inline_keyboard[0][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
+    expect(approvedKeyboard('BK-202611-A1B2').inline_keyboard[0][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
     expect(p).toContain('<blockquote expandable>');
     const evil = pendingText({ ...b, activity_name: 'A <b>&</b> B' });
     expect(evil).toContain('A &lt;b&gt;&amp;&lt;/b&gt; B');
 
-    const withLine = { ...b, coordinator_line_id: 'suda.line' };
-    expect(pendingText(withLine)).toContain('| LINE: suda.line');
-    expect(approvedText(withLine)).toContain('| LINE: suda.line');
-
     const a = approvedText(b);
     expect(a).toContain('🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>');
-    expect(a).toContain('อาหาร/เครื่องดื่ม: อาหารกลางวัน (60 ชุด)');
+    expect(a).toContain('👥 จำนวนคน: รวม 65 คน');
     expect(a).toContain('ผังห้อง:');
-    expect(a).toContain('ผู้เข้าร่วม: 60 + เจ้าหน้าที่ 5 = รวม 65 คน');
-    expect(a).toContain('ที่นั่งพิเศษ: VVIP 2 | VIP 4');
     expect(a).toContain('อุปกรณ์: โปรเจ็คเตอร์ | อื่นๆ: ขาตั้งป้าย');
-    expect(a).toContain('หมายเหตุ: ทดสอบเสียงก่อน');
-    expect(a).not.toContain('| LINE:');
+    expect(a).toContain('อาหาร/เครื่องดื่ม: อาหารกลางวัน (60 ชุด)');
+    expect(a).not.toContain('หมายเหตุ:');
     expect(a).not.toContain('โครงการ:');
+    expect(a).not.toContain('VVIP');
+    expect(a).not.toContain('| LINE:');
   });
 
   it('10.9b 30-day distinct long menus stay within Telegram 4096-char limit with balanced HTML', () => {
@@ -209,9 +208,12 @@ describe('Phase 10: Telegram notification settings and messages', () => {
       equipment_needed: JSON.stringify({ items: Array(40).fill('ไมโครโฟนไร้สายพร้อมขาตั้ง'), other: 'ก'.repeat(900), notes: 'ข'.repeat(900) }),
     };
 
-    for (const msg of [pendingText(longBooking), approvedText({ ...longBooking, status: 'approved' })]) {
-      expect(msg.length).toBeLessThanOrEqual(4096);
-      expect(msg).toContain('ดูทั้งหมดในระบบ');
+    const p = pendingText(longBooking);
+    const a = approvedText({ ...longBooking, status: 'approved' });
+    expect(p.length).toBeLessThanOrEqual(4096);
+    expect(a.length).toBeLessThanOrEqual(4096);
+    expect(a).toContain('ดูทั้งหมดในระบบ');
+    for (const msg of [p, a]) {
       expect((msg.match(/<blockquote expandable>/g) ?? []).length).toBe(1);
       expect((msg.match(/<\/blockquote>/g) ?? []).length).toBe(1);
       expect((msg.match(/<b>/g) ?? []).length).toBe((msg.match(/<\/b>/g) ?? []).length);
@@ -222,7 +224,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(hardCapped.endsWith('</blockquote>')).toBe(true);
     expect((hardCapped.match(/<b>/g) ?? []).length).toBe((hardCapped.match(/<\/b>/g) ?? []).length);
   });
-  it('10.10 approvedText includes meeting type and formatted fee for internal meetings', () => {
+  it('10.10 approvedText formats fee for internal meetings concisely', () => {
     const internalFree: any = {
       ...booking(),
       meeting_type: 'internal',
@@ -230,8 +232,8 @@ describe('Phase 10: Telegram notification settings and messages', () => {
       items: [],
     };
     const a1 = approvedText(internalFree);
-    expect(a1).toContain('🏷️ ประเภท: ประชุมภายในองค์กร');
     expect(a1).toContain('💰 ค่าบริการรวม: <b>฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)</b>');
+    expect(a1).not.toContain('🏷️ ประเภท:');
 
     const internalWithFood: any = {
       ...booking(),
@@ -240,8 +242,8 @@ describe('Phase 10: Telegram notification settings and messages', () => {
       items: [{ item_code: 'snack_set', item_name: 'อาหารว่างเช้า', quantity: 60, subtotal: 3600 }],
     };
     const a2 = approvedText(internalWithFood);
-    expect(a2).toContain('🏷️ ประเภท: ประชุมภายในองค์กร');
     expect(a2).toContain('💰 ค่าบริการรวม: <b>฿3,600 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)</b>');
+    expect(a2).not.toContain('🏷️ ประเภท:');
   });
 
   const createId = async (o: Partial<CreateBookingPayload> = {}) => {
@@ -273,7 +275,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(text).toContain('หน่วยงานทดสอบ');
     expect(text).not.toContain('สุดา');
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
-    expect(reply_markup.inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
+    expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/admin\?code=BK-/);
   });
 
   it('10.12 cancelling a pending request and an approved booking are labelled differently, with no reason line', async () => {
@@ -328,7 +330,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
     expect(text).not.toContain('สุดา');
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
-    expect(reply_markup.inline_keyboard[0][0].url.endsWith('/admin')).toBe(true);
+    expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/admin\?code=BK-/);
 
     calls.length = 0; // refused change (same type) sends nothing
     expect((await setType(id, 'wedding')).status).toBe(400);

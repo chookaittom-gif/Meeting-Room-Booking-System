@@ -228,14 +228,22 @@ describe('Phase 14: organization, invoice, setup time and extra details', () => 
       extra_details: { diet: { halal: 4 }, snack_times: { morning: '10:00', afternoon: '14:30' } },
     }));
     const b: any = { ...booking, items: [] };
-    for (const text of [pendingText(b), approvedText(b), JSON.stringify(buildLinePendingFlexMessage(b)), JSON.stringify(buildLineFlexMessage(b))]) {
+    const pendingOutputs = [pendingText(b), JSON.stringify(buildLinePendingFlexMessage(b))];
+    const approvedOutputs = [approvedText(b), JSON.stringify(buildLineFlexMessage(b))];
+    for (const text of [...pendingOutputs, ...approvedOutputs]) {
       expect(text).toContain('สำนักงานสาธารณสุขจังหวัดลำปาง');
-      expect(text).toContain('ฮาลาล 4');
-      expect(text).toContain('เช้า 10:00');
-      expect(text).toContain('08:00'); // setup time
       expect(text).not.toContain(TAX_ID);
       expect(text).not.toContain('secret@example.com');
       expect(text).not.toContain('99 ถนนลับ');
+    }
+    for (const text of approvedOutputs) {
+      expect(text).toContain('ฮาลาล 4');
+      expect(text).toContain('เช้า 10:00');
+      expect(text).toContain('08:00'); // setup time
+    }
+    for (const text of pendingOutputs) {
+      expect(text).not.toContain('ฮาลาล 4');
+      expect(text).not.toContain('เช้า 10:00');
     }
   });
 

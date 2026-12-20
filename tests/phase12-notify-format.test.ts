@@ -65,13 +65,12 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     expect(at(9, 0, 12, 0)).not.toContain('นอกเวลาทำการ');
   });
 
-  it('12.23 Telegram pending + approved show range, day count, total room fee and deposit', () => {
+  it('12.23 Telegram pending + approved show range, day count, and grand total without breakdown', () => {
     for (const text of [pendingText(multi({ status: 'pending' })), approvedText(multi())]) {
       expect(text).toContain('(3 วัน)');
       expect(text).toContain('ทุกวัน');
-      expect(text).toContain('90,000');
-      expect(text).toContain('เงินมัดจำ ฿15,000 (ครั้งเดียว)');
-      expect(text).not.toContain('45,000');
+      expect(text).toContain('94,500');
+      expect(text).not.toContain('เงินมัดจำ');
     }
   });
 
@@ -80,7 +79,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     const tg = approvedText(b);
     const flex = JSON.stringify(buildLineFlexMessage(b));
     for (const text of [tg, flex]) {
-      expect(text).toContain('4,500'); // 1,500 x 3 days
+      expect(text).toContain('94,500'); // room 90,000 + food 4,500 (1,500 x 3 days)
       expect(text).toContain('ต่อวัน × 3 วัน');
     }
   });
@@ -88,7 +87,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
   it('12.29 single-day approved message keeps the plain food total and item text', () => {
     const b = base({ items: [{ item_code: 'lunch_set', item_name: 'ชุดอาหาร', quantity: 50, subtotal: 1500 }] });
     for (const text of [approvedText(b), JSON.stringify(buildLineFlexMessage(b))]) {
-      expect(text).toContain('1,500');
+      expect(text).toContain('31,500');
       expect(text).not.toContain('ต่อวัน');
     }
   });
@@ -98,15 +97,14 @@ describe('Phase 12: multi-day / overtime notification text', () => {
       expect(text).not.toContain('วัน)');
       expect(text).not.toContain('ทุกวัน');
       expect(text).not.toContain('90,000');
-      // project_name is optional: omitted => no โครงการ line
       expect(text).not.toContain('โครงการ:');
     }
   });
 
-  it('12.24b Telegram shows the project line when project_name is provided', () => {
+  it('12.24b Telegram omits optional verbose project_name (view on web instead)', () => {
     const withProject = base({ project_name: 'โครงการพัฒนาศักยภาพบุคลากร' });
     for (const text of [pendingText({ ...withProject, status: 'pending' }), approvedText(withProject)]) {
-      expect(text).toContain('โครงการ: โครงการพัฒนาศักยภาพบุคลากร');
+      expect(text).not.toContain('โครงการ:');
     }
   });
 
@@ -115,25 +113,19 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     expect(approvedText(base({ starts_at: s, ends_at: s + 2 * H }))).toContain('นอกเวลาทำการ');
   });
 
-  it('12.26 LINE pending + approved flex show range, day count, total room fee and deposit', () => {
+  it('12.26 LINE pending + approved flex show range, day count, and grand total without breakdown', () => {
     for (const flex of [buildLinePendingFlexMessage(multi({ status: 'pending' })), buildLineFlexMessage(multi())]) {
       const json = JSON.stringify(flex);
       expect(json).toContain('(3 วัน)');
       expect(json).toContain('ทุกวัน');
-      expect(json).toContain('90,000');
-      expect(json).toContain('เงินมัดจำ ฿15,000 (ครั้งเดียว)');
-      expect(json).not.toContain('45,000');
+      expect(json).toContain('94,500');
+      expect(json).not.toContain('เงินมัดจำ');
     }
   });
 
-  it('12.26b LINE flex shows the project row only when project_name is provided', () => {
+  it('12.26b LINE flex omits verbose project_name (view on web instead)', () => {
     const withProject = { ...base(), project_name: 'โครงการพัฒนาศักยภาพบุคลากร' };
     for (const flex of [buildLinePendingFlexMessage({ ...withProject, status: 'pending' }), buildLineFlexMessage(withProject)]) {
-      // label and value are separate flex text nodes
-      expect(JSON.stringify(flex)).toContain('"โครงการ:"');
-      expect(JSON.stringify(flex)).toContain('โครงการพัฒนาศักยภาพบุคลากร');
-    }
-    for (const flex of [buildLinePendingFlexMessage(base({ status: 'pending' })), buildLineFlexMessage(base())]) {
       expect(JSON.stringify(flex)).not.toContain('โครงการ:');
     }
   });
@@ -149,35 +141,44 @@ describe('Phase 12: multi-day / overtime notification text', () => {
 
   const withLunch = { items: [{ item_code: 'lunch_set', item_name: 'ชุดอาหาร', quantity: 50, subtotal: 1500 }] };
 
-  it('12.40 single-day: total = room fee + food, with room fee and deposit shown, deposit not added', () => {
-    for (const text of [approvedText(base(withLunch)), JSON.stringify(buildLineFlexMessage(base(withLunch)))]) {
+  it('12.40 single-day: total = room fee + food (deposit not added or itemized in chat)', () => {
+    for (const text of [
+      approvedText(base(withLunch)),
+      JSON.stringify(buildLineFlexMessage(base(withLunch))),
+      pendingText(base({ status: 'pending' })),
+      JSON.stringify(buildLinePendingFlexMessage(base({ status: 'pending' }))),
+    ]) {
       expect(text).toContain('฿31,500 (รวม VAT)');
-      expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000 · ค่าอาหาร: ฿1,500 · เงินมัดจำ ฿15,000');
-      expect(text).not.toContain('ครั้งเดียว');
-    }
-    for (const text of [pendingText(base({ status: 'pending' })), JSON.stringify(buildLinePendingFlexMessage(base({ status: 'pending' })))]) {
-      expect(text).toContain('ค่าห้อง 1 วัน: ฿30,000');
-      expect(text).toContain('เงินมัดจำ ฿15,000');
+      expect(text).not.toContain('เงินมัดจำ');
+      expect(text).not.toContain('ค่าห้อง 1 วัน');
     }
   });
 
   it('12.41 multi-day: total = room fee x days + food x days', () => {
     for (const text of [approvedText(multi(withLunch)), JSON.stringify(buildLineFlexMessage(multi(withLunch)))]) {
       expect(text).toContain('฿94,500 (รวม VAT)');
-      expect(text).toContain('ค่าห้อง 3 วัน: ฿90,000 · ค่าอาหาร: ฿4,500');
+      expect(text).not.toContain('ค่าห้อง 3 วัน');
     }
   });
 
-  it('12.43 only the LINE pending message has a button linking to the admin page', () => {
+  it('12.43 both LINE pending and approved link to /admin?code=<booking_code>', () => {
     const pending = buildLinePendingFlexMessage(base({ status: 'pending' })) as any;
-    const buttons = pending.contents.footer.contents.filter((c: any) => c.type === 'button');
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0].action).toEqual({
+    const pendingButtons = pending.contents.footer.contents.filter((c: any) => c.type === 'button');
+    expect(pendingButtons).toHaveLength(1);
+    expect(pendingButtons[0].action).toEqual({
       type: 'uri',
       label: 'ตรวจสอบและอนุมัติ',
-      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/admin?openExternalBrowser=1',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/admin?code=BK-203003-ABCD&openExternalBrowser=1',
     });
-    expect(JSON.stringify(buildLineFlexMessage(base()))).not.toContain('"type":"button"');
+
+    const approved = buildLineFlexMessage(base()) as any;
+    const approvedButtons = approved.contents.footer.contents.filter((c: any) => c.type === 'button');
+    expect(approvedButtons).toHaveLength(1);
+    expect(approvedButtons[0].action).toEqual({
+      type: 'uri',
+      label: 'ดูรายละเอียดในเว็บ',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/admin?code=BK-203003-ABCD&openExternalBrowser=1',
+    });
   });
 
   it('12.42 internal meeting: no room fee line, total stays food only', () => {
@@ -188,7 +189,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     }
   });
 
-  it('12.44 LINE pending flex includes VVIP/VIP, catering, total, optional LINE ID, and caps altText at 400 chars', () => {
+  it('12.44 LINE pending is concise (no VVIP/catering/LINE ID) and caps altText at 400 chars', () => {
     const b = base({
       status: 'pending',
       activity_name: 'ก'.repeat(200),
@@ -200,18 +201,17 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     const pending = buildLinePendingFlexMessage(b) as any;
     const json = JSON.stringify(pending);
     expect(pending.altText.length).toBeLessThanOrEqual(400);
-    expect(json).toContain('VVIP: 2 ที่นั่ง | VIP: 5 ที่นั่ง');
-    expect(json).toContain('อาหาร/เครื่องดื่ม:');
-    expect(json).toContain('ชุดอาหาร (50 ชุด)');
+    expect(json).toContain('รูปแบบโต๊ะ:');
+    expect(json).toContain('อุปกรณ์ที่ขอ:');
     expect(json).toContain('ค่าบริการรวม:');
     expect(json).toContain('฿31,500 (รวม VAT)');
-    expect(json).toContain('LINE ID: coord.line');
-
-    const noLine = JSON.stringify(buildLinePendingFlexMessage(base({ status: 'pending' })));
-    expect(noLine).not.toContain('LINE ID:');
+    expect(json).not.toContain('VVIP');
+    expect(json).not.toContain('อาหาร/เครื่องดื่ม:');
+    expect(json).not.toContain('LINE ID:');
 
     const approved = buildLineFlexMessage(b) as any;
     expect(approved.altText.length).toBeLessThanOrEqual(400);
+    expect(JSON.stringify(approved)).toContain('ชุดอาหาร (50 ชุด)');
   });
 
   it('12.45 formatCateringText truncates 30 distinct daily menus within maxChars', () => {

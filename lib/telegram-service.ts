@@ -4,12 +4,12 @@ import {
   TABLE_LAYOUT_NAMES,
   MEETING_TYPE_NAMES,
   formatBookingSchedule,
-  formatFeeBreakdown,
   formatCateringText,
   bookingGrandTotal,
   attachGroupMenus,
   attachBookingItems,
   formatFeeDisplay,
+  adminBookingUrl,
   SITE_URL,
 } from "./line-service";
 import { notificationExtras } from "./booking-extras";
@@ -198,35 +198,30 @@ function esc(v: unknown): string {
 const detailBlock = (lines: string[]) => `<blockquote expandable>${lines.join("\n")}</blockquote>`;
 
 /** Link buttons under the message (replaces the bare URL line). */
-export function pendingKeyboard() {
-  return { inline_keyboard: [[{ text: "🔎 ตรวจสอบและอนุมัติ", url: `${SITE_URL}/admin` }]] };
+export function pendingKeyboard(bookingCode?: string) {
+  return { inline_keyboard: [[{ text: "🔎 ตรวจสอบและอนุมัติ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
 }
-export function approvedKeyboard() {
-  return { inline_keyboard: [[{ text: "📋 ติดตามสถานะ", url: SITE_URL }]] };
-}
-
-function closedKeyboard() {
-  return { inline_keyboard: [[{ text: "📋 ดูในระบบ", url: `${SITE_URL}/admin` }]] };
+export function approvedKeyboard(bookingCode?: string) {
+  return { inline_keyboard: [[{ text: "📋 ดูรายละเอียดในเว็บ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
 }
 
-function parseEquipment(b: BookingWithDetails): { equipment: string; notes: string } {
+function closedKeyboard(bookingCode?: string) {
+  return { inline_keyboard: [[{ text: "📋 ดูในระบบ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
+}
+
+function parseEquipment(b: BookingWithDetails): string {
   let equipment = "ไม่ได้ระบุ";
-  let notes = "";
   if (b.equipment_needed) {
     try {
       const p = typeof b.equipment_needed === "string" ? JSON.parse(b.equipment_needed) : b.equipment_needed;
       const items = Array.isArray(p.items) ? p.items.join(", ") : "";
       const combined = [items, p.other ? `อื่นๆ: ${p.other}` : ""].filter(Boolean).join(" | ");
       if (combined) equipment = combined;
-      notes = p.notes || "";
     } catch {
       equipment = String(b.equipment_needed);
     }
   }
-  // Free text from the public form: cap it so the whole message stays under Telegram's 4096-char limit
-  // (a longer message is rejected and the admins get no alert). The full text is in the admin page.
-  const clip = (v: string, max: number) => (v.length > max ? `${v.slice(0, max)}…` : v);
-  return { equipment: clip(equipment, 600), notes: clip(String(notes), 400) };
+  return equipment.length > 400 ? `${equipment.slice(0, 399)}…` : equipment;
 }
 
 function cateringLines(b: BookingWithDetails): string[] {
@@ -238,7 +233,7 @@ function cateringLines(b: BookingWithDetails): string[] {
 }
 
 function coordinatorLine(b: BookingWithDetails): string {
-  return `👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} ${esc(phone(b.coordinator_phone))}${b.coordinator_line_id ? ` | LINE: ${esc(b.coordinator_line_id)}` : ""}`;
+  return `👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} ${esc(phone(b.coordinator_phone))}`;
 }
 
 function safeHtmlSlice(s: string, limit: number): string {
@@ -273,9 +268,8 @@ export function fitTelegramLimit(html: string, max = 4000): string {
 }
 
 export function pendingText(b: BookingWithDetails): string {
-  const { equipment, notes } = parseEquipment(b);
+  const equipment = parseEquipment(b);
   const { dateStr, timeStr } = formatBookingSchedule(b);
-  const feeLine = formatFeeBreakdown(b);
   return fitTelegramLimit(
     [
       "🟠 <b>PENDING · คำขอจองห้องประชุมใหม่ (รออนุมัติ)</b>",
@@ -286,19 +280,12 @@ export function pendingText(b: BookingWithDetails): string {
       `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
+      `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       "",
       detailBlock([
-        ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
-        `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
         `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
-        `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
-        ...(b.vvip_seats > 0 || b.vip_seats > 0 ? [`⭐ ที่นั่งพิเศษ: VVIP ${b.vvip_seats} | VIP ${b.vip_seats}`] : []),
-        ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
         `🎤 อุปกรณ์: ${esc(equipment)}`,
-        ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
-        ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
-        ...cateringLines(b),
         coordinatorLine(b),
       ]),
     ].join("\n")
@@ -306,9 +293,8 @@ export function pendingText(b: BookingWithDetails): string {
 }
 
 export function approvedText(b: BookingWithDetails): string {
-  const { equipment, notes } = parseEquipment(b);
+  const equipment = parseEquipment(b);
   const { dateStr, timeStr } = formatBookingSchedule(b);
-  const feeLine = formatFeeBreakdown(b);
   return fitTelegramLimit(
     [
       "🟣 <b>APPROVED · อนุมัติการจองห้องประชุมแล้ว</b>",
@@ -319,18 +305,13 @@ export function approvedText(b: BookingWithDetails): string {
       `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
+      `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       "",
       detailBlock([
-        ...(b.project_name ? [`📁 โครงการ: ${esc(b.project_name)}`] : []),
-        `🏷️ ประเภท: ${esc(MEETING_TYPE_NAMES[b.meeting_type] || b.meeting_type)}`,
         `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
-        `👥 ผู้เข้าร่วม: ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${b.attendees_count + b.staff_count} คน`,
-        ...(b.vvip_seats > 0 || b.vip_seats > 0 ? [`⭐ ที่นั่งพิเศษ: VVIP ${b.vvip_seats} | VIP ${b.vip_seats}`] : []),
         `🎤 อุปกรณ์: ${esc(equipment)}`,
-        ...(notes ? [`📝 หมายเหตุ: ${esc(notes)}`] : []),
         ...notificationExtras(b).map((r) => `• ${esc(r.label)}: ${esc(r.value)}`),
-        ...(feeLine ? [`💵 ${esc(feeLine)}`] : []),
         ...cateringLines(b),
         coordinatorLine(b),
       ]),
@@ -431,20 +412,20 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
     if (!booking) return { success: false, error: `Booking not found: ${bookingId}` };
 
     await attachGroupMenus(db, booking);
-    if (kind === "pending" || kind === "approved") {
+    if (kind === "approved") {
       await attachBookingItems(db, booking);
     }
 
     const message =
       kind === "pending"
-        ? { text: pendingText(booking), reply_markup: pendingKeyboard() }
+        ? { text: pendingText(booking), reply_markup: pendingKeyboard(booking.booking_code) }
         : kind === "approved"
-          ? { text: approvedText(booking), reply_markup: approvedKeyboard() }
+          ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code) }
           : kind === "payment_submitted"
-            ? { text: paymentSubmittedText(booking), reply_markup: pendingKeyboard() }
+            ? { text: paymentSubmittedText(booking), reply_markup: pendingKeyboard(booking.booking_code) }
             : "status" in kind
-              ? { text: closedText(booking, kind), reply_markup: closedKeyboard() }
-              : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard() };
+              ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code) }
+              : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard(booking.booking_code) };
     const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message, text: fitTelegramLimit(message.text) });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {

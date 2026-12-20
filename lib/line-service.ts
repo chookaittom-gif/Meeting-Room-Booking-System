@@ -3,6 +3,10 @@ import { notificationExtras, onlineMeetingUrl } from "./booking-extras";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
+export function adminBookingUrl(code: string, external = false): string {
+  return `${SITE_URL}/admin?code=${encodeURIComponent(code)}${external ? "&openExternalBrowser=1" : ""}`;
+}
+
 export interface BookingWithDetails {
   id: string;
   booking_code: string;
@@ -300,13 +304,21 @@ export async function getLineCredentials(): Promise<{ token?: string; groupId?: 
 /**
  * Builds a valid LINE Flex Message for a newly created booking (Pending approval).
  */
-/** Flex rows for organization + setup / snack times / special diets (no email, address or tax ID). */
+function parseEquipmentText(raw?: string | null): string {
+  if (!raw) return "ไม่ได้ระบุ";
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const items = Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items.join(", ") : "";
+    const other = parsed.other ? `อื่นๆ: ${parsed.other}` : "";
+    return [items, other].filter(Boolean).join(" | ") || "ไม่ได้ระบุ";
+  } catch {
+    return String(raw);
+  }
+}
+
+/** Operational flex rows for AV / catering teams (Approved only; no email, address, tax ID, project, or notes). */
 function lineExtraRows(booking: BookingWithDetails): object[] {
-  const rows = [
-    ...(booking.project_name ? [{ label: "โครงการ", value: booking.project_name }] : []),
-    ...(booking.organization_name ? [{ label: "หน่วยงาน", value: booking.organization_name }] : []),
-    ...notificationExtras(booking),
-  ];
+  const rows = notificationExtras(booking);
   const meetingUrl = onlineMeetingUrl(booking);
   return rows.map((r) => {
     const isLink = r.label === "ประชุมออนไลน์" && !!meetingUrl;
@@ -332,27 +344,9 @@ function lineExtraRows(booking: BookingWithDetails): object[] {
 export function buildLinePendingFlexMessage(booking: BookingWithDetails): object {
   const roomName = ROOM_NAMES[booking.room_id] || booking.room_id;
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
-  const typeName = MEETING_TYPE_NAMES[booking.meeting_type] || booking.meeting_type;
   const { dateStr, timeStr } = formatBookingSchedule(booking);
-  const feeLine = formatFeeBreakdown(booking);
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
-
-  let equipmentText = "ไม่ได้ระบุ";
-  let equipmentNotesText = "";
-  if (booking.equipment_needed) {
-    try {
-      const parsed = typeof booking.equipment_needed === "string" ? JSON.parse(booking.equipment_needed) : booking.equipment_needed;
-      const items = Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items.join(", ") : "";
-      const other = parsed.other ? `อื่นๆ: ${parsed.other}` : "";
-      const combined = [items, other].filter(Boolean).join(" | ");
-      if (combined) equipmentText = combined;
-      if (parsed.notes) equipmentNotesText = parsed.notes;
-    } catch {
-      equipmentText = String(booking.equipment_needed);
-    }
-  }
-
-  const cateringSummary = formatCateringText(booking, 1500);
+  const equipmentText = clipText(parseEquipmentText(booking.equipment_needed), 400);
 
   return {
     type: "flex",
@@ -428,7 +422,6 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
               { type: "text", text: "วันและเวลาที่ขอใช้งาน", size: "xs", color: "#8e8e99", weight: "bold" },
               { type: "text", text: dateStr, size: "sm", color: "#b45309", weight: "bold", margin: "xs" },
               { type: "text", text: timeStr, size: "sm", color: "#1e1e24", margin: "xs", wrap: true },
-              ...(feeLine ? [{ type: "text", text: feeLine, size: "sm", color: "#582c83", weight: "bold", margin: "xs", wrap: true }] : []),
             ],
           },
           { type: "separator", color: "#f0edf3" },
@@ -437,12 +430,24 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
             layout: "vertical",
             spacing: "xs",
             contents: [
+              ...(booking.organization_name
+                ? [
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "หน่วยงาน:", size: "xs", color: "#8e8e99", flex: 3 },
+                        { type: "text", text: booking.organization_name, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 type: "box",
                 layout: "horizontal",
                 contents: [
-                  { type: "text", text: "ประเภทงาน:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: typeName, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
+                  { type: "text", text: "จำนวนคน:", size: "xs", color: "#8e8e99", flex: 3 },
+                  { type: "text", text: `รวม ${booking.attendees_count + booking.staff_count} คน`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
                 ],
               },
               {
@@ -450,82 +455,15 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                 layout: "horizontal",
                 contents: [
                   { type: "text", text: "รูปแบบโต๊ะ:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: layoutName, size: "xs", color: "#1e1e24", flex: 5 },
+                  { type: "text", text: layoutName, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
                 ],
               },
               {
                 type: "box",
                 layout: "horizontal",
                 contents: [
-                  { type: "text", text: "จำนวนผู้เข้าร่วม:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: `${booking.attendees_count} + เจ้าหน้าที่ ${booking.staff_count} = รวม ${booking.attendees_count + booking.staff_count} คน`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
-                ],
-              },
-              ...lineExtraRows(booking),
-              ...(booking.vvip_seats > 0 || booking.vip_seats > 0
-                ? [
-                    {
-                      type: "box",
-                      layout: "horizontal",
-                      contents: [
-                        { type: "text", text: "ที่นั่งพิเศษ:", size: "xs", color: "#8e8e99", flex: 3 },
-                        {
-                          type: "text",
-                          text: `VVIP: ${booking.vvip_seats} ที่นั่ง | VIP: ${booking.vip_seats} ที่นั่ง`,
-                          size: "xs",
-                          color: "#1e1e24",
-                          flex: 5,
-                        },
-                      ],
-                    },
-                  ]
-                : []),
-              {
-                type: "box",
-                layout: "vertical",
-                spacing: "xs",
-                contents: [
-                  { type: "text", text: "ผู้ประสานงาน:", size: "xs", color: "#8e8e99", weight: "bold" },
-                  { type: "text", text: booking.coordinator_name, size: "xs", color: "#1e1e24", weight: "bold", wrap: true, margin: "xs" },
-                  { type: "text", text: `โทร. ${formattedPhone}`, size: "xs", color: "#1e1e24", margin: "xs" },
-                  ...(booking.coordinator_line_id
-                    ? [
-                        {
-                          type: "text",
-                          text: `LINE ID: ${booking.coordinator_line_id}`,
-                          size: "xs",
-                          color: "#595963",
-                          margin: "xs",
-                        },
-                      ]
-                    : []),
-                ],
-              },
-              {
-                type: "box",
-                layout: "vertical",
-                spacing: "xs",
-                contents: [
-                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", weight: "bold" },
-                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", wrap: true, margin: "xs" },
-                  ...(equipmentNotesText ? [
-                    { type: "text", text: `หมายเหตุ: ${equipmentNotesText}`, size: "xs", color: "#b45309", wrap: true, margin: "xs" },
-                  ] : []),
-                ],
-              },
-              {
-                type: "box",
-                layout: "horizontal",
-                contents: [
-                  { type: "text", text: "อาหาร/เครื่องดื่ม:", size: "xs", color: "#8e8e99", flex: 3 },
-                  {
-                    type: "text",
-                    text: cateringSummary,
-                    size: "xs",
-                    color: "#1e1e24",
-                    flex: 5,
-                    wrap: true,
-                  },
+                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", flex: 3 },
+                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
                 ],
               },
               {
@@ -541,6 +479,16 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                     flex: 5,
                     weight: "bold",
                   },
+                ],
+              },
+              {
+                type: "box",
+                layout: "vertical",
+                spacing: "xs",
+                contents: [
+                  { type: "text", text: "ผู้ประสานงาน:", size: "xs", color: "#8e8e99", weight: "bold" },
+                  { type: "text", text: booking.coordinator_name, size: "xs", color: "#1e1e24", weight: "bold", wrap: true, margin: "xs" },
+                  { type: "text", text: `โทร. ${formattedPhone}`, size: "xs", color: "#1e1e24", margin: "xs" },
                 ],
               },
             ],
@@ -569,7 +517,7 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
             height: "sm",
             margin: "md",
             // Link only (approval still needs the admin login). openExternalBrowser: leave LINE's in-app browser.
-            action: { type: "uri", label: "ตรวจสอบและอนุมัติ", uri: `${SITE_URL}/admin?openExternalBrowser=1` },
+            action: { type: "uri", label: "ตรวจสอบและอนุมัติ", uri: adminBookingUrl(booking.booking_code, true) },
           },
         ],
       },
@@ -584,26 +532,9 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
 export function buildLineFlexMessage(booking: BookingWithDetails): object {
   const roomName = ROOM_NAMES[booking.room_id] || booking.room_id;
   const layoutName = TABLE_LAYOUT_NAMES[booking.table_layout] || booking.table_layout;
-  const typeName = MEETING_TYPE_NAMES[booking.meeting_type] || booking.meeting_type;
   const { dateStr, timeStr } = formatBookingSchedule(booking);
-  const feeLine = formatFeeBreakdown(booking);
-
   const formattedPhone = booking.coordinator_phone.replace(/(\d{3})(\d{3})(\d{4})/, "$1-$2-$3");
-
-  let equipmentText = "ไม่ได้ระบุ";
-  let equipmentNotesText = "";
-  if (booking.equipment_needed) {
-    try {
-      const parsed = typeof booking.equipment_needed === "string" ? JSON.parse(booking.equipment_needed) : booking.equipment_needed;
-      const items = Array.isArray(parsed.items) && parsed.items.length > 0 ? parsed.items.join(", ") : "";
-      const other = parsed.other ? `อื่นๆ: ${parsed.other}` : "";
-      const combined = [items, other].filter(Boolean).join(" | ");
-      if (combined) equipmentText = combined;
-      if (parsed.notes) equipmentNotesText = parsed.notes;
-    } catch {
-      equipmentText = String(booking.equipment_needed);
-    }
-  }
+  const equipmentText = clipText(parseEquipmentText(booking.equipment_needed), 400);
 
   // Summary of items (catering) if any
   const cateringSummary = formatCateringText(booking, 1500);
@@ -721,43 +652,38 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                 margin: "xs",
                 wrap: true,
               },
-              ...(feeLine ? [{ type: "text", text: feeLine, size: "sm", color: "#582c83", weight: "bold", margin: "xs", wrap: true }] : []),
             ],
           },
           {
             type: "separator",
             color: "#f0edf3",
           },
-          // Meeting Details
+          // Compact details for AV, catering, and venue teams
           {
             type: "box",
             layout: "vertical",
             spacing: "xs",
             contents: [
+              ...(booking.organization_name
+                ? [
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "หน่วยงาน:", size: "xs", color: "#8e8e99", flex: 3 },
+                        { type: "text", text: booking.organization_name, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 type: "box",
                 layout: "horizontal",
                 contents: [
-                  { type: "text", text: "ประเภทงาน:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: typeName, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
-                ],
-              },
-              {
-                type: "box",
-                layout: "horizontal",
-                contents: [
-                  { type: "text", text: "รูปแบบโต๊ะ:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: layoutName, size: "xs", color: "#1e1e24", flex: 5 },
-                ],
-              },
-              {
-                type: "box",
-                layout: "horizontal",
-                contents: [
-                  { type: "text", text: "จำนวนผู้เข้าร่วม:", size: "xs", color: "#8e8e99", flex: 3 },
+                  { type: "text", text: "จำนวนคน:", size: "xs", color: "#8e8e99", flex: 3 },
                   {
                     type: "text",
-                    text: `${booking.attendees_count} + เจ้าหน้าที่ ${booking.staff_count} = รวม ${booking.attendees_count + booking.staff_count} คน`,
+                    text: `รวม ${booking.attendees_count + booking.staff_count} คน`,
                     size: "xs",
                     color: "#1e1e24",
                     flex: 5,
@@ -765,37 +691,23 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                   },
                 ],
               },
-              ...lineExtraRows(booking),
-              ...(booking.vvip_seats > 0 || booking.vip_seats > 0
-                ? [
-                    {
-                      type: "box",
-                      layout: "horizontal",
-                      contents: [
-                        { type: "text", text: "ที่นั่งพิเศษ:", size: "xs", color: "#8e8e99", flex: 3 },
-                        {
-                          type: "text",
-                          text: `VVIP: ${booking.vvip_seats} ที่นั่ง | VIP: ${booking.vip_seats} ที่นั่ง`,
-                          size: "xs",
-                          color: "#1e1e24",
-                          flex: 5,
-                        },
-                      ],
-                    },
-                  ]
-                : []),
               {
                 type: "box",
-                layout: "vertical",
-                spacing: "xs",
+                layout: "horizontal",
                 contents: [
-                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", weight: "bold" },
-                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", wrap: true, margin: "xs" },
-                  ...(equipmentNotesText ? [
-                    { type: "text", text: `หมายเหตุ: ${equipmentNotesText}`, size: "xs", color: "#b45309", wrap: true, margin: "xs" },
-                  ] : []),
+                  { type: "text", text: "รูปแบบโต๊ะ:", size: "xs", color: "#8e8e99", flex: 3 },
+                  { type: "text", text: layoutName, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
                 ],
               },
+              {
+                type: "box",
+                layout: "horizontal",
+                contents: [
+                  { type: "text", text: "อุปกรณ์ที่ขอ:", size: "xs", color: "#8e8e99", flex: 3 },
+                  { type: "text", text: equipmentText, size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+                ],
+              },
+              ...lineExtraRows(booking),
               {
                 type: "box",
                 layout: "horizontal",
@@ -861,17 +773,6 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                 color: "#1e1e24",
                 margin: "xs",
               },
-              ...(booking.coordinator_line_id
-                ? [
-                    {
-                      type: "text",
-                      text: `LINE ID: ${booking.coordinator_line_id}`,
-                      size: "xs",
-                      color: "#595963",
-                      margin: "xs",
-                    },
-                  ]
-                : []),
             ],
           },
         ],
@@ -881,7 +782,15 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
         layout: "vertical",
         backgroundColor: "#faf8fd",
         paddingAll: "16px",
+        spacing: "sm",
         contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#582c83",
+            height: "sm",
+            action: { type: "uri", label: "ดูรายละเอียดในเว็บ", uri: adminBookingUrl(booking.booking_code, true) },
+          },
           {
             type: "text",
             text: "ระบบจองห้องประชุม มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง",
@@ -1059,7 +968,6 @@ export async function sendLinePendingNotification(
       return { success: false, error: `Booking not found: ${bookingId}` };
     }
     await attachGroupMenus(db, booking);
-    await attachBookingItems(db, booking);
 
     // Lazily reuse (or create) the queue row for this pending push — the OLDEST
     // row per booking (approval inserts its own later, read newest-first).

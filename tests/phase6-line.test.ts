@@ -89,7 +89,10 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(jsonStr).toContain('BK-202610-TEST');
     expect(jsonStr).toContain('อาจารย์สุดารัตน์');
     expect(jsonStr).toContain('081-234-5678');
-    expect(jsonStr).toContain('VVIP: 10 ที่นั่ง | VIP: 20 ที่นั่ง');
+    expect(jsonStr).not.toContain('VVIP');
+    expect(jsonStr).not.toContain('LINE ID');
+    expect(jsonStr).toContain('ดูรายละเอียดในเว็บ');
+    expect(jsonStr).toContain('/admin?code=BK-202610-TEST&openExternalBrowser=1');
     expect(jsonStr).toContain('มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง');
   });
 
@@ -373,8 +376,8 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
 
     const flexMsg: any = buildLineFlexMessage(internalBooking);
     const jsonStr = JSON.stringify(flexMsg);
-    expect(jsonStr).toContain('ประชุมภายในองค์กร');
     expect(jsonStr).toContain('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)');
+    expect(jsonStr).not.toContain('ประเภทงาน:');
   });
 
   it('6.9 should build pending Flex Message keeping Thai combining marks intact (????? regression guard)', () => {

@@ -86,22 +86,22 @@ describe('online meeting link', () => {
     await expect(bad('zoom')).rejects.toThrow(ValidationError);
   });
 
-  it('shows in LINE and Telegram notifications, escaped for Telegram HTML', async () => {
+  it('shows in approved LINE and Telegram notifications (escaped for Telegram HTML), omitted in concise pending', async () => {
     const { booking } = await createBookingAtomic(db, payload({
       extra_details: { online_meeting: { platform: 'meet', url: 'https://meet.google.com/abc-defg-hij?a=1&b=2' } },
     }));
     const b: any = { ...booking, items: [] };
     expect(notificationExtras(b)).toContainEqual({ label: 'ประชุมออนไลน์', value: 'Google Meet – https://meet.google.com/abc-defg-hij?a=1&b=2' });
-    for (const text of [pendingText(b), approvedText(b)]) {
-      expect(text).toContain('ประชุมออนไลน์');
-      expect(text).toContain('a=1&amp;b=2');
-    }
-    for (const msg of [buildLinePendingFlexMessage(b), buildLineFlexMessage(b)]) {
-      const json = JSON.stringify(msg);
-      expect(json).toContain('Google Meet – https://meet.google.com/abc-defg-hij');
-      expect(json).toContain('"decoration":"underline"');
-      expect(json).toContain('"action":{"type":"uri","uri":"https://meet.google.com/abc-defg-hij?a=1&b=2"}');
-    }
+    expect(pendingText(b)).not.toContain('ประชุมออนไลน์');
+    const tgApproved = approvedText(b);
+    expect(tgApproved).toContain('ประชุมออนไลน์');
+    expect(tgApproved).toContain('a=1&amp;b=2');
+
+    expect(JSON.stringify(buildLinePendingFlexMessage(b))).not.toContain('ประชุมออนไลน์');
+    const lineApproved = JSON.stringify(buildLineFlexMessage(b));
+    expect(lineApproved).toContain('Google Meet – https://meet.google.com/abc-defg-hij');
+    expect(lineApproved).toContain('"decoration":"underline"');
+    expect(lineApproved).toContain('"action":{"type":"uri","uri":"https://meet.google.com/abc-defg-hij?a=1&b=2"}');
   });
 
   it('no online-meeting line in LINE/Telegram when there is no usable link', async () => {

@@ -257,6 +257,11 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("code")?.trim();
+    if (c) {
+      setSearchQuery(c);
+      setAppliedSearch(c);
+    }
     checkAuth();
   }, []);
 
