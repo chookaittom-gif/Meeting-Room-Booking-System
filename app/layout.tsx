@@ -70,10 +70,10 @@ export default async function RootLayout({
               <Link
                 href="/calendar"
                 aria-label="ปฏิทินการใช้ห้องประชุม"
-                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
-                <CalendarRange className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">ปฏิทิน</span>
+                <CalendarRange className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[360px]:inline">ปฏิทิน</span>
               </Link>
               <BookingTypeDropdown variant="nav" />
               <Link

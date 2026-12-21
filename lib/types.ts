@@ -463,6 +463,12 @@ export function baseBookingCode(code: string): string {
   return code.replace(/-D\d+$/, "");
 }
 
+/** Allow post-login redirect only to `/admin` or `/admin?...` (blocks open redirects). */
+export function safeAdminNext(raw: string | null | undefined): string {
+  if (!raw || raw.startsWith("//") || /[\\\r\n]/.test(raw)) return "/admin";
+  return raw === "/admin" || raw.startsWith("/admin?") ? raw : "/admin";
+}
+
 export interface PublicCalendarEvent {
   id: string;
   booking_code: string;

@@ -6,6 +6,7 @@ import {
   formatCateringText,
   buildLineFlexMessage,
   buildLinePendingFlexMessage,
+  calendarBookingUrl,
 } from '../lib/line-service';
 import { pendingText, approvedText } from '../lib/telegram-service';
 
@@ -161,24 +162,38 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     }
   });
 
-  it('12.43 both LINE pending and approved link to /admin?code=<booking_code>', () => {
+  it('12.43 LINE pending and approved include both calendar and admin links in priority order', () => {
     const pending = buildLinePendingFlexMessage(base({ status: 'pending' })) as any;
     const pendingButtons = pending.contents.footer.contents.filter((c: any) => c.type === 'button');
-    expect(pendingButtons).toHaveLength(1);
+    expect(pendingButtons).toHaveLength(2);
     expect(pendingButtons[0].action).toEqual({
       type: 'uri',
       label: 'ตรวจสอบและอนุมัติ',
       uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/admin?code=BK-203003-ABCD&openExternalBrowser=1',
     });
+    expect(pendingButtons[1].action).toEqual({
+      type: 'uri',
+      label: 'ดูปฏิทินวันงาน',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04&code=BK-203003-ABCD&openExternalBrowser=1',
+    });
 
     const approved = buildLineFlexMessage(base()) as any;
     const approvedButtons = approved.contents.footer.contents.filter((c: any) => c.type === 'button');
-    expect(approvedButtons).toHaveLength(1);
+    expect(approvedButtons).toHaveLength(2);
     expect(approvedButtons[0].action).toEqual({
       type: 'uri',
-      label: 'ดูรายละเอียดในเว็บ',
+      label: 'ดูปฏิทินวันงาน',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04&code=BK-203003-ABCD&openExternalBrowser=1',
+    });
+    expect(approvedButtons[1].action).toEqual({
+      type: 'uri',
+      label: 'ดูรายละเอียด (ผู้ดูแล)',
       uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/admin?code=BK-203003-ABCD&openExternalBrowser=1',
     });
+
+    expect(calendarBookingUrl('2030-03-04')).toBe(
+      'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04'
+    );
   });
 
   it('12.42 internal meeting: no room fee line, total stays food only', () => {

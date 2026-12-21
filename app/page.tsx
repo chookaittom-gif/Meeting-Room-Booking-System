@@ -216,6 +216,18 @@ export default function HomePage() {
                 showCapacity
               />
             </div>
+
+            {/* Mobile-only quick actions right under room selector (above the fold) */}
+            <div className="lg:hidden px-4 py-3.5 bg-[#faf9fd] border-b border-[#e4e2ea] flex flex-col gap-2.5">
+              <Link
+                href="/calendar"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#582c83]/30 bg-[#f5f0fa] hover:bg-[#ede5f7] text-[#582c83] text-sm font-bold transition-colors touch-target"
+              >
+                <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                เช็กตารางห้องว่างเต็มจอ
+              </Link>
+              <BookingTypeDropdown variant="cta" roomId={activeRoom} />
+            </div>
           </div>
 
           {/* Interactive Info Section based on active tab */}
@@ -341,8 +353,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Quick Action Button */}
-            <div className="pt-2 mt-auto">
+            {/* Quick Action Button (desktop; mobile version sits above the fold under room selector) */}
+            <div className="hidden lg:block pt-2 mt-auto">
               <BookingTypeDropdown variant="cta" roomId={activeRoom} />
               <Link
                 href="/calendar"

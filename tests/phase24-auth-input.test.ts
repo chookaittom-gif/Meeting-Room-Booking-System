@@ -10,6 +10,7 @@ import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { POST as loginPOST } from '../app/api/admin/login/route';
 import { POST as usersPOST } from '../app/api/admin/users/route';
+import { safeAdminNext } from '../lib/types';
 
 const json = (url: string, body: unknown, cookie?: string) =>
   new NextRequest(url, {
@@ -45,5 +46,23 @@ describe('Phase 24: auth input hardening', () => {
     const create = (body: unknown) => usersPOST(json('http://localhost:3000/api/admin/users', body, `admin_session=${token}`));
     expect((await create({ username: 'newuser', displayName: 'ผู้ใช้ใหม่', password: 12345678 })).status).toBe(400);
     expect((await create({ username: 42, displayName: 'ผู้ใช้ใหม่', password: 'longenough1' })).status).toBe(400);
+  });
+
+  it('24.4 safeAdminNext allows only /admin and /admin?... and blocks open redirects', () => {
+    expect(safeAdminNext('/admin?code=BK-202612-ABCD')).toBe('/admin?code=BK-202612-ABCD');
+    expect(safeAdminNext('/admin')).toBe('/admin');
+    for (const bad of [
+      null,
+      undefined,
+      '',
+      'https://evil.com/admin',
+      '//evil.com/admin',
+      '/admin/login',
+      '/book',
+      '/admin?code=1\r\nSet-Cookie:x',
+      '/admin\\evil',
+    ]) {
+      expect(safeAdminNext(bad)).toBe('/admin');
+    }
   });
 });

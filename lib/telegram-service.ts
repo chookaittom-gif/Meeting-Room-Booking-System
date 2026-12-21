@@ -10,8 +10,10 @@ import {
   attachBookingItems,
   formatFeeDisplay,
   adminBookingUrl,
+  calendarBookingUrl,
   SITE_URL,
 } from "./line-service";
+import { epochToBangkokDateStr } from "./calendar-rooms";
 import {
   notificationExtras,
   formatDietSummary,
@@ -204,15 +206,37 @@ function esc(v: unknown): string {
 const detailBlock = (lines: string[]) => `<blockquote expandable>${lines.join("\n")}</blockquote>`;
 
 /** Link buttons under the message (replaces the bare URL line). */
-export function pendingKeyboard(bookingCode?: string) {
-  return { inline_keyboard: [[{ text: "🔎 ตรวจสอบและอนุมัติ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
+export function pendingKeyboard(bookingCode?: string, dateStr?: string) {
+  return {
+    inline_keyboard: [
+      [{ text: "🔎 ตรวจสอบและอนุมัติ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }],
+      [{ text: "📅 ดูปฏิทินวันงาน", url: dateStr ? calendarBookingUrl(dateStr, bookingCode) : `${SITE_URL}/calendar` }],
+    ],
+  };
 }
-export function approvedKeyboard(bookingCode?: string) {
-  return { inline_keyboard: [[{ text: "📋 ดูรายละเอียดในเว็บ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
+export function approvedKeyboard(bookingCode?: string, dateStr?: string) {
+  if (!bookingCode) {
+    return {
+      inline_keyboard: [
+        [{ text: "📅 ดูปฏิทินวันนี้", url: dateStr ? calendarBookingUrl(dateStr) : `${SITE_URL}/calendar` }],
+      ],
+    };
+  }
+  return {
+    inline_keyboard: [
+      [{ text: "📅 ดูปฏิทินวันงาน", url: dateStr ? calendarBookingUrl(dateStr, bookingCode) : `${SITE_URL}/calendar` }],
+      [{ text: "📋 ดูรายละเอียด (ผู้ดูแล)", url: adminBookingUrl(bookingCode) }],
+    ],
+  };
 }
 
-function closedKeyboard(bookingCode?: string) {
-  return { inline_keyboard: [[{ text: "📋 ดูในระบบ", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }]] };
+function closedKeyboard(bookingCode?: string, dateStr?: string) {
+  return {
+    inline_keyboard: [
+      [{ text: "📅 ดูปฏิทินวันงาน", url: dateStr ? calendarBookingUrl(dateStr, bookingCode) : `${SITE_URL}/calendar` }],
+      [{ text: "📋 ดูในระบบ (ผู้ดูแล)", url: bookingCode ? adminBookingUrl(bookingCode) : `${SITE_URL}/admin` }],
+    ],
+  };
 }
 
 function parseEquipment(b: { equipment_needed?: string | null }, maxChars = 400): string {
@@ -422,16 +446,17 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
       await attachBookingItems(db, booking);
     }
 
+    const dateStr = epochToBangkokDateStr(booking.starts_at);
     const message =
       kind === "pending"
-        ? { text: pendingText(booking), reply_markup: pendingKeyboard(booking.booking_code) }
+        ? { text: pendingText(booking), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
         : kind === "approved"
-          ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code) }
+          ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
           : kind === "payment_submitted"
-            ? { text: paymentSubmittedText(booking), reply_markup: pendingKeyboard(booking.booking_code) }
+            ? { text: paymentSubmittedText(booking), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
             : "status" in kind
-              ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code) }
-              : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard(booking.booking_code) };
+              ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code, dateStr) }
+              : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard(booking.booking_code, dateStr) };
     const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, ...message, text: fitTelegramLimit(message.text) });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
@@ -483,6 +508,7 @@ export function getBangkokDayBounds(now: Date = new Date()): {
   startSec: number;
   endSec: number;
   dateStrThai: string;
+  dateStrIso: string;
 } {
   const bkkMs = now.getTime() + 7 * 3600 * 1000;
   const bkk = new Date(bkkMs);
@@ -494,7 +520,8 @@ export function getBangkokDayBounds(now: Date = new Date()): {
   const endSec = startSec + 86400 - 1;
   const dayName = THAI_WEEKDAYS_FULL[bkk.getUTCDay()];
   const dateStrThai = `วัน${dayName}ที่ ${formatThaiEpochDate(startSec + 43200, true)}`;
-  return { startSec, endSec, dateStrThai };
+  const dateStrIso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return { startSec, endSec, dateStrThai, dateStrIso };
 }
 
 function formatDailySummaryBlock(
@@ -729,7 +756,7 @@ export async function sendTelegramDailyApprovedSummary(
   options?: { fallbackMockup?: boolean }
 ): Promise<DailySummaryResult> {
   try {
-    const { startSec, endSec, dateStrThai } = getBangkokDayBounds(now);
+    const { startSec, endSec, dateStrThai, dateStrIso } = getBangkokDayBounds(now);
     const [{ results }, pendingRow] = await Promise.all([
       db
         .prepare(
@@ -826,7 +853,7 @@ export async function sendTelegramDailyApprovedSummary(
       const sent = await callTelegram(cfg.token, "sendMessage", {
         chat_id: cfg.chatId,
         text: messages[i],
-        ...(isLast ? { reply_markup: approvedKeyboard() } : {}),
+        ...(isLast ? { reply_markup: approvedKeyboard(undefined, dateStrIso) } : {}),
       });
       if (!sent.ok) {
         return {

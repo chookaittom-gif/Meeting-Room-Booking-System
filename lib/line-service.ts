@@ -1,10 +1,18 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
 import { notificationExtras, onlineMeetingUrl } from "./booking-extras";
+import { epochToBangkokDateStr } from "./calendar-rooms";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
 export function adminBookingUrl(code: string, external = false): string {
   return `${SITE_URL}/admin?code=${encodeURIComponent(code)}${external ? "&openExternalBrowser=1" : ""}`;
+}
+
+export function calendarBookingUrl(dateStr: string, code?: string, external = false): string {
+  const params = new URLSearchParams({ date: dateStr });
+  if (code) params.set("code", code);
+  if (external) params.set("openExternalBrowser", "1");
+  return `${SITE_URL}/calendar?${params.toString()}`;
 }
 
 export interface BookingWithDetails {
@@ -519,6 +527,17 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
             // Link only (approval still needs the admin login). openExternalBrowser: leave LINE's in-app browser.
             action: { type: "uri", label: "ตรวจสอบและอนุมัติ", uri: adminBookingUrl(booking.booking_code, true) },
           },
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            margin: "sm",
+            action: {
+              type: "uri",
+              label: "ดูปฏิทินวันงาน",
+              uri: calendarBookingUrl(epochToBangkokDateStr(booking.starts_at), booking.booking_code, true),
+            },
+          },
         ],
       },
     },
@@ -789,7 +808,17 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
             style: "primary",
             color: "#582c83",
             height: "sm",
-            action: { type: "uri", label: "ดูรายละเอียดในเว็บ", uri: adminBookingUrl(booking.booking_code, true) },
+            action: {
+              type: "uri",
+              label: "ดูปฏิทินวันงาน",
+              uri: calendarBookingUrl(epochToBangkokDateStr(booking.starts_at), booking.booking_code, true),
+            },
+          },
+          {
+            type: "button",
+            style: "secondary",
+            height: "sm",
+            action: { type: "uri", label: "ดูรายละเอียด (ผู้ดูแล)", uri: adminBookingUrl(booking.booking_code, true) },
           },
           {
             type: "text",
@@ -1158,7 +1187,8 @@ export async function sendLinePaymentSlipNotification(
       `ยอดรวม: ${formatFeeDisplay(grandTotal, booking.meeting_type)}`,
       ...(booking.deposit_thb ? [`เงินมัดจำ: ${booking.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
       ...(note ? [`หมายเหตุ: ${note}`] : []),
-      `ตรวจสอบสลิป: ${SITE_URL}/admin`,
+      `ตรวจสอบสลิป: ${adminBookingUrl(booking.booking_code, true)}`,
+      `ดูปฏิทินวันงาน: ${calendarBookingUrl(epochToBangkokDateStr(booking.starts_at), booking.booking_code, true)}`,
     ];
 
     const push = await pushLineMessage(token, groupId, { type: "text", text: lines.join("\n") });

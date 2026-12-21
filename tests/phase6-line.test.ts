@@ -15,6 +15,7 @@ import {
   BookingWithDetails,
 } from '../lib/line-service';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
+import { epochToBangkokDateStr } from '../lib/calendar-rooms';
 import { NextRequest } from 'next/server';
 
 describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () => {
@@ -91,7 +92,10 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(jsonStr).toContain('081-234-5678');
     expect(jsonStr).not.toContain('VVIP');
     expect(jsonStr).not.toContain('LINE ID');
-    expect(jsonStr).toContain('ดูรายละเอียดในเว็บ');
+    const expectedDate = epochToBangkokDateStr(startEpoch);
+    expect(jsonStr).toContain('ดูปฏิทินวันงาน');
+    expect(jsonStr).toContain(`/calendar?date=${expectedDate}&code=BK-202610-TEST&openExternalBrowser=1`);
+    expect(jsonStr).toContain('ดูรายละเอียด (ผู้ดูแล)');
     expect(jsonStr).toContain('/admin?code=BK-202610-TEST&openExternalBrowser=1');
     expect(jsonStr).toContain('มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง');
   });

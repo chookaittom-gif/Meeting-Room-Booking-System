@@ -168,8 +168,18 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(p).not.toContain('อาหาร/เครื่องดื่ม:');
     expect(p).not.toContain('| LINE:');
     expect(p).not.toContain('/admin'); // link now lives in the inline button
-    expect(pendingKeyboard('BK-202611-A1B2').inline_keyboard[0][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
-    expect(approvedKeyboard('BK-202611-A1B2').inline_keyboard[0][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
+    const pk = pendingKeyboard('BK-202611-A1B2', '2026-11-15').inline_keyboard;
+    expect(pk).toHaveLength(2);
+    expect(pk[0][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
+    expect(pk[1][0].url.endsWith('/calendar?date=2026-11-15&code=BK-202611-A1B2')).toBe(true);
+    const ak = approvedKeyboard('BK-202611-A1B2', '2026-11-15').inline_keyboard;
+    expect(ak).toHaveLength(2);
+    expect(ak[0][0].url.endsWith('/calendar?date=2026-11-15&code=BK-202611-A1B2')).toBe(true);
+    expect(ak[1][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
+    const dk = approvedKeyboard(undefined, '2026-11-15').inline_keyboard;
+    expect(dk).toHaveLength(1);
+    expect(dk[0][0].text).toBe('📅 ดูปฏิทินวันนี้');
+    expect(dk[0][0].url.endsWith('/calendar?date=2026-11-15')).toBe(true);
     expect(p).toContain('<blockquote expandable>');
     const evil = pendingText({ ...b, activity_name: 'A <b>&</b> B' });
     expect(evil).toContain('A &lt;b&gt;&amp;&lt;/b&gt; B');
@@ -275,7 +285,9 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(text).toContain('หน่วยงานทดสอบ');
     expect(text).not.toContain('สุดา');
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
-    expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/admin\?code=BK-/);
+    expect(reply_markup.inline_keyboard).toHaveLength(2);
+    expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/calendar\?date=\d{4}-\d{2}-\d{2}&code=BK-/);
+    expect(reply_markup.inline_keyboard[1][0].url).toMatch(/\/admin\?code=BK-/);
   });
 
   it('10.12 cancelling a pending request and an approved booking are labelled differently, with no reason line', async () => {
@@ -330,7 +342,9 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
     expect(text).not.toContain('สุดา');
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
+    expect(reply_markup.inline_keyboard).toHaveLength(2);
     expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/admin\?code=BK-/);
+    expect(reply_markup.inline_keyboard[1][0].url).toMatch(/\/calendar\?date=\d{4}-\d{2}-\d{2}&code=BK-/);
 
     calls.length = 0; // refused change (same type) sends nothing
     expect((await setType(id, 'wedding')).status).toBe(400);

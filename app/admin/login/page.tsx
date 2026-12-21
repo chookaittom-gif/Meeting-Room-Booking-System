@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { Lock, User, AlertCircle, Loader2, Eye, EyeOff, ShieldCheck, Clock } from "lucide-react";
+import { safeAdminNext } from "@/lib/types";
 
 export default function AdminLoginPage() {
   const [username, setUsername] = useState("");
@@ -47,7 +48,8 @@ export default function AdminLoginPage() {
       }
 
       // Success — full page load so the server layout picks up the new session cookie
-      window.location.assign("/admin");
+      const next = safeAdminNext(new URLSearchParams(window.location.search).get("next"));
+      window.location.assign(next);
     } catch {
       setErrorMsg("ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้");
       setIsLoading(false);

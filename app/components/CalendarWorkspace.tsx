@@ -53,6 +53,7 @@ import {
   isRoomFreeInRange,
   layoutOverlappingEvents,
   computeVisibleHourRange,
+  isValidDateStr,
 } from "@/lib/calendar-rooms";
 
 type ViewMode = "day" | "week" | "month";
@@ -122,6 +123,45 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [freeDrawer, setFreeDrawer] = useState<FreeDrawerState | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<PublicCalendarEvent | null>(null);
+  const [highlightedCode, setHighlightedCode] = useState<string | null>(null);
+  const hasAppliedInactiveReveal = useRef(false);
+  const hasScrolledHighlight = useRef(false);
+
+  // Sync deep-link query params (?date=YYYY-MM-DD&code=BK-...) once after mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const dateParam = params.get("date");
+    if (isValidDateStr(dateParam)) {
+      setAnchorDate(dateParam);
+    }
+    const codeParam = params.get("code")?.trim();
+    if (codeParam) {
+      setHighlightedCode(baseBookingCode(codeParam).toUpperCase());
+    }
+  }, []);
+
+  // Reveal rejected/cancelled status automatically when a deep-linked booking is inactive
+  useEffect(() => {
+    if (!highlightedCode || isLoading || hasAppliedInactiveReveal.current) return;
+    const match = events.find(
+      (ev) => baseBookingCode(ev.booking_code).toUpperCase() === highlightedCode
+    );
+    if (match && !BLOCKING_STATUSES.has(match.status) && !showInactive) {
+      hasAppliedInactiveReveal.current = true;
+      setShowInactive(true);
+    }
+  }, [highlightedCode, isLoading, events, showInactive]);
+
+  // Scroll the visible highlighted event into view once rendered (without opening the modal)
+  useEffect(() => {
+    if (!highlightedCode || isLoading || hasScrolledHighlight.current) return;
+    const els = document.querySelectorAll<HTMLElement>('[data-highlighted="true"]');
+    const visibleEl = Array.from(els).find((el) => el.getClientRects().length > 0);
+    if (visibleEl) {
+      hasScrolledHighlight.current = true;
+      visibleEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightedCode, isLoading, events, viewMode, showInactive]);
 
   // Sync mobile default view once after mount without hydration mismatch
   useEffect(() => {
@@ -319,9 +359,13 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
   const getEventCardClasses = (ev: PublicCalendarEvent) => {
     const isPending = ev.status === "pending";
     const isInactive = !BLOCKING_STATUSES.has(ev.status);
+    const isHighlighted = Boolean(
+      highlightedCode && baseBookingCode(ev.booking_code).toUpperCase() === highlightedCode
+    );
     return {
       isPending,
       isInactive,
+      isHighlighted,
       style: {
         backgroundColor: isInactive ? "#f4f4f5" : getRoomColor(ev.room_id).tint,
         borderLeftColor: isInactive ? "#a1a1aa" : getRoomColor(ev.room_id).border,
@@ -913,13 +957,14 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
                         {/* Events */}
                         {roomEvents.map(({ ev, clip }) => {
                           const slot = layout[String(ev.id)] ?? { col: 0, totalCols: 1 };
-                          const { isPending, isInactive, style } = getEventCardClasses(ev);
+                          const { isPending, isInactive, isHighlighted, style } = getEventCardClasses(ev);
                           const widthPct = 100 / slot.totalCols;
                           const leftPct = slot.col * widthPct;
                           return (
                             <button
                               key={ev.id}
                               type="button"
+                              data-highlighted={isHighlighted ? "true" : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedEvent(ev);
@@ -931,7 +976,9 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
                                 left: `calc(${leftPct}% + 2px)`,
                                 width: `calc(${widthPct}% - 4px)`,
                               }}
-                              className={`absolute z-10 rounded-lg border border-l-[4px] px-2 py-1 text-left overflow-hidden hover:brightness-95 transition-all cursor-pointer ${
+                              className={`absolute rounded-lg border border-l-[4px] px-2 py-1 text-left overflow-hidden hover:brightness-95 transition-all cursor-pointer ${
+                                isHighlighted ? "z-20 ring-2 ring-[#582c83] ring-offset-1 shadow-md" : "z-10"
+                              } ${
                                 isPending ? "border-dashed" : ""
                               } ${isInactive ? "opacity-70" : ""}`}
                               title={`${room.shortLabel} ${minutesToHHmm(clip.startMin)}–${minutesToHHmm(clip.endMin)}: ${ev.activity_name}`}
@@ -1026,13 +1073,14 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
 
                         {dayEvents.map(({ ev, clip }) => {
                           const slot = layout[String(ev.id)] ?? { col: 0, totalCols: 1 };
-                          const { isPending, isInactive, style } = getEventCardClasses(ev);
+                          const { isPending, isInactive, isHighlighted, style } = getEventCardClasses(ev);
                           const widthPct = 100 / slot.totalCols;
                           const leftPct = slot.col * widthPct;
                           return (
                             <button
                               key={ev.id}
                               type="button"
+                              data-highlighted={isHighlighted ? "true" : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedEvent(ev);
@@ -1044,7 +1092,9 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
                                 left: `calc(${leftPct}% + 3px)`,
                                 width: `calc(${widthPct}% - 6px)`,
                               }}
-                              className={`absolute z-10 rounded-lg border border-l-[4px] px-2 py-1 text-left overflow-hidden cursor-pointer ${
+                              className={`absolute rounded-lg border border-l-[4px] px-2 py-1 text-left overflow-hidden cursor-pointer ${
+                                isHighlighted ? "z-20 ring-2 ring-[#582c83] ring-offset-1 shadow-md" : "z-10"
+                              } ${
                                 isPending ? "border-dashed" : ""
                               } ${isInactive ? "opacity-70" : ""}`}
                             >
@@ -1186,13 +1236,14 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
 
                         {dayEvents.map(({ ev, clip }) => {
                           const slot = layout[String(ev.id)] ?? { col: 0, totalCols: 1 };
-                          const { isPending, isInactive, style } = getEventCardClasses(ev);
+                          const { isPending, isInactive, isHighlighted, style } = getEventCardClasses(ev);
                           const widthPct = 100 / slot.totalCols;
                           const leftPct = slot.col * widthPct;
                           return (
                             <button
                               key={ev.id}
                               type="button"
+                              data-highlighted={isHighlighted ? "true" : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedEvent(ev);
@@ -1204,7 +1255,9 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
                                 left: `calc(${leftPct}% + 2px)`,
                                 width: `calc(${widthPct}% - 4px)`,
                               }}
-                              className={`absolute z-10 rounded-lg border border-l-[4px] px-1.5 py-1 text-left overflow-hidden hover:brightness-95 transition-all cursor-pointer ${
+                              className={`absolute rounded-lg border border-l-[4px] px-1.5 py-1 text-left overflow-hidden hover:brightness-95 transition-all cursor-pointer ${
+                                isHighlighted ? "z-20 ring-2 ring-[#582c83] ring-offset-1 shadow-md" : "z-10"
+                              } ${
                                 isPending ? "border-dashed" : ""
                               } ${isInactive ? "opacity-70" : ""}`}
                               title={`${getRoomShortLabel(ev.room_id)} (${minutesToHHmm(clip.startMin)}–${minutesToHHmm(clip.endMin)}): ${ev.activity_name}`}
@@ -1292,18 +1345,21 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
                       {/* Desktop room-colored pills */}
                       <div className="hidden sm:flex flex-col gap-1 overflow-hidden">
                         {dayEvents.slice(0, 3).map((ev) => {
-                          const { isPending, isInactive, style } = getEventCardClasses(ev);
+                          const { isPending, isInactive, isHighlighted, style } = getEventCardClasses(ev);
                           const clip = clipEventToDateMinutes(ev, cell.dateStr);
                           return (
                             <button
                               key={ev.id}
                               type="button"
+                              data-highlighted={isHighlighted ? "true" : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedEvent(ev);
                               }}
                               style={style}
                               className={`w-full text-left px-1.5 py-0.5 rounded border border-l-[3px] text-[11px] leading-tight truncate font-semibold hover:brightness-95 cursor-pointer ${
+                                isHighlighted ? "ring-2 ring-[#582c83] ring-offset-1 shadow-md" : ""
+                              } ${
                                 isPending ? "border-dashed" : ""
                               } ${isInactive ? "opacity-70" : ""}`}
                               title={`${getRoomShortLabel(ev.room_id)}: ${ev.activity_name}`}
@@ -1505,15 +1561,18 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
                 ) : (
                   <div className="space-y-2">
                     {drawerDayEvents.map((ev) => {
-                      const { isPending, isInactive, style } = getEventCardClasses(ev);
+                      const { isPending, isInactive, isHighlighted, style } = getEventCardClasses(ev);
                       const clip = clipEventToDateMinutes(ev, freeDrawer.dateStr);
                       return (
                         <button
                           key={ev.id}
                           type="button"
+                          data-highlighted={isHighlighted ? "true" : undefined}
                           onClick={() => setSelectedEvent(ev)}
                           style={style}
                           className={`w-full text-left rounded-xl border border-l-[4px] px-3 py-2.5 hover:brightness-95 transition-all cursor-pointer ${
+                            isHighlighted ? "ring-2 ring-[#582c83] ring-offset-1 shadow-md" : ""
+                          } ${
                             isPending ? "border-dashed" : ""
                           } ${isInactive ? "opacity-75" : ""}`}
                         >

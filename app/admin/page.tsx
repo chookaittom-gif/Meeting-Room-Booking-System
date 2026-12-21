@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode } from "@/lib/types";
+import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode, safeAdminNext } from "@/lib/types";
 import { AdminCalendarPanel, AdminCalendarBooking, AdminCalendarViewMode } from "@/app/components/AdminCalendarPanel";
 import { getBangkokTodayStr, getMonthGridDateStrs, getWeekDateStrs } from "@/lib/calendar-rooms";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
@@ -240,6 +240,19 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const buildLoginUrl = (expired?: boolean) => {
+    const params = new URLSearchParams();
+    if (expired) params.set("reason", "expired");
+    if (typeof window !== "undefined") {
+      const code = new URLSearchParams(window.location.search).get("code")?.trim();
+      if (code) {
+        params.set("next", safeAdminNext(`${window.location.pathname}${window.location.search}`));
+      }
+    }
+    const qs = params.toString();
+    return qs ? `/admin/login?${qs}` : "/admin/login";
+  };
+
   // Check auth
   const checkAuth = async () => {
     try {
@@ -250,9 +263,9 @@ export default function AdminDashboardPage() {
         const hadSession = typeof window !== "undefined" && sessionStorage.getItem("mrb_had_session") === "1";
         if (hadSession) {
           sessionStorage.removeItem("mrb_had_session");
-          router.push("/admin/login?reason=expired");
+          router.push(buildLoginUrl(true));
         } else {
-          router.push("/admin/login");
+          router.push(buildLoginUrl(false));
         }
         return;
       }
@@ -265,7 +278,7 @@ export default function AdminDashboardPage() {
         loadSettings();
       }
     } catch {
-      router.push("/admin/login");
+      router.push(buildLoginUrl(false));
     }
   };
 
@@ -335,7 +348,7 @@ export default function AdminDashboardPage() {
       const res = await fetch(`/api/admin/bookings?${params.toString()}`);
       if (!res.ok) {
         if (res.status === 401) {
-          router.push("/admin/login?reason=expired");
+          router.push(buildLoginUrl(true));
           return;
         }
         throw new Error("Failed to load");
@@ -379,7 +392,7 @@ export default function AdminDashboardPage() {
       const res = await fetch(`/api/admin/bookings?${params.toString()}`);
       if (!res.ok) {
         if (res.status === 401) {
-          router.push("/admin/login?reason=expired");
+          router.push(buildLoginUrl(true));
           return;
         }
         throw new Error("Failed to load calendar");
@@ -2108,7 +2121,7 @@ export default function AdminDashboardPage() {
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => router.push("/admin/login?reason=expired")}
+                onClick={() => router.push(buildLoginUrl(true))}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target shadow-2xs transition-[transform,background-color] duration-150 active:scale-95"
               >
                 เข้าสู่ระบบใหม่
