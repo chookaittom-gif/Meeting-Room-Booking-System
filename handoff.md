@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `53a57504-aa40-403a-8937-051a29388df9` (commit `7e9b5ba`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 1bfe740d-f8be-4312-88de-58e1930bddd5`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `71e93200-c431-4839-8f89-5e8b0f37266e` (commit `b2c5908`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 53a57504-aa40-403a-8937-051a29388df9`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ลบปุ่มปฏิทินซ้ำหน้า `/` + ยกการ์ดสรุปสถานะเหนือปฏิทิน `/admin` + สิทธิ์แก้ไขใบจอง `pending` สำหรับ admin/superadmin (`b2c5908`; deploy `71e93200-c431-4839-8f89-5e8b0f37266e`; ไม่มี migration)
+
+- **`/` (`app/page.tsx`)**: ลบปุ่ม `เช็กตารางห้องว่างเต็มจอ` ทั้งมือถือและเดสก์ท็อปที่ซ้ำกับเมนู `ปฏิทิน` บน Navbar เหลือ CTA หลัก `เริ่มจองห้องประชุมนี้` และลบ import `Link` ที่ไม่ใช้
+- **`/admin` (`app/admin/page.tsx`)**: ย้ายแถบการ์ดสรุปสถานะ 6 ใบ (`ทั้งหมด / รอการอนุมัติ / รอตรวจสลิป / อนุมัติแล้ว / ไม่อนุมัติ / ยกเลิก`) ออกมาแสดงเหนือทั้งโหมด `ปฏิทินห้องประชุม` และ `รายการคำขอ` คลิกการ์ดเพื่อกรองได้ทันที และลบ dropdown `กรองสถานะในปฏิทิน` ที่ซ้ำซ้อน
+- **Backend แก้ไขใบจอง `pending` (`lib/booking-service.ts`, `lib/admin-bookings.ts`, `app/api/admin/bookings/[id]/route.ts`)**: เพิ่ม `updatePendingBooking` และ `PATCH /api/admin/bookings/[id]` (อนุญาตเฉพาะ `admin`/`superadmin`, `staff` ได้ 403, ล็อกแก้ไขเฉพาะ `status='pending'`, ตรวจความจุ/ประเภทงาน/ผังห้อง, ตรวจเวลาชนไม่ชนกลุ่มตัวเอง, คำนวณ `room_fee_thb`/`deposit_thb`/`total_price_thb` ใหม่จาก catalog, รองรับ multi-day คง `days_total` เดิม, บันทึก audit ลง `booking_status_history` โดยไม่ส่งแจ้งเตือนจนกว่าจะอนุมัติ) และเพิ่ม `getAdminBookingById` เพื่อคืนข้อมูลครบชุดหลังบันทึก
+- **UI แก้ไขใบจอง (`app/components/AdminEditBookingModal.tsx`, `app/admin/page.tsx`)**: เพิ่ม modal แก้ไขครบทุกส่วน (ห้อง, ประเภทงาน, วันเวลา, กิจกรรม, หน่วยงาน, ผู้ประสานงาน, จำนวนคน, ผังห้อง, อุปกรณ์, อาหาร/เบรก) พร้อมคำนวณราคาสด ปุ่ม `แก้ไขข้อมูล` เฉพาะ `admin`/`superadmin` และ `status === 'pending'` และจัดการ `Escape` กันปิดโมดอลซ้อน
+- **Tests (`tests/phase34-admin-edit-pending-booking.test.ts`)**: ทดสอบแก้ห้อง/เวลา/จำนวนคน/หน่วยงาน/เบรก, self-overlap vs conflict, ล็อก non-pending, multi-day deposit day 1, history audit & no LINE queue on edit, preserve updated values on approve, และ role guard 401/403/200
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS, `npm run deploy` PASS (`71e93200-c431-4839-8f89-5e8b0f37266e`), Live Smoke PASS (`/` HTTP 200 ไม่มี `เช็กตารางห้องว่างเต็มจอ` คง `href="/calendar"`, `/calendar` HTTP 200, `/admin/login` HTTP 200, `PATCH /api/admin/bookings/nonexistent` unauth HTTP 401); *หมายเหตุ: ไม่ได้ทดสอบล็อกอินแอดมิน/กดแก้ไข UI บน live/local browser ในรอบนี้*
 
 ### ปุ่มลัดปฏิทินบนมือถือหน้า `/` + ลิงก์แจ้งเตือน LINE/Telegram เด้งเข้าปฏิทิน + จำ `?code=` ข้ามหน้าล็อกอิน (`7e9b5ba`; deploy `53a57504-aa40-403a-8937-051a29388df9`; ไม่มี migration)
 
