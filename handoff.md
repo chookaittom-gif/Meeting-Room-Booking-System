@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `9effe414-1827-493c-8fe0-d752002c4024` (commit `d87cc56`, deploy ด้วย `npm run deploy`; มี migration `0018_update_room_2205_capacity_60.sql`; rollback: `npx wrangler rollback b4349d3c-7597-4a26-a06f-22e185fc03f6` และรัน `migrations/rollback/0018_rollback_update_room_2205_capacity_60.sql` หากต้องการย้อนกลับ D1; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `4c9edb6c-8cd3-491a-b65e-083dc015ae35` (commit `a16e97c`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: ดูเวอร์ชันก่อนหน้าด้วย `npx wrangler deployments list` แล้วรัน `npx wrangler rollback <version-id>`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## 🆕 งานล่าสุด (วันที่ 8 ธันวาคม 2569)
+## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ปฏิทินเต็มจอ `/calendar` สไตล์ Google Calendar สำหรับเจ้าหน้าที่ (`a16e97c`; deploy `4c9edb6c-8cd3-491a-b65e-083dc015ae35`; ไม่มี migration)
+
+- **Helper กลาง (`lib/calendar-rooms.ts`)**: สีประจำ 6 ห้อง (`ROOM_COLOR_MAP`), helper เวลาไทย UTC+7, คำนวณช่วงว่าง `08:30–16:30` (`computeRoomFreeSlotsForDay`), จัดคอลัมน์งานซ้อน (`layoutOverlappingEvents`), ขยายแกนเวลา overtime อัตโนมัติเมื่องานเกิน `07:00–21:00`
+- **API (`app/api/calendar/route.ts`)**: เพิ่มรับ `?from=YYYY-MM-DD&to=YYYY-MM-DD` (สูงสุด 93 วัน, HTTP 400 เมื่อรูปแบบผิดหรือช่วงเกิน, คง `?month=` เดิม และไม่เปิดเผย PII)
+- **Workspace เต็มจอ (`app/calendar/page.tsx`, `app/components/CalendarWorkspace.tsx`)**: มุมมอง `สัปดาห์` (คอมเริ่มต้น) / `วัน` (มือถือเริ่มต้นพร้อมแถบ 7 วัน, คอมแยก 6 คอลัมน์เทียบห้องข้างกัน) / `เดือน`, Mini-Calendar + ติ๊กเลือกหลายห้อง (`เฉพาะห้องนี้` / `ทั้งหมด` / `ล้าง`) + ซ่อน `ไม่อนุมัติ`/`ยกเลิก` เป็นค่าเริ่มต้น, คลิกช่องว่างเปิดแผงสรุปห้องว่างทั้ง 6 ห้องพร้อมปุ่ม `จอง (ภายใน)` / `จอง (ภายนอก)`, ลิงก์ลัด `/admin?code=...` เฉพาะแอดมินที่ล็อกอิน
+- **Prefill หน้าจอง (`app/book/page.tsx`)**: รองรับ `?date=&start=&end=` กรอกล่วงหน้าเข้า Step 1 อัตโนมัติ (กันวันที่อดีต)
+- **Navbar & ปฏิทินหน้าแรก (`app/layout.tsx`, `app/components/BookingTypeDropdown.tsx`, `app/components/PublicCalendar.tsx`)**: เพิ่มลิงก์ `ปฏิทิน` บน Navbar (ย่อปุ่มจองบนมือถือ <480px เป็น `จอง` ให้พอดี 390px ไม่ล้นขอบ), ซิงก์สี 6 ห้อง + ปุ่ม `วันนี้` + ปุ่ม `เปิดปฏิทินเต็มจอ` บนหน้าแรก
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 warnings ในไฟล์ที่แก้/เพิ่ม), `npm run test` PASS (`tests/phase33-calendar-workspace.test.ts`), ตรวจ UI จริง Desktop 1440×900 + Mobile 390×844 PASS (0 console errors, 0 horizontal overflow, touch targets >= 44px; แก้ Navbar มือถือล้นขอบและปุ่มใน Drawer แล้ว), production smoke check PASS (`/calendar`, `/`, `/book` HTTP 200; `/api/calendar?from=2026-12-20&to=2026-12-26` HTTP 200 / `pii_leaks=0`; `/api/calendar?month=2026-12` HTTP 200; invalid date HTTP 400)
+
+## 📅 ประวัติงานก่อนหน้า (วันที่ 8 ธันวาคม 2569)
 
 ### ปรับความจุห้องประชุม 2205 จาก 40 เป็น 60 คน (`d87cc56`; deploy `9effe414-1827-493c-8fe0-d752002c4024`; มี migration `0018_update_room_2205_capacity_60.sql`)
 

@@ -135,7 +135,9 @@ Apply only the section matching the technologies actually present.
   2. Stage and commit **only** task-scoped files (verify `git diff --cached --name-only`; never stage unrelated working-tree edits).
   3. Deploy via `npm run deploy` and record the Worker Version ID.
   4. Run a production smoke check on `https://meeting-room-booking-system.chookait-tom.workers.dev` for changed routes.
-  5. Push via `git push origin main` only after deploy and smoke check pass.
+  5. Update `handoff.md` (`Latest Deployed Version`, commit hash, Worker Version ID, rollback version if applicable, and a concise `งานล่าสุด` entry with changed files and verification results), then commit `handoff.md` as `docs(handoff): ...`.
+  6. Push via `git push origin main` only after deploy, smoke check, and `handoff.md` commit pass.
+- For completed non-deploy repository tasks as well, update `handoff.md` under `งานล่าสุด` before closing out.
 - Still require separate explicit approval before `d1:migrate:remote`, remote DB mutations, data deletion, force-push, or unapproved schema/auth/payment changes.
 - Before an authorized deployment, identify the target, prerequisites, verification steps, rollback procedure, and remaining risks.
 - After deployment, run appropriate production smoke checks and inspect relevant logs, metrics, or alerts when available.
