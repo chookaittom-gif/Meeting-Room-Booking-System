@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `b3f421af-0b3d-4be8-b10b-d9a3ef4ba033` (commit `ba2e2b1`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 4c9edb6c-8cd3-491a-b65e-083dc015ae35`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `357ccc0d-7ab5-4640-b91e-b5e8637139fa` (commit `838722f`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback b3f421af-0b3d-4be8-b10b-d9a3ef4ba033`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### แก้บั๊กกด `Escape` ปิดโมดอลซ้อน 2 ชั้นในโหมดปฏิทินแอดมิน (`838722f`; deploy `357ccc0d-7ab5-4640-b91e-b5e8637139fa`; ไม่มี migration)
+
+- **Root Cause (พบจาก `playwright-cli`)**: เมื่อเปิดโมดอล `รายละเอียดรายการจอง` ซ้อนบนโมดอลจัดการของ `AdminCalendarPanel` การกด `Escape` ทำให้ event listener ของทั้งสองโมดอลทำงานพร้อมกันและปิดทั้งคู่
+- **Fix (`app/components/AdminCalendarPanel.tsx`, `app/admin/page.tsx`)**: เพิ่ม prop `hasParentModal={Boolean(selectedBookingDetails || rejectingBooking || isProcessingAction)}` ให้ `AdminCalendarPanel` ข้ามการปิดด้วย `Escape` เมื่อมีโมดอลแม่เปิดอยู่ พร้อมห่อ `visibleDates` ด้วย `useMemo` ลบ lint warning
+- **Verification**: `playwright-cli` ครบชุด (local Desktop/Mobile/Admin + inline approve `BK-202612-FF8C` + `/calendar` admin shortcut + live production read-only) **PASS 36/36 (0 failed, 0 console/page errors)**, `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS, ล้างข้อมูลชั่วคราว (`remaining: 0`) และ `.playwright-cli/` เรียบร้อย
 
 ### โหมดปฏิทินใน `/admin` + ขยายปุ่ม `ล้าง` บนมือถือ + ตรวจ live `/calendar` (`ba2e2b1`; deploy `b3f421af-0b3d-4be8-b10b-d9a3ef4ba033`; ไม่มี migration)
 
