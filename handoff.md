@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `4c9edb6c-8cd3-491a-b65e-083dc015ae35` (commit `a16e97c`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: ดูเวอร์ชันก่อนหน้าด้วย `npx wrangler deployments list` แล้วรัน `npx wrangler rollback <version-id>`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `b3f421af-0b3d-4be8-b10b-d9a3ef4ba033` (commit `ba2e2b1`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 4c9edb6c-8cd3-491a-b65e-083dc015ae35`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,16 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### โหมดปฏิทินใน `/admin` + ขยายปุ่ม `ล้าง` บนมือถือ + ตรวจ live `/calendar` (`ba2e2b1`; deploy `b3f421af-0b3d-4be8-b10b-d9a3ef4ba033`; ไม่มี migration)
+
+- **Admin Calendar API (`lib/admin-bookings.ts`, `app/api/admin/bookings/route.ts`)**: เพิ่ม `getAdminCalendarBookings` รองรับ `?view=calendar&from=YYYY-MM-DD&to=YYYY-MM-DD` (สูงสุด 93 วัน, HTTP 400 เมื่อผิดรูปแบบ, บังคับ `admin_session` 401 ตามเดิม, คืนข้อมูลครบทุกวันของการจองหลายวันพร้อม `coordinator_name`, `coordinator_phone`, `organization_name`, `lead_id`)
+- **Admin Calendar UI (`app/components/AdminCalendarPanel.tsx`, `app/admin/page.tsx`)**: เพิ่มปุ่มสลับ `รายการจอง | ปฏิทิน` ใน `/admin` (มุมมอง `เดือน`/`สัปดาห์`/`วัน`), แสดงสีประจำ 6 ห้องตรงกับ `/calendar`, โชว์ชื่อผู้ประสานงาน+หน่วยงานบนการ์ด, คลิกเปิดโมดอลมีเบอร์โทร (`tel:`), ปุ่ม `อนุมัติ` (ใช้ `handleConfirmApprove` ตัวเดียวกับการ์ดรายการ), `ไม่อนุมัติ` และ `ดูรายละเอียดเต็ม`
+- **Mobile Touch Target (`app/components/CalendarWorkspace.tsx`)**: ขยายปุ่ม `ทั้งหมด` และ `ล้าง` ใน Drawer มือถือเป็น `min-w-[44px] justify-center` (ขนาดวัดจริง `51.86×44px` และ `44×44px`)
+- **Verification**:
+  - `npm run typecheck`, `npm run lint`, `npm run test` (43 ไฟล์ / 336 เทสต์ รวม `tests/phase33-calendar-workspace.test.ts`): **PASS**
+  - Local Browser (Desktop 1440×900 + Mobile 390×844): **PASS** (ล็อกอินแอดมิน → โหมดปฏิทิน → โมดอลอนุมัติ/ดูรายละเอียดเต็ม → ลิงก์ลัด `เปิดจัดการในหน้าผู้ดูแล` บน `/calendar` พาไป `/admin?code=...` กรองเหลือ 1 รายการ; 0 console errors, 0 overflow)
+  - Live Smoke + Visual (`https://meeting-room-booking-system.chookait-tom.workers.dev`): **PASS** (`/calendar`, `/admin/login`, `/` HTTP 200; `/api/calendar?from=...&to=...` HTTP 200 / `pii_leaks=0`; `/api/admin/bookings?view=calendar` unauth HTTP 401; สีห้อง `[บิน ช.4]` บน `/calendar` ตรงกับ `/` 100%, Navbar 390px ไม่ล้น, ปุ่ม `ล้าง` `44×44px`; *หมายเหตุ: ไม่ได้ล็อกอินแอดมินบน live เพราะไม่ใช้รหัสผ่าน production ใน agent*)
 
 ### ปฏิทินเต็มจอ `/calendar` สไตล์ Google Calendar สำหรับเจ้าหน้าที่ (`a16e97c`; deploy `4c9edb6c-8cd3-491a-b65e-083dc015ae35`; ไม่มี migration)
 
