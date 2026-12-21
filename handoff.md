@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `71e93200-c431-4839-8f89-5e8b0f37266e` (commit `b2c5908`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 53a57504-aa40-403a-8937-051a29388df9`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `99c85151-aed5-4b2f-8d85-80b88b82fe0d` (commit `43dbc9b`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 71e93200-c431-4839-8f89-5e8b0f37266e`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,20 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### แก้บั๊กจาก Code Review (Standards + Spec) และ Playwright E2E — `RoomSelect` z-index + O(1) D1 query (`43dbc9b`; deploy `99c85151-aed5-4b2f-8d85-80b88b82fe0d`; ไม่มี migration)
+
+- **`lib/booking-service.ts`**:
+  - ยุบ conflict check, guard (10 params คงที่), `UPDATE bookings` และ `INSERT INTO booking_items` (`UNION ALL`) ของ `updatePendingBooking` เป็น O(1) ต่อ `days_total` กันชนเพดาน D1 (100 params/stmt, 50 queries/req) สำหรับใบจองยาว 16–30 วัน
+  - คงเมนูรายวันเดิม (`day_menus`) เมื่อไม่ได้ส่ง `payload.items` (`undefined`)
+  - เพิ่มตรวจกฎอาหารกลางวัน ≤ 1 ประเภท/วัน, ชุดอาหารว่าง ≤ 1 แบบ/วัน, และกัน `item_code` ซ้ำ
+  - ตรวจ `typeof === 'string'` ก่อน `.trim()`/`.replace()` (คืน 400 แทน 500), จำกัด `meeting_type` ด้วย `SWITCHABLE_MEETING_TYPES`, และบันทึกประวัติ `ล้างเวลาเข้าจัดเตรียมเดิม` เมื่อเปลี่ยน `starts_at`
+- **`app/components/AdminEditBookingModal.tsx`**:
+  - แก้ live preview `ยอดรวมทั้งสิ้น (ไม่รวมเงินมัดจำ)` ให้ตรงกับส่วนอื่นของระบบ (มัดจำแยกออกเป็นเงินคืนหลังจบงาน)
+  - ติดตาม `itemsDirty` (ส่ง `items` เฉพาะตอนแก้รายการอาหาร), เก็บจำนวนเป็น `string` ให้ลบพิมพ์ใหม่ได้ไม่เด้งเป็น `0`, เพิ่ม timeout `AbortController` 20 วินาที, ลบ `isJson` ที่ไม่ใช้, และอัปเดตข้อความเตือน multi-day
+- **`app/components/RoomSelect.tsx` (พบบั๊กจริงจาก Playwright)**: ปรับ z-index ของ portal dropdown/bottom-sheet จาก `z-50` เป็น `z-[65]` เพื่อให้แสดงเหนือ `AdminEditBookingModal` (`z-[60]`) และยังอยู่ใต้ `z-70` (ก่อนแก้กดเลือกห้องในโมดอลแก้ไขไม่ได้)
+- **`tests/phase34-admin-edit-pending-booking.test.ts`**: เพิ่มเทสต์ non-string 400, duplicate/lunch/snack validation, คงเมนูรายวันเมื่อไม่ส่ง `items` และ log ล้าง `setup_starts_at`
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS (44 ไฟล์ / 344 เทสต์), **Local Playwright E2E (`wrangler dev --port 3100`) PASS 22/22** (`/` desktop & mobile ไม่มีปุ่มซ้ำ/0 overflow, `/admin` default calendar + 6 การ์ดเหนือปฏิทิน + กรองได้, เปิดโมดอลแก้ไข 390px 0 overflow, เลือกห้อง `การบิน` + `08:00–12:00` + `25` คน + `สสส.ลำปาง` + `tea1×25`, ลบจำนวนพิมพ์ใหม่ได้, live preview ไม่รวมมัดจำ, บันทึกแล้วอัปเดตในรายการ/โมดอลรายละเอียด/ประวัติ `1,250 บาท` และคงค่าหลัง reload, 0 console/page errors), ล้างข้อมูล E2E และ `.playwright-cli/` เรียบร้อย, Live Smoke PASS (`/` HTTP 200 ไม่มี `เช็กตารางห้องว่างเต็มจอ` คง `href="/calendar"`, `/calendar` HTTP 200, `/admin/login` HTTP 200, `PATCH /api/admin/bookings/nonexistent` unauth HTTP 401)
 
 ### ลบปุ่มปฏิทินซ้ำหน้า `/` + ยกการ์ดสรุปสถานะเหนือปฏิทิน `/admin` + สิทธิ์แก้ไขใบจอง `pending` สำหรับ admin/superadmin (`b2c5908`; deploy `71e93200-c431-4839-8f89-5e8b0f37266e`; ไม่มี migration)
 
