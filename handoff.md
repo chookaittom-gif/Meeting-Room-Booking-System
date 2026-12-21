@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `357ccc0d-7ab5-4640-b91e-b5e8637139fa` (commit `838722f`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback b3f421af-0b3d-4be8-b10b-d9a3ef4ba033`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `661b6247-5633-4da2-a549-0df6d0f4e05e` (commit `e956cd5`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 357ccc0d-7ab5-4640-b91e-b5e8637139fa`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ดันปฏิทิน `/admin` ขึ้นหน้าจอแรก + จำโหมดล่าสุด + dropdown เลือกเดือน/ปีบน `/calendar` (`e956cd5`; deploy `661b6247-5633-4da2-a549-0df6d0f4e05e`; ไม่มี migration)
+
+- **`/calendar` (`app/components/CalendarWorkspace.tsx`)**: เพิ่ม dropdown `เลือกเดือน` / `เลือกปี` (พ.ศ.) บนแถบหัวปฏิทิน (`min-h-[44px]`) กระโดดข้ามหลายเดือนล่วงหน้าได้ใน 2 คลิก และซิงก์กับปุ่ม `วันนี้` / Mini-Calendar
+- **`/admin` (`app/admin/page.tsx`)**:
+  - พับการ์ดตั้งค่า LINE + Telegram + อีเมล/บัญชีโอนเงิน (สำหรับ superadmin) เก็บไว้หลังปุ่ม `ตั้งค่าแจ้งเตือน / อีเมล` (ปิดเป็นค่าเริ่มต้น ไม่ลบฟังก์ชัน)
+  - ซ่อนแถบช่วงวันที่ CSV ในโหมด `ปฏิทิน` ทำให้เปิดมาก็เห็นปฏิทินเหนือพับ (`calTopY = 494px` บน 1440×900)
+  - จำโหมด `รายการจอง` / `ปฏิทิน` ใน `localStorage` (`mrb_admin_display_mode`), ยกเว้นเมื่อเปิดจาก `/admin?code=...` หรือกดรายการจากกระดิ่ง `AdminNotificationBell` ให้สลับไป `รายการจอง` ทันทีโดยไม่ทับค่าที่จำไว้
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS, `playwright-cli` **PASS 15/15 (0 failed, 0 console/page errors)**, live smoke check PASS (`/calendar`, `/admin/login`, `/` HTTP 200; `/calendar` มี `เลือกเดือน` / `เลือกปี`)
 
 ### แก้บั๊กกด `Escape` ปิดโมดอลซ้อน 2 ชั้นในโหมดปฏิทินแอดมิน (`838722f`; deploy `357ccc0d-7ab5-4640-b91e-b5e8637139fa`; ไม่มี migration)
 
