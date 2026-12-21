@@ -159,6 +159,26 @@ export async function getAdminBookingsPage(db: D1Database, params: URLSearchPara
   return { bookings, total, page, page_size: ADMIN_PAGE_SIZE, counts, payment_submitted_count: paymentSubmittedCount };
 }
 
+/** Single lead booking with room_name, items, day_menus and history (for PATCH response). */
+export async function getAdminBookingById(db: D1Database, bookingId: string) {
+  const row = await db
+    .prepare("SELECT id, booking_group_id FROM bookings WHERE id = ?")
+    .bind(bookingId)
+    .first<{ id: string; booking_group_id: string | null }>();
+  if (!row) return null;
+  const leadId = row.booking_group_id ?? row.id;
+  const bookings = await allRows(db, `${SELECT_LEADS}b.id = ?`, [leadId]);
+  if (bookings.length === 0) return null;
+  await attachDetails(db, bookings, "?", [leadId]);
+  const history = await allRows(
+    db,
+    "SELECT h.*, a.display_name AS changed_by_name FROM booking_status_history h LEFT JOIN admins a ON a.id = h.changed_by WHERE h.booking_id = ? ORDER BY h.changed_at ASC",
+    [leadId]
+  );
+  bookings[0].history = history;
+  return bookings[0];
+}
+
 /** Every booking matching the filters, ordered by date of use. 3 queries. */
 export async function getAdminBookingsForExport(db: D1Database, params: URLSearchParams) {
   const where = buildWhere(params, true);

@@ -12,6 +12,7 @@ import { AdminUserManagementModal } from "@/app/components/AdminUserManagementMo
 import { FoodPriceManagementModal } from "@/app/components/FoodPriceManagementModal";
 import { RoomFeeManagementModal } from "@/app/components/RoomFeeManagementModal";
 import { LayoutImagesManagementModal } from "@/app/components/LayoutImagesManagementModal";
+import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
@@ -45,6 +46,7 @@ import {
   Building2,
   Link2,
   Check,
+  Pencil,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -163,6 +165,7 @@ export default function AdminDashboardPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<any>(null);
+  const [editingBooking, setEditingBooking] = useState<any>(null);
   const [paymentActionNote, setPaymentActionNote] = useState("");
   const [isGeneratingPayLink, setIsGeneratingPayLink] = useState(false);
   const [copiedPayLinkId, setCopiedPayLinkId] = useState<string | null>(null);
@@ -422,7 +425,7 @@ export default function AdminDashboardPage() {
   }, [adminUser, statusFilter, roomFilter, appliedSearch, dateFrom, dateTo, currentPage, reloadKey]);
 
   useEffect(() => {
-    if (!selectedBookingDetails) return;
+    if (!selectedBookingDetails || editingBooking) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !isProcessingAction) {
         setPaymentActionNote("");
@@ -431,7 +434,7 @@ export default function AdminDashboardPage() {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [selectedBookingDetails, isProcessingAction]);
+  }, [selectedBookingDetails, editingBooking, isProcessingAction]);
 
   /** Every filter change starts again at page 1. */
   const changeFilter = (setter: (value: string) => void, value: string) => {
@@ -938,10 +941,10 @@ export default function AdminDashboardPage() {
           </button>
         </div>
 
-        {/* Compact Single-Row Filters when in Calendar Tab */}
+        {/* Compact Single-Row Room Filter when in Calendar Tab */}
         {displayMode === "calendar" && (
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs lg:min-w-[380px]">
-            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial sm:min-w-[210px] min-w-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs lg:min-w-[240px]">
+            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial sm:min-w-[220px] min-w-0">
               <span id="admin-cal-room-label" className="font-bold text-[#1e1e24] shrink-0">ห้อง:</span>
               <RoomSelect
                 id="admin-cal-room-filter"
@@ -955,27 +958,11 @@ export default function AdminDashboardPage() {
                 className="flex-1 min-w-0"
               />
             </div>
-            <select
-              aria-label="กรองสถานะในปฏิทิน"
-              value={statusFilter}
-              onChange={(e) => changeFilter(setStatusFilter, e.target.value)}
-              className="min-h-[44px] px-3 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:border-[#582c83]/40 text-xs font-bold text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#582c83] cursor-pointer shrink-0"
-            >
-              <option value="all">ทุกสถานะ</option>
-              <option value="pending">รอการอนุมัติ ({stats.pending})</option>
-              <option value="approved">อนุมัติแล้ว ({stats.approved})</option>
-              <option value="payment_submitted">รอตรวจสลิป ({stats.payment_submitted ?? 0})</option>
-              <option value="rejected">ไม่อนุมัติ ({stats.rejected})</option>
-              <option value="cancelled">ยกเลิก ({stats.cancelled})</option>
-            </select>
           </div>
         )}
       </div>
 
-      {/* List-only Controls: Stats 6-card bar + Search/Room bar + Date/CSV bar */}
-      {displayMode === "list" && (
-      <>
-      {/* Stats Counter Bar (Aurora Telemetry HUD) */}
+      {/* Stats Counter Bar (shown in both Calendar and List modes) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {[
           { id: "all", label: "ทั้งหมด", count: stats.all, color: "text-[#582c83]", dot: "bg-[#582c83]", pulse: false },
@@ -987,8 +974,10 @@ export default function AdminDashboardPage() {
         ].map((st) => (
           <button
             key={st.id}
+            type="button"
+            aria-pressed={statusFilter === st.id}
             onClick={() => changeFilter(setStatusFilter, st.id)}
-            className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-colors col-span-1 ${
+            className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-colors col-span-1 cursor-pointer min-h-[44px] ${
               statusFilter === st.id
                 ? "bg-gradient-to-br from-white to-[#faf7fd] border-[#582c83] ring-2 ring-[#582c83]/30 shadow-md"
                 : "bg-white/85 backdrop-blur-xl border-white/80 hover:border-[#582c83]/30 hover:bg-white shadow-[0_4px_20px_rgba(88,44,131,0.03)]"
@@ -1005,13 +994,16 @@ export default function AdminDashboardPage() {
                 <span className={`inline-block w-2 h-2 rounded-full ${st.dot}`}></span>
               )}
             </div>
-            <span className={`text-xl sm:text-2xl font-black ${st.color} block mt-1 tracking-tight`}>
+            <span className={`text-xl sm:text-2xl font-black ${st.color} block mt-1 tracking-tight tabular-nums`}>
               {st.count}
             </span>
           </button>
         ))}
       </div>
 
+      {/* List-only Controls: Search/Room bar + Date/CSV bar */}
+      {displayMode === "list" && (
+      <>
       {/* Filter and Search Bar */}
       <div className="bg-white/88 backdrop-blur-2xl rounded-2xl border border-white/80 p-3.5 sm:p-4 shadow-[0_6px_24px_rgba(88,44,131,0.04)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <form onSubmit={handleSearchSubmit} className="flex-1 w-full flex items-center gap-2">
@@ -1116,7 +1108,7 @@ export default function AdminDashboardPage() {
             setRejectReason("");
           }}
           onOpenFullDetails={handleOpenFullDetailsFromCalendar}
-          hasParentModal={Boolean(selectedBookingDetails || rejectingBooking || isProcessingAction)}
+          hasParentModal={Boolean(selectedBookingDetails || editingBooking || rejectingBooking || isProcessingAction)}
         />
       ) : isLoading ? (
         <div className="flex flex-col items-center justify-center p-8 sm:p-12 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/80 shadow-[0_8px_30px_rgba(88,44,131,0.05)]">
@@ -1312,6 +1304,15 @@ export default function AdminDashboardPage() {
                       <>
                     {b.status === "pending" && (
                       <>
+                        <button
+                          type="button"
+                          disabled={isProcessingAction}
+                          onClick={() => setEditingBooking(b)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/30 text-xs font-bold touch-target disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          แก้ไขข้อมูล
+                        </button>
                         <button
                           disabled={isProcessingAction}
                           onClick={() => handleConfirmApprove(b)}
@@ -2065,7 +2066,18 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Sticky Footer */}
-            <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#e6e2ea] bg-[#faf7fd] flex items-center justify-end">
+            <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#e6e2ea] bg-[#faf7fd] flex flex-wrap items-center justify-end gap-2.5">
+              {adminUser?.role !== "staff" && selectedBookingDetails.status === "pending" && (
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={() => setEditingBooking(selectedBookingDetails)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-sm font-bold inline-flex items-center gap-1.5 touch-target transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                  แก้ไขข้อมูล
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isProcessingAction}
@@ -2079,6 +2091,20 @@ export default function AdminDashboardPage() {
         </div>
         );
       })()}
+      {/* Edit Pending Booking Modal */}
+      {editingBooking && adminUser?.role !== "staff" && (
+        <AdminEditBookingModal
+          booking={editingBooking}
+          onClose={() => setEditingBooking(null)}
+          onSaved={(updated) => {
+            setEditingBooking(null);
+            if (selectedBookingDetails && selectedBookingDetails.id === updated?.id) {
+              setSelectedBookingDetails(updated);
+            }
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
       {/* User Management Modal */}
       {adminUser.role === 'superadmin' && (
         <AdminUserManagementModal
