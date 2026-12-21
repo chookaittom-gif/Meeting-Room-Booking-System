@@ -6,6 +6,7 @@ import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS
 import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
 import { formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
+import { getBangkokTodayStr, isValidDateStr } from "@/lib/calendar-rooms";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
@@ -113,6 +114,9 @@ function BookingWizardContent() {
   const searchParams = useSearchParams();
   const urlType = searchParams.get("type");
   const urlRoom = searchParams.get("room");
+  const urlDate = searchParams.get("date");
+  const urlStart = searchParams.get("start");
+  const urlEnd = searchParams.get("end");
   const { formData, updateFormData, resetFormData, isLoaded } = useBookingStore();
   const [orgTypeChosen, setOrgTypeChosen] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -184,13 +188,27 @@ function BookingWizardContent() {
     };
   }, [formData.room_id, formData.booking_date]);
 
-  // Sync ?type=internal|external and ?room=... after sessionStorage draft loads (and on nav dropdown clicks)
+  // Sync ?type=internal|external, ?room=..., ?date=YYYY-MM-DD, ?start=HH:mm, ?end=HH:mm after sessionStorage draft loads
   useEffect(() => {
     if (!isLoaded) return;
     const patch: Partial<BookingFormData> = {};
     const normalizedUrlRoom = urlRoom ? normalizeRoomId(urlRoom) : urlRoom;
     if (normalizedUrlRoom && isRoomId(normalizedUrlRoom) && normalizedUrlRoom !== formData.room_id) {
       patch.room_id = normalizedUrlRoom;
+    }
+    if (isValidDateStr(urlDate) && urlDate >= getBangkokTodayStr()) {
+      if (urlDate !== formData.booking_date || formData.multi_day) {
+        patch.booking_date = urlDate;
+        patch.multi_day = false;
+        patch.end_date = "";
+      }
+    }
+    const hhmmRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (urlStart && urlEnd && hhmmRe.test(urlStart) && hhmmRe.test(urlEnd) && toMins(urlEnd) > toMins(urlStart)) {
+      if (urlStart !== formData.start_time) patch.start_time = urlStart;
+      if (urlEnd !== formData.end_time) patch.end_time = urlEnd;
+      const matchesPreset = TIME_PRESETS.some((p) => p.start === urlStart && p.end === urlEnd);
+      if (!matchesPreset) setCustomTime(true);
     }
     if (urlType === "internal") {
       if (formData.meeting_type !== "internal" || formData.wants_invoice) {
@@ -208,7 +226,7 @@ function BookingWizardContent() {
     }
     if (Object.keys(patch).length > 0) updateFormData(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded, urlType, urlRoom]);
+  }, [isLoaded, urlType, urlRoom, urlDate, urlStart, urlEnd]);
 
   const fixedLayout = getRoomFixedLayout(formData.room_id);
   useEffect(() => {

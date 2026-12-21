@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { PublicCalendarEvent } from "@/lib/types";
+import { addDaysToDateStr, countBookingDays } from "@/lib/date-utils";
+import {
+  bangkokDateToStartEpoch,
+  isValidDateStr,
+  MAX_CALENDAR_RANGE_DAYS,
+} from "@/lib/calendar-rooms";
 
 export async function GET(req: NextRequest) {
   try {
@@ -44,17 +50,46 @@ export async function GET(req: NextRequest) {
     }
 
     // Always bounded by date, so history never crowds new bookings out of the result.
-    // ?month=YYYY-MM = that Bangkok month; without it, today onwards.
-    const month = searchParams.get("month");
-    const match = month?.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
-    if (match) {
-      const [year, mon] = [Number(match[1]), Number(match[2])];
-      sql += " AND b.starts_at >= ? AND b.starts_at < ?";
-      bindings.push(Date.UTC(year, mon - 1, 1) / 1000 - 7 * 3600, Date.UTC(year, mon, 1) / 1000 - 7 * 3600);
+    // ?from=YYYY-MM-DD&to=YYYY-MM-DD takes precedence (max 93 days inclusive, Bangkok overlap);
+    // ?month=YYYY-MM = that Bangkok month; without either, today onwards.
+    const fromParam = searchParams.get("from");
+    const toParam = searchParams.get("to");
+    if (fromParam !== null || toParam !== null) {
+      if (!isValidDateStr(fromParam) || !isValidDateStr(toParam)) {
+        return NextResponse.json(
+          { error: "รูปแบบวันที่ from/to ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)" },
+          { status: 400 }
+        );
+      }
+      const spanDays = countBookingDays(fromParam, toParam);
+      if (spanDays === 0) {
+        return NextResponse.json(
+          { error: "วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด" },
+          { status: 400 }
+        );
+      }
+      if (spanDays > MAX_CALENDAR_RANGE_DAYS) {
+        return NextResponse.json(
+          { error: `ช่วงวันที่ต้องไม่เกิน ${MAX_CALENDAR_RANGE_DAYS} วัน` },
+          { status: 400 }
+        );
+      }
+      const fromEpoch = bangkokDateToStartEpoch(fromParam);
+      const toExclusiveEpoch = bangkokDateToStartEpoch(addDaysToDateStr(toParam, 1));
+      sql += " AND b.starts_at < ? AND b.ends_at > ?";
+      bindings.push(toExclusiveEpoch, fromEpoch);
     } else {
-      const bangkokNow = Math.floor(Date.now() / 1000) + 7 * 3600;
-      sql += " AND b.starts_at >= ?";
-      bindings.push(bangkokNow - (bangkokNow % 86400) - 7 * 3600);
+      const month = searchParams.get("month");
+      const match = month?.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+      if (match) {
+        const [year, mon] = [Number(match[1]), Number(match[2])];
+        sql += " AND b.starts_at >= ? AND b.starts_at < ?";
+        bindings.push(Date.UTC(year, mon - 1, 1) / 1000 - 7 * 3600, Date.UTC(year, mon, 1) / 1000 - 7 * 3600);
+      } else {
+        const bangkokNow = Math.floor(Date.now() / 1000) + 7 * 3600;
+        sql += " AND b.starts_at >= ?";
+        bindings.push(bangkokNow - (bangkokNow % 86400) - 7 * 3600);
+      }
     }
 
     sql += " ORDER BY b.starts_at ASC LIMIT 1000"; // two rooms cannot fill this in one month

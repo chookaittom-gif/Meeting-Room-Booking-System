@@ -5,7 +5,7 @@ import { Footer } from "./components/Footer";
 import { verifySessionToken } from "../lib/auth";
 import Image from "next/image";
 import Link from "next/link";
-import { LogIn, BarChart3, ShieldCheck, Search } from "lucide-react";
+import { LogIn, BarChart3, ShieldCheck, Search, CalendarRange } from "lucide-react";
 import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
 
 export const metadata: Metadata = {
@@ -41,7 +41,7 @@ export default async function RootLayout({
 
         {/* Header Navigation */}
         <header className="w-full bg-white border-b border-[#e4e2ea] sticky top-0 z-40 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-0 flex items-center justify-between gap-2" style={{ minHeight: "64px" }}>
+          <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-0 flex items-center justify-between gap-1.5 sm:gap-2" style={{ minHeight: "64px" }}>
             <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 touch-target" aria-label="หน้าหลัก ระบบจองห้องประชุม">
               <div
                 className="relative w-10 h-10 shrink-0 rounded-[10px] bg-white border border-[#e4e2ea] shadow-2xs flex items-center justify-center overflow-hidden"
@@ -66,7 +66,15 @@ export default async function RootLayout({
               </div>
             </Link>
 
-            <nav className="flex items-center gap-1 sm:gap-3 shrink-0" aria-label="เมนูหลัก">
+            <nav className="flex items-center gap-1 sm:gap-2.5 shrink-0" aria-label="เมนูหลัก">
+              <Link
+                href="/calendar"
+                aria-label="ปฏิทินการใช้ห้องประชุม"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+              >
+                <CalendarRange className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">ปฏิทิน</span>
+              </Link>
               <BookingTypeDropdown variant="nav" />
               <Link
                 href="/status"

@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useId } from "react";
+import React, { useState, useEffect, useRef, useId, useMemo } from "react";
+import Link from "next/link";
 import { PublicCalendarEvent, BookingStatus, baseBookingCode, getRoomShortLabel } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
-import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
+import { getRoomColor, BLOCKING_STATUSES, getBangkokTodayStr } from "@/lib/calendar-rooms";
+import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2, Maximize2 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500" },
@@ -23,6 +25,7 @@ const ROOM_FILTER_OPTIONS = [
 ] as const;
 
 const STATUS_FILTER_OPTIONS = [
+  { id: "active", label: "อนุมัติ / รออนุมัติ", active: "bg-[#582c83]", dot: "" },
   { id: "all", label: "ทุกสถานะ", active: "", dot: "" },
   { id: "pending", label: "รอการอนุมัติ", active: "bg-amber-500", dot: "bg-amber-500" },
   { id: "approved", label: "อนุมัติแล้ว", active: "bg-emerald-600", dot: "bg-emerald-500" },
@@ -55,19 +58,26 @@ export function PublicCalendar() {
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"month" | "list">("month");
   const [roomFilter, setRoomFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("active");
   const [selectedEvent, setSelectedEvent] = useState<PublicCalendarEvent | null>(null);
   const [dayModalData, setDayModalData] = useState<{ dateStr: string; events: PublicCalendarEvent[] } | null>(null);
+
+  const displayedEvents = useMemo(() => {
+    if (statusFilter === "active") {
+      return events.filter((ev) => BLOCKING_STATUSES.has(ev.status));
+    }
+    return events;
+  }, [events, statusFilter]);
 
   // Pagination states for List view (mobile: 5, desktop: 10 items per page)
   const [isMobile, setIsMobile] = useState(false);
   const pageSize = isMobile ? 5 : 10;
   const [currentPage, setCurrentPage] = useState(1);
   const listTopRef = useRef<HTMLDivElement>(null);
-  const totalItems = events.length;
+  const totalItems = displayedEvents.length;
   const totalPages = Math.ceil(totalItems / pageSize);
   const safeCurrentPage = Math.min(Math.max(currentPage, 1), Math.max(totalPages, 1));
-  const paginatedEvents = events.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
+  const paginatedEvents = displayedEvents.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");
@@ -98,7 +108,7 @@ export function PublicCalendar() {
     try {
       const params = new URLSearchParams({ month: monthKey });
       if (roomFilter !== "all") params.append("room_id", roomFilter);
-      if (statusFilter !== "all") params.append("status", statusFilter);
+      if (statusFilter !== "all" && statusFilter !== "active") params.append("status", statusFilter);
 
       const res = await fetch(`/api/calendar?${params.toString()}`);
       const data = (await res.json()) as any;
@@ -137,10 +147,14 @@ export function PublicCalendar() {
 
   const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
+  const goToday = () => {
+    const [ty, tm] = getBangkokTodayStr().split("-").map(Number);
+    setCurrentDate(new Date(ty, tm - 1, 1));
+  };
 
   // Filter events for month cells
   const getEventsForDay = (dayNum: number) => {
-    return events.filter((ev) => {
+    return displayedEvents.filter((ev) => {
       const d = new Date(ev.starts_at * 1000);
       const bangkok = new Date(d.getTime() + 7 * 3600 * 1000);
       return (
@@ -158,6 +172,13 @@ export function PublicCalendar() {
         {thaiMonthName}
       </h3>
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={goToday}
+          className="px-3 py-2 rounded-lg border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-xs font-bold text-[#18181b] transition-colors touch-target"
+        >
+          วันนี้
+        </button>
         <button
           onClick={prevMonth}
           aria-label="เดือนก่อนหน้า"
@@ -191,30 +212,39 @@ export function PublicCalendar() {
             </p>
           </div>
 
-          {/* View Mode Toggle */}
-          <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl self-start sm:self-auto border border-[#e4e2ea]">
-            <button
-              onClick={() => setViewMode("month")}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
-                viewMode === "month"
-                  ? "bg-[#582c83] text-white shadow-sm"
-                  : "text-[#582c83] hover:bg-white"
-              }`}
+          {/* View Mode Toggle + Fullscreen Shortcut */}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Link
+              href="/calendar"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold transition-colors touch-target whitespace-nowrap shadow-xs"
             >
-              <CalendarIcon className="w-4 h-4" aria-hidden="true" />
-              ปฏิทินรายเดือน
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
-                viewMode === "list"
-                  ? "bg-[#582c83] text-white shadow-sm"
-                  : "text-[#582c83] hover:bg-white"
-              }`}
-            >
-              <List className="w-4 h-4" aria-hidden="true" />
-              รายการจอง
-            </button>
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              เปิดปฏิทินเต็มจอ
+            </Link>
+            <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea]">
+              <button
+                onClick={() => setViewMode("month")}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
+                  viewMode === "month"
+                    ? "bg-[#582c83] text-white shadow-sm"
+                    : "text-[#582c83] hover:bg-white"
+                }`}
+              >
+                <CalendarIcon className="w-4 h-4" aria-hidden="true" />
+                ปฏิทินรายเดือน
+              </button>
+              <button
+                onClick={() => setViewMode("list")}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
+                  viewMode === "list"
+                    ? "bg-[#582c83] text-white shadow-sm"
+                    : "text-[#582c83] hover:bg-white"
+                }`}
+              >
+                <List className="w-4 h-4" aria-hidden="true" />
+                รายการจอง
+              </button>
+            </div>
           </div>
         </div>
 
@@ -293,7 +323,7 @@ export function PublicCalendar() {
                 onClick={() => setStatusFilter(sf.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-colors touch-target ${
                   statusFilter === sf.id
-                    ? sf.id === "all"
+                    ? sf.id === "all" || sf.id === "active"
                       ? "bg-[#582c83] text-white"
                       : `${sf.active} text-white shadow-xs`
                     : "bg-[#f5f0fa] text-[#52525b] hover:bg-[#ede6f5]"
@@ -368,7 +398,8 @@ export function PublicCalendar() {
                           {dayEvents.slice(0, 3).map((ev) => (
                             <span
                               key={ev.id}
-                              className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[ev.status].dot}`}
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: getRoomColor(ev.room_id).hex }}
                             />
                           ))}
                         </span>
@@ -392,15 +423,28 @@ export function PublicCalendar() {
                     {/* Day Events Badges */}
                     <div className="space-y-1 flex-1 overflow-hidden">
                       {dayEvents.slice(0, 2).map((ev) => {
-                        const cfg = STATUS_CONFIG[ev.status];
+                        const roomColor = getRoomColor(ev.room_id);
+                        const isPending = ev.status === "pending";
+                        const isInactive = !BLOCKING_STATUSES.has(ev.status);
                         return (
                           <button
                             key={ev.id}
                             onClick={() => setSelectedEvent(ev)}
-                            className={`w-full text-left p-1 rounded-md border text-xs leading-tight block truncate font-medium transition-opacity hover:opacity-80 active:scale-95 ${cfg.bg} ${cfg.text} ${cfg.border}`}
+                            style={{
+                              backgroundColor: isInactive ? "#f4f4f5" : roomColor.tint,
+                              borderColor: isPending ? roomColor.border : isInactive ? "#d4d4d8" : `${roomColor.border}40`,
+                              borderLeftColor: isInactive ? "#a1a1aa" : roomColor.border,
+                              color: isInactive ? "#52525b" : roomColor.text,
+                            }}
+                            className={`w-full text-left p-1 rounded-md border border-l-[3px] text-xs leading-tight block truncate font-medium transition-opacity hover:opacity-80 active:scale-95 ${
+                              isPending ? "border-dashed" : ""
+                            }`}
                             title={`${ev.room_name} (${formatThaiTime(ev.starts_at)} - ${formatThaiTime(ev.ends_at)}): ${ev.activity_name}`}
                           >
-                            <span className="font-bold text-[#582c83]">[{getRoomShortLabel(ev.room_id)}]</span>{" "}
+                            {isPending && (
+                              <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1 align-middle" aria-hidden="true" />
+                            )}
+                            <span className="font-bold">[{getRoomShortLabel(ev.room_id)}]</span>{" "}
                             {formatThaiTime(ev.starts_at)} {ev.activity_name}
                           </button>
                         );
@@ -432,7 +476,7 @@ export function PublicCalendar() {
         /* =================== LIST VIEW =================== */
         <div ref={listTopRef} className="card overflow-hidden">
           {monthNav}
-          {events.length === 0 ? (
+          {displayedEvents.length === 0 ? (
             <div className="p-12 text-center text-[#52525b] text-sm font-medium">
               ไม่พบรายการจองในเดือนนี้ตามเงื่อนไขที่เลือก
             </div>
