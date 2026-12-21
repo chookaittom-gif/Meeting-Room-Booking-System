@@ -80,6 +80,7 @@ interface AdminCalendarPanelProps {
   onApprove: (booking: AdminCalendarBooking) => void;
   onReject: (booking: AdminCalendarBooking) => void;
   onOpenFullDetails: (booking: AdminCalendarBooking) => void;
+  hasParentModal?: boolean;
 }
 
 const STATUS_BADGE: Record<BookingStatus, { label: string; cls: string }> = {
@@ -131,6 +132,7 @@ export function AdminCalendarPanel({
   onApprove,
   onReject,
   onOpenFullDetails,
+  hasParentModal = false,
 }: AdminCalendarPanelProps) {
   const todayStr = getBangkokTodayStr();
   const [selected, setSelected] = useState<AdminCalendarBooking | null>(null);
@@ -147,13 +149,13 @@ export function AdminCalendarPanel({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || hasParentModal) return;
       if (selected) setSelected(null);
       else if (dayListDate) setDayListDate(null);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [selected, dayListDate]);
+  }, [selected, dayListDate, hasParentModal]);
 
   const weekDates = useMemo(() => getWeekDateStrs(anchorDate), [anchorDate]);
   const anchorMonth = useMemo(() => getMonthParts(anchorDate), [anchorDate]);
@@ -162,7 +164,10 @@ export function AdminCalendarPanel({
     [anchorMonth.year, anchorMonth.monthIndex0]
   );
 
-  const visibleDates = viewMode === "day" ? [anchorDate] : weekDates;
+  const visibleDates = useMemo(
+    () => (viewMode === "day" ? [anchorDate] : weekDates),
+    [viewMode, anchorDate, weekDates]
+  );
   const { startHour, endHour } = useMemo(
     () => computeVisibleHourRange(bookings, visibleDates),
     [bookings, visibleDates]

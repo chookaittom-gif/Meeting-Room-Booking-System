@@ -989,6 +989,7 @@ export default function AdminDashboardPage() {
             setRejectReason("");
           }}
           onOpenFullDetails={handleOpenFullDetailsFromCalendar}
+          hasParentModal={Boolean(selectedBookingDetails || rejectingBooking || isProcessingAction)}
         />
       ) : isLoading ? (
         <div className="flex flex-col items-center justify-center p-8 sm:p-12 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/80 shadow-[0_8px_30px_rgba(88,44,131,0.05)]">
