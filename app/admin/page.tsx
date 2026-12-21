@@ -149,8 +149,8 @@ export default function AdminDashboardPage() {
   const latestRequest = useRef(0);
   const [loadError, setLoadError] = useState(false);
 
-  // Admin calendar view state
-  const [displayMode, setDisplayMode] = useState<"list" | "calendar">("list");
+  // Admin calendar view state (default straight to Calendar on fresh login)
+  const [displayMode, setDisplayMode] = useState<"list" | "calendar">("calendar");
   const [calViewMode, setCalViewMode] = useState<AdminCalendarViewMode>("month");
   const [calAnchorDate, setCalAnchorDate] = useState<string>(() => getBangkokTodayStr());
   const [calBookings, setCalBookings] = useState<AdminCalendarBooking[]>([]);
@@ -286,8 +286,8 @@ export default function AdminDashboardPage() {
       setDisplayMode("list");
     } else {
       try {
-        if (localStorage.getItem("mrb_admin_display_mode") === "calendar") {
-          setDisplayMode("calendar");
+        if (localStorage.getItem("mrb_admin_display_mode") === "list") {
+          setDisplayMode("list");
         }
       } catch {
         // ignore storage errors
@@ -437,6 +437,11 @@ export default function AdminDashboardPage() {
       await fetch("/api/admin/logout", { method: "POST" });
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("mrb_had_session");
+        try {
+          localStorage.removeItem("mrb_admin_display_mode");
+        } catch {
+          // ignore storage errors
+        }
       }
       router.push("/admin/login");
     } catch {
@@ -863,6 +868,100 @@ export default function AdminDashboardPage() {
       </div>
       )}
 
+      {/* Primary Top-Level Admin Tab Bar: Calendar First + Requests Badge */}
+      <div className="relative z-30 bg-white/95 rounded-2xl border border-[#e4e2ea] p-2.5 sm:p-3 shadow-[0_6px_24px_rgba(88,44,131,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] self-start"
+          role="group"
+          aria-label="แท็บหลักผู้ดูแลระบบ"
+        >
+          <button
+            type="button"
+            onClick={() => handleSelectDisplayMode("calendar")}
+            aria-pressed={displayMode === "calendar"}
+            className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
+              displayMode === "calendar"
+                ? "bg-[#582c83] text-white shadow-xs"
+                : "text-[#582c83] hover:bg-white"
+            }`}
+          >
+            <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ปฏิทินห้องประชุม
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectDisplayMode("list")}
+            aria-pressed={displayMode === "list"}
+            className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
+              displayMode === "list"
+                ? "bg-[#582c83] text-white shadow-xs"
+                : "text-[#582c83] hover:bg-white"
+            }`}
+          >
+            <List className="w-4 h-4 shrink-0" aria-hidden="true" />
+            รายการคำขอ
+            {stats.pending > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                  displayMode === "list"
+                    ? "bg-amber-400 text-[#18181b]"
+                    : "bg-amber-100 text-amber-900 border border-amber-300"
+                }`}
+              >
+                {stats.pending} รออนุมัติ
+              </span>
+            )}
+            {(stats.payment_submitted ?? 0) > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                  displayMode === "list"
+                    ? "bg-sky-300 text-[#18181b]"
+                    : "bg-sky-100 text-sky-900 border border-sky-300"
+                }`}
+              >
+                {stats.payment_submitted} สลิป
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Compact Single-Row Filters when in Calendar Tab */}
+        {displayMode === "calendar" && (
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs lg:min-w-[380px]">
+            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial sm:min-w-[210px] min-w-0">
+              <span id="admin-cal-room-label" className="font-bold text-[#1e1e24] shrink-0">ห้อง:</span>
+              <RoomSelect
+                id="admin-cal-room-filter"
+                labelledBy="admin-cal-room-label"
+                sheetTitle="กรองตามห้องประชุม"
+                rooms={ROOM_LIST}
+                value={roomFilter}
+                onChange={(val) => changeFilter(setRoomFilter, val)}
+                allOptionLabel="ทุกห้อง"
+                size="sm"
+                className="flex-1 min-w-0"
+              />
+            </div>
+            <select
+              aria-label="กรองสถานะในปฏิทิน"
+              value={statusFilter}
+              onChange={(e) => changeFilter(setStatusFilter, e.target.value)}
+              className="min-h-[44px] px-3 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:border-[#582c83]/40 text-xs font-bold text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#582c83] cursor-pointer shrink-0"
+            >
+              <option value="all">ทุกสถานะ</option>
+              <option value="pending">รอการอนุมัติ ({stats.pending})</option>
+              <option value="approved">อนุมัติแล้ว ({stats.approved})</option>
+              <option value="payment_submitted">รอตรวจสลิป ({stats.payment_submitted ?? 0})</option>
+              <option value="rejected">ไม่อนุมัติ ({stats.rejected})</option>
+              <option value="cancelled">ยกเลิก ({stats.cancelled})</option>
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* List-only Controls: Stats 6-card bar + Search/Room bar + Date/CSV bar */}
+      {displayMode === "list" && (
+      <>
       {/* Stats Counter Bar (Aurora Telemetry HUD) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {[
@@ -935,40 +1034,9 @@ export default function AdminDashboardPage() {
             className="flex-1 min-w-0"
           />
         </div>
-
-        {/* View Mode Switcher: List | Calendar */}
-        <div
-          className="inline-flex items-center gap-0.5 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] shrink-0 self-start sm:self-auto"
-          role="group"
-          aria-label="สลับมุมมองรายการจองและปฏิทิน"
-        >
-          <button
-            type="button"
-            onClick={() => handleSelectDisplayMode("list")}
-            aria-pressed={displayMode === "list"}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
-              displayMode === "list" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
-            }`}
-          >
-            <List className="w-4 h-4" aria-hidden="true" />
-            รายการจอง
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectDisplayMode("calendar")}
-            aria-pressed={displayMode === "calendar"}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
-              displayMode === "calendar" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
-            }`}
-          >
-            <Calendar className="w-4 h-4" aria-hidden="true" />
-            ปฏิทิน
-          </button>
-        </div>
       </div>
 
-      {/* Date-of-use range and CSV export (list mode only so calendar sits above the fold). */}
-      {displayMode === "list" && (
+      {/* Date-of-use range and CSV export. z-20 keeps the date popover above the list cards. */}
       <div className="relative z-20 bg-white/88 backdrop-blur-2xl rounded-2xl border border-white/80 p-3.5 sm:p-4 shadow-[0_6px_24px_rgba(88,44,131,0.04)] flex flex-col sm:flex-row sm:items-start gap-3 text-xs">
         <div className="flex-1 min-w-0">
           <span className="block font-bold text-[#1e1e24] mb-1.5">วันที่ใช้ห้อง ตั้งแต่</span>
@@ -1013,6 +1081,7 @@ export default function AdminDashboardPage() {
             ))}
         </div>
       </div>
+      </>
       )}
 
       {/* Bookings List or Calendar Mode */}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { PublicCalendar } from "./components/PublicCalendar";
 import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
@@ -343,6 +344,13 @@ export default function HomePage() {
             {/* Quick Action Button */}
             <div className="pt-2 mt-auto">
               <BookingTypeDropdown variant="cta" roomId={activeRoom} />
+              <Link
+                href="/calendar"
+                className="mt-2.5 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#582c83]/30 bg-[#f5f0fa] hover:bg-[#ede5f7] text-[#582c83] text-sm font-bold transition-colors touch-target"
+              >
+                <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                เช็กตารางห้องว่างเต็มจอ
+              </Link>
               <p className="text-xs text-center text-[#71717a] mt-2">
                 เลือกประเภทผู้จองและกรอกฟอร์มออนไลน์ 5 ขั้นตอน
               </p>
