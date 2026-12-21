@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `99c85151-aed5-4b2f-8d85-80b88b82fe0d` (commit `43dbc9b`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 71e93200-c431-4839-8f89-5e8b0f37266e`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05` (commit `10a8730`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 99c85151-aed5-4b2f-8d85-80b88b82fe0d`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,12 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ตรวจ `extra_details.diet` เมื่อแก้เมนู + เทสต์ใบจอง 20 วัน (D1 limits) + E2E ขั้นอนุมัติครบวงจร (`10a8730`; deploy `7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05`; ไม่มี migration)
+
+- **`lib/booking-service.ts`**: ใน `updatePendingBooking` เมื่อแก้ `items` ให้เช็ก `dietTotal <= lunchHeadcount` (เกินคืน `ValidationError` 400); ถ้าลบอาหารกลางวันออกหมดให้เคลียร์ `diet` ออกจาก `extra_details` (คง key อื่น เช่น `snack_times`) และบันทึกประวัติ `ล้างข้อมูลอาหารพิเศษ (ไม่มีอาหารกลางวัน)`
+- **`tests/phase34-admin-edit-pending-booking.test.ts`**: เพิ่มเทสต์ `34.8` (`diet` validation & cleanup) และ `34.9` (แก้ใบจอง 20 วันผ่าน spy DB ยืนยัน `<= 100` bound params/stmt และ `<= 25` queries, มัดจำเฉพาะวันแรก)
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS (44 ไฟล์ / 346 เทสต์ รวม `phase34` 9/9), **Local Playwright E2E (`wrangler dev --port 3100`) PASS 27/27** (รวมขั้นกด `อนุมัติ` → `ยืนยันอนุมัติ` → สถานะ `อนุมัติแล้ว` คงข้อมูล `สสส.ลำปาง` / `การบิน` / `08:00` / `1,250 บาท` และซ่อนปุ่ม `แก้ไขข้อมูล` ทั้งบนการ์ดและโมดอลรายละเอียด + กรองปฏิทิน `อนุมัติแล้ว`, 0 console/page errors), ล้างข้อมูล E2E และ `.playwright-cli/` เรียบร้อย, Live Smoke PASS (`/` HTTP 200 ไม่มี `เช็กตารางห้องว่างเต็มจอ` คง `href="/calendar"`, `/calendar` HTTP 200, `/admin/login` HTTP 200, `PATCH /api/admin/bookings/nonexistent` unauth HTTP 401)
 
 ### แก้บั๊กจาก Code Review (Standards + Spec) และ Playwright E2E — `RoomSelect` z-index + O(1) D1 query (`43dbc9b`; deploy `99c85151-aed5-4b2f-8d85-80b88b82fe0d`; ไม่มี migration)
 
