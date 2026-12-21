@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `1bfe740d-f8be-4312-88de-58e1930bddd5` (commit `aa06844`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback a7402cbf-2c6b-4213-a0ca-7ecfb45f113f`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `53a57504-aa40-403a-8937-051a29388df9` (commit `7e9b5ba`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 1bfe740d-f8be-4312-88de-58e1930bddd5`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ปุ่มลัดปฏิทินบนมือถือหน้า `/` + ลิงก์แจ้งเตือน LINE/Telegram เด้งเข้าปฏิทิน + จำ `?code=` ข้ามหน้าล็อกอิน (`7e9b5ba`; deploy `53a57504-aa40-403a-8937-051a29388df9`; ไม่มี migration)
+
+- **`/` & Navbar (`app/page.tsx`, `app/layout.tsx`)**: เพิ่มแถบปุ่มลัด `เช็กตารางห้องว่างเต็มจอ` + `เริ่มจองห้องประชุมนี้` เฉพาะมือถือ (`lg:hidden`) ใต้ตัวเลือกห้องประชุม (ซ่อนชุดซ้ำด้านล่างด้วย `hidden lg:block` คงหน้าคอมเหมือนเดิม), และแสดงคำว่า `ปฏิทิน` บน Navbar ที่ `min-[360px]:inline` (320px ยังซ่อนข้อความกันล้น)
+- **`/calendar` (`app/components/CalendarWorkspace.tsx`)**: รองรับ deep-link `?date=YYYY-MM-DD&code=...` (เปิดวันงานนั้น, ไฮไลต์การ์ดด้วย `ring-2 ring-[#582c83]` + เลื่อนเข้ามุมมองโดยไม่เปิดโมดอลบังตาราง, เปิดแสดงสถานะ `rejected`/`cancelled` อัตโนมัติเฉพาะตอนรายการที่ลิงก์มาถูกปิด)
+- **LINE & Telegram (`lib/line-service.ts`, `lib/telegram-service.ts`)**: เพิ่ม `calendarBookingUrl` (ต่อ `&openExternalBrowser=1` ฝั่ง LINE); **อนุมัติแล้ว** ปุ่มหลัก `ดูปฏิทินวันงาน` + ปุ่มรอง `ดูรายละเอียด (ผู้ดูแล)`; **คำขอใหม่/สลิป/เปลี่ยนประเภท** ปุ่มหลัก `ตรวจสอบและอนุมัติ` + ปุ่มรอง `ดูปฏิทินวันงาน`; **สรุปรายวัน Telegram** ปุ่มท้าย `ดูปฏิทินวันนี้` (`/calendar?date=วันนี้`) คงลิงก์รหัสจองชี้ `/admin?code=...`; **ปิดงาน/ยกเลิก/ไม่อนุมัติ** ปุ่ม `ดูปฏิทินวันงาน` + `ดูในระบบ (ผู้ดูแล)` (1 push = 1 ข้อความ ไม่เพิ่มโควต้า LINE)
+- **Admin Login Redirect (`lib/types.ts`, `app/admin/page.tsx`, `app/admin/login/page.tsx`)**: เพิ่ม `safeAdminNext` (client-safe ใน `lib/types.ts`, อนุญาตเฉพาะ `/admin` หรือ `/admin?...` กัน open redirect) เพื่อจำ `?code=...` ตอนเด้งไป `/admin/login` และพากลับมารายการเดิมหลังล็อกอิน
+- **Tests (`tests/phase6-line.test.ts`, `tests/phase10-telegram.test.ts`, `tests/phase12-notify-format.test.ts`, `tests/phase24-auth-input.test.ts`)**: อัปเดตเทสต์ปุ่มคู่ LINE/Telegram และเพิ่มเทสต์ `calendarBookingUrl` + `safeAdminNext`
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS, `npm run build:worker` PASS, Local Playwright (`wrangler dev`) **PASS 36/36** (320/360/375/390/1440px overflow 0px, CTA เหนือพับที่ 390×844 `bottom=436/490`, dropdown ไม่ถูกตัดทั้ง `floor7`/`teak`, deep-link ไฮไลต์และไม่เปิดโมดอลบัง, login redirect กลับ `/admin?code=...`), Live Smoke (`https://meeting-room-booking-system.chookait-tom.workers.dev`) **PASS 9/9** (HTTP 200 `/`, `/calendar`, `/calendar?date=2026-12-21`, `/admin/login`, mobile 390×844 overflow 0px + ปุ่ม `ปฏิทิน`, CTA เหนือพับ, `/admin?code=...` พก `next`, 0 unexpected errors)
 
 ### ลบปุ่มซ้ำ `เปิดปฏิทินเต็มจอ` ใน `PublicCalendar` หน้า `/` (`aa06844`; deploy `1bfe740d-f8be-4312-88de-58e1930bddd5`; ไม่มี migration)
 
