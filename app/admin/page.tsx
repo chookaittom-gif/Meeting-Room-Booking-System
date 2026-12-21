@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier } from "@/lib/types";
+import { BookingStatus, TableLayout, MeetingType, lunchHeadcountForItem, ROOM_LIST, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode } from "@/lib/types";
+import { AdminCalendarPanel, AdminCalendarBooking, AdminCalendarViewMode } from "@/app/components/AdminCalendarPanel";
+import { getBangkokTodayStr, getMonthGridDateStrs, getWeekDateStrs } from "@/lib/calendar-rooms";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
 import { TelegramSettingsCard } from "@/app/components/TelegramSettingsCard";
 import { EmailPaymentSettingsCard } from "@/app/components/EmailPaymentSettingsCard";
@@ -29,6 +31,7 @@ import {
   AlertTriangle,
   Loader2,
   Calendar,
+  List,
   Utensils,
   UtensilsCrossed,
   ChevronDown,
@@ -145,6 +148,15 @@ export default function AdminDashboardPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const latestRequest = useRef(0);
   const [loadError, setLoadError] = useState(false);
+
+  // Admin calendar view state
+  const [displayMode, setDisplayMode] = useState<"list" | "calendar">("list");
+  const [calViewMode, setCalViewMode] = useState<AdminCalendarViewMode>("month");
+  const [calAnchorDate, setCalAnchorDate] = useState<string>(() => getBangkokTodayStr());
+  const [calBookings, setCalBookings] = useState<AdminCalendarBooking[]>([]);
+  const [isCalLoading, setIsCalLoading] = useState(false);
+  const [calLoadError, setCalLoadError] = useState(false);
+  const calLatestRequest = useRef(0);
 
   // Modal states
   const [rejectingBooking, setRejectingBooking] = useState<any>(null);
@@ -324,6 +336,53 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const loadCalendarBookings = async () => {
+    const requestId = ++calLatestRequest.current;
+    setIsCalLoading(true);
+    setCalLoadError(false);
+    try {
+      const [y, m] = calAnchorDate.split("-").map(Number);
+      const range =
+        calViewMode === "month"
+          ? (() => {
+              const cells = getMonthGridDateStrs(y, m - 1);
+              return { from: cells[0].dateStr, to: cells[cells.length - 1].dateStr };
+            })()
+          : (() => {
+              const days = getWeekDateStrs(calAnchorDate);
+              return { from: days[0], to: days[6] };
+            })();
+      const params = new URLSearchParams({ view: "calendar", from: range.from, to: range.to });
+      if (statusFilter !== "all") params.append("status", statusFilter);
+      if (roomFilter !== "all") params.append("room_id", roomFilter);
+      if (appliedSearch) params.append("search", appliedSearch);
+
+      const res = await fetch(`/api/admin/bookings?${params.toString()}`);
+      if (!res.ok) {
+        if (res.status === 401) {
+          router.push("/admin/login?reason=expired");
+          return;
+        }
+        throw new Error("Failed to load calendar");
+      }
+      const data = (await res.json()) as { bookings?: AdminCalendarBooking[] };
+      if (requestId !== calLatestRequest.current) return;
+      setCalBookings(data.bookings ?? []);
+    } catch (err) {
+      console.error(err);
+      if (requestId === calLatestRequest.current) setCalLoadError(true);
+    } finally {
+      if (requestId === calLatestRequest.current) setIsCalLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (adminUser && displayMode === "calendar") {
+      loadCalendarBookings();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminUser, displayMode, calViewMode, calAnchorDate, statusFilter, roomFilter, appliedSearch, reloadKey]);
+
   useEffect(() => {
     if (adminUser) {
       loadBookings();
@@ -407,10 +466,77 @@ export default function AdminDashboardPage() {
       setRejectingBooking(null);
       setRejectReason("");
       await loadBookings();
+      if (displayMode === "calendar") {
+        setReloadKey((k) => k + 1);
+      }
     } catch {
       await dialog.alert({
         title: "เกิดข้อผิดพลาด",
         message: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง",
+        tone: "danger",
+        confirmLabel: "รับทราบ",
+        cancelLabel: "",
+      });
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleConfirmApprove = async (b: any) => {
+    if (isProcessingAction) return;
+    const hasPaymentDue =
+      (b.room_fee_thb || 0) * (b.days_total || 1) + groupFoodTotal(b) > 0 ||
+      (b.deposit_thb || 0) > 0;
+    let bankWarning = "";
+    if (hasPaymentDue && adminUser?.role === "superadmin") {
+      setIsProcessingAction(true);
+      try {
+        const res = await fetch("/api/admin/email-settings");
+        if (res.ok) {
+          const cfg = (await res.json().catch(() => null)) as any;
+          if (
+            cfg?.email_notify_enabled !== false &&
+            !cfg?.bank_info?.account_number?.trim() &&
+            !cfg?.bank_info?.qr_code_url?.trim()
+          ) {
+            bankWarning =
+              "\n\n⚠️ ยังไม่ได้ตั้งค่าเลขที่บัญชีหรือ QR Code รับโอนเงิน อีเมลอนุมัติจะไม่แสดงช่องทางโอนเงิน (ตั้งค่าได้ที่ส่วนตั้งค่าอีเมลและบัญชีโอนเงิน)";
+          }
+        }
+      } catch {
+        // ignore settings fetch error so approval is never blocked
+      } finally {
+        setIsProcessingAction(false);
+      }
+    }
+    const ok = await dialog.confirm({
+      title: "ยืนยันการอนุมัติการจอง",
+      message: `อนุมัติ ${b.booking_code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้${bankWarning}`,
+      tone: "info",
+      confirmLabel: "ยืนยันอนุมัติ",
+    });
+    if (ok) {
+      handleUpdateStatus(b.lead_id ?? b.id, "pending", "approved");
+    }
+  };
+
+  const handleOpenFullDetailsFromCalendar = async (calBooking: AdminCalendarBooking) => {
+    setIsProcessingAction(true);
+    try {
+      const code = baseBookingCode(calBooking.booking_code);
+      const res = await fetch(`/api/admin/bookings?search=${encodeURIComponent(code)}&page=1`);
+      if (!res.ok) throw new Error("Failed");
+      const data = (await res.json()) as { bookings?: any[] };
+      const match = (data.bookings ?? []).find((x) => x.id === calBooking.lead_id) ?? data.bookings?.[0];
+      if (match) {
+        setSelectedBookingDetails(match);
+      } else {
+        throw new Error("Not found");
+      }
+    } catch {
+      await dialog.alert({
+        title: "โหลดรายละเอียดไม่สำเร็จ",
+        message: "ไม่สามารถดึงรายละเอียดรายการจองได้ กรุณาลองอีกครั้ง",
         tone: "danger",
         confirmLabel: "รับทราบ",
         cancelLabel: "",
@@ -766,6 +892,36 @@ export default function AdminDashboardPage() {
             className="flex-1 min-w-0"
           />
         </div>
+
+        {/* View Mode Switcher: List | Calendar */}
+        <div
+          className="inline-flex items-center gap-0.5 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] shrink-0 self-start sm:self-auto"
+          role="group"
+          aria-label="สลับมุมมองรายการจองและปฏิทิน"
+        >
+          <button
+            type="button"
+            onClick={() => setDisplayMode("list")}
+            aria-pressed={displayMode === "list"}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
+              displayMode === "list" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
+            }`}
+          >
+            <List className="w-4 h-4" aria-hidden="true" />
+            รายการจอง
+          </button>
+          <button
+            type="button"
+            onClick={() => setDisplayMode("calendar")}
+            aria-pressed={displayMode === "calendar"}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
+              displayMode === "calendar" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
+            }`}
+          >
+            <Calendar className="w-4 h-4" aria-hidden="true" />
+            ปฏิทิน
+          </button>
+        </div>
       </div>
 
       {/* Date-of-use range and CSV export. z-20 keeps the date popover above the list cards. */}
@@ -814,8 +970,27 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Bookings List */}
-      {isLoading ? (
+      {/* Bookings List or Calendar Mode */}
+      {displayMode === "calendar" ? (
+        <AdminCalendarPanel
+          bookings={calBookings}
+          isLoading={isCalLoading}
+          loadError={calLoadError}
+          onRetry={() => setReloadKey((k) => k + 1)}
+          anchorDate={calAnchorDate}
+          viewMode={calViewMode}
+          onAnchorChange={setCalAnchorDate}
+          onViewModeChange={setCalViewMode}
+          canManage={adminUser.role !== "staff"}
+          isProcessingAction={isProcessingAction}
+          onApprove={handleConfirmApprove}
+          onReject={(b) => {
+            setRejectingBooking({ ...b, id: b.lead_id });
+            setRejectReason("");
+          }}
+          onOpenFullDetails={handleOpenFullDetailsFromCalendar}
+        />
+      ) : isLoading ? (
         <div className="flex flex-col items-center justify-center p-8 sm:p-12 bg-white/90 backdrop-blur-xl rounded-2xl border border-white/80 shadow-[0_8px_30px_rgba(88,44,131,0.05)]">
           <Loader2 className="w-8 h-8 animate-spin text-[#582c83]" />
           <p className="text-sm text-[#595963] mt-3 font-semibold">กำลังโหลดข้อมูลรายการจอง...</p>
@@ -1011,43 +1186,7 @@ export default function AdminDashboardPage() {
                       <>
                         <button
                           disabled={isProcessingAction}
-                          onClick={async () => {
-                            if (isProcessingAction) return;
-                            const hasPaymentDue =
-                              (b.room_fee_thb || 0) * (b.days_total || 1) + groupFoodTotal(b) > 0 ||
-                              (b.deposit_thb || 0) > 0;
-                            let bankWarning = "";
-                            if (hasPaymentDue && adminUser?.role === "superadmin") {
-                              setIsProcessingAction(true);
-                              try {
-                                const res = await fetch("/api/admin/email-settings");
-                                if (res.ok) {
-                                  const cfg = (await res.json().catch(() => null)) as any;
-                                  if (
-                                    cfg?.email_notify_enabled !== false &&
-                                    !cfg?.bank_info?.account_number?.trim() &&
-                                    !cfg?.bank_info?.qr_code_url?.trim()
-                                  ) {
-                                    bankWarning =
-                                      "\n\n⚠️ ยังไม่ได้ตั้งค่าเลขที่บัญชีหรือ QR Code รับโอนเงิน อีเมลอนุมัติจะไม่แสดงช่องทางโอนเงิน (ตั้งค่าได้ที่ส่วนตั้งค่าอีเมลและบัญชีโอนเงิน)";
-                                  }
-                                }
-                              } catch {
-                                // ignore settings fetch error so approval is never blocked
-                              } finally {
-                                setIsProcessingAction(false);
-                              }
-                            }
-                            const ok = await dialog.confirm({
-                              title: "ยืนยันการอนุมัติการจอง",
-                              message: `อนุมัติ ${b.booking_code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้${bankWarning}`,
-                              tone: "info",
-                              confirmLabel: "ยืนยันอนุมัติ",
-                            });
-                            if (ok) {
-                              handleUpdateStatus(b.id, "pending", "approved");
-                            }
-                          }}
+                          onClick={() => handleConfirmApprove(b)}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target shadow-xs disabled:opacity-50 transition-[transform,background-color] duration-150 active:scale-95"
                         >
                           <CheckCircle className="w-4 h-4" />

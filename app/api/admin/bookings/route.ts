@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
-import { getAdminBookingsPage } from "@/lib/admin-bookings";
+import { getAdminBookingsPage, getAdminCalendarBookings } from "@/lib/admin-bookings";
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,7 +20,16 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
-    const data = await getAdminBookingsPage(db, new URL(req.url).searchParams);
+    const searchParams = new URL(req.url).searchParams;
+    if (searchParams.get("view") === "calendar") {
+      const cal = await getAdminCalendarBookings(db, searchParams);
+      if ("error" in cal) {
+        return NextResponse.json({ error: cal.error }, { status: cal.status });
+      }
+      return NextResponse.json({ success: true, bookings: cal.bookings });
+    }
+
+    const data = await getAdminBookingsPage(db, searchParams);
     return NextResponse.json({ success: true, ...data });
   } catch (err: any) {
     console.error("Admin bookings query error:", err);

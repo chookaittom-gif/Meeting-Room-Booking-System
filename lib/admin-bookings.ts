@@ -1,3 +1,6 @@
+import { addDaysToDateStr, countBookingDays } from "./date-utils";
+import { bangkokDateToStartEpoch, isValidDateStr, MAX_CALENDAR_RANGE_DAYS } from "./calendar-rooms";
+
 // Admin booking list + CSV export. D1 Free allows 50 queries per request, so details are
 // loaded in bulk: the query count here never grows with the number of bookings.
 
@@ -164,4 +167,69 @@ export async function getAdminBookingsForExport(db: D1Database, params: URLSearc
     await attachDetails(db, bookings, `SELECT b.id FROM bookings b JOIN rooms r ON b.room_id = r.id WHERE ${where.sql}`, where.bindings);
   }
   return bookings;
+}
+
+/** Admin calendar day rows within [from, to] (Bangkok, max 93 days inclusive). 1 query. */
+export async function getAdminCalendarBookings(
+  db: D1Database,
+  params: URLSearchParams
+): Promise<{ bookings: any[] } | { error: string; status: 400 }> {
+  const fromParam = params.get("from");
+  const toParam = params.get("to");
+  if (!isValidDateStr(fromParam) || !isValidDateStr(toParam)) {
+    return { error: "รูปแบบวันที่ from/to ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD)", status: 400 };
+  }
+  const spanDays = countBookingDays(fromParam, toParam);
+  if (spanDays === 0) {
+    return { error: "วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด", status: 400 };
+  }
+  if (spanDays > MAX_CALENDAR_RANGE_DAYS) {
+    return { error: `ช่วงวันที่ต้องไม่เกิน ${MAX_CALENDAR_RANGE_DAYS} วัน`, status: 400 };
+  }
+
+  let sql = `
+    SELECT b.id, b.booking_group_id, b.booking_code, b.room_id, r.name as room_name,
+           b.activity_name, b.project_name, b.organization_name,
+           b.coordinator_name, b.coordinator_phone, b.meeting_type,
+           b.attendees_count, b.staff_count, b.starts_at, b.ends_at,
+           b.status, b.day_index, b.days_total,
+           b.room_fee_thb, b.deposit_thb, b.total_price_thb, b.payment_status
+    FROM bookings b
+    JOIN rooms r ON b.room_id = r.id
+    WHERE b.starts_at < ? AND b.ends_at > ?
+  `;
+  const bindings: (string | number)[] = [
+    bangkokDateToStartEpoch(addDaysToDateStr(toParam, 1)),
+    bangkokDateToStartEpoch(fromParam),
+  ];
+
+  const status = params.get("status");
+  if (status && status !== "all") {
+    if (status === "payment_submitted") {
+      sql += " AND b.status = 'approved' AND b.payment_status = 'submitted'";
+    } else {
+      sql += " AND b.status = ?";
+      bindings.push(status);
+    }
+  }
+  const roomId = params.get("room_id");
+  if (roomId && roomId !== "all") {
+    sql += " AND b.room_id = ?";
+    bindings.push(roomId);
+  }
+  const search = params.get("search")?.trim();
+  if (search) {
+    const columns = ["b.activity_name", "b.project_name", "b.coordinator_name", "b.organization_name", "b.booking_code"];
+    sql += ` AND (${columns.map((c) => `instr(lower(COALESCE(${c}, '')), lower(?)) > 0`).join(" OR ")})`;
+    bindings.push(search, search, search, search, search);
+  }
+
+  sql += " ORDER BY b.starts_at ASC, b.id ASC LIMIT 1000";
+  const rows = await allRows(db, sql, bindings);
+  return {
+    bookings: rows.map((row) => ({
+      ...row,
+      lead_id: row.booking_group_id ?? row.id,
+    })),
+  };
 }

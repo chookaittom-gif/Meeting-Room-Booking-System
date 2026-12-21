@@ -3,7 +3,9 @@ import { NextRequest } from "next/server";
 import { createMemoryD1Database, applyAllMigrations } from "./sqlite-d1-adapter";
 import { setTestDatabase } from "../lib/db";
 import { GET } from "../app/api/calendar/route";
+import { GET as GET_ADMIN_BOOKINGS } from "../app/api/admin/bookings/route";
 import { createBookingAtomic, updateBookingStatus } from "../lib/booking-service";
+import { createSessionToken } from "./session";
 import {
   bangkokDateToStartEpoch,
   computeRoomFreeSlotsForDay,
@@ -221,5 +223,66 @@ describe("Phase 33: Calendar Workspace API & Helper Tests", () => {
       makeEv("late", "floor2", "2026-12-21", 18, 0, 22, 30, "approved"),
     ];
     expect(computeVisibleHourRange(overtime, ["2026-12-21"])).toEqual({ startHour: 6, endHour: 23 });
+  });
+
+  it("admin /api/admin/bookings?view=calendar requires auth, validates dates, and returns coordinator/org details", async () => {
+    // 1. Unauthenticated -> 401
+    const unauthRes = await GET_ADMIN_BOOKINGS(
+      new NextRequest("http://localhost:3000/api/admin/bookings?view=calendar&from=2026-12-20&to=2026-12-26")
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const token = await createSessionToken({ adminId: "admin-p33", username: "admin_p33", displayName: "ผู้ดูแลทดสอบ", role: "admin" });
+    const headers = { cookie: `admin_session=${token}` };
+
+    // 2. Invalid date / range > 93 days -> 400
+    const badRes1 = await GET_ADMIN_BOOKINGS(
+      new NextRequest("http://localhost:3000/api/admin/bookings?view=calendar&from=2026-02-31&to=2026-03-01", { headers })
+    );
+    expect(badRes1.status).toBe(400);
+
+    const badRes2 = await GET_ADMIN_BOOKINGS(
+      new NextRequest("http://localhost:3000/api/admin/bookings?view=calendar&from=2026-01-01&to=2026-05-01", { headers })
+    );
+    expect(badRes2.status).toBe(400);
+
+    // 3. Seed booking with coordinator + organization
+    const d = bangkokDateToStartEpoch("2026-12-22");
+    await createBookingAtomic(db, {
+      request_key: "p33-admin-cal-1",
+      room_id: "floor7",
+      activity_name: "อบรมผู้ดูแลระบบ",
+      organization_name: "คณะวิทยาการจัดการ",
+      coordinator_name: "อาจารย์สมชาย",
+      coordinator_phone: "0819998888",
+      meeting_type: "internal",
+      attendees_count: 50,
+      staff_count: 5,
+      table_layout: "classroom",
+      vvip_seats: 0,
+      vip_seats: 0,
+      starts_at: d + 9 * 3600,
+      ends_at: d + 12 * 3600,
+      items: [],
+    });
+
+    const okRes = await GET_ADMIN_BOOKINGS(
+      new NextRequest("http://localhost:3000/api/admin/bookings?view=calendar&from=2026-12-20&to=2026-12-26&room_id=floor7", { headers })
+    );
+    const okData = (await okRes.json()) as { success: boolean; bookings: Record<string, unknown>[] };
+    expect(okRes.status).toBe(200);
+    expect(okData.success).toBe(true);
+    expect(okData.bookings).toHaveLength(1);
+    expect(okData.bookings[0].coordinator_name).toBe("อาจารย์สมชาย");
+    expect(okData.bookings[0].organization_name).toBe("คณะวิทยาการจัดการ");
+    expect(okData.bookings[0].coordinator_phone).toBe("0819998888");
+    expect(okData.bookings[0].lead_id).toBe(okData.bookings[0].id);
+
+    // Search filter matches organization name
+    const searchMiss = await GET_ADMIN_BOOKINGS(
+      new NextRequest("http://localhost:3000/api/admin/bookings?view=calendar&from=2026-12-20&to=2026-12-26&search=ไม่มีหน่วยงานนี้", { headers })
+    );
+    const missData = (await searchMiss.json()) as { bookings: unknown[] };
+    expect(missData.bookings).toHaveLength(0);
   });
 });

@@ -419,7 +419,7 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
             <button
               type="button"
               onClick={handleSelectAllRooms}
-              className="text-[#582c83] hover:underline cursor-pointer min-h-[44px] lg:min-h-0 px-2 lg:px-1 inline-flex items-center"
+              className="text-[#582c83] hover:underline cursor-pointer min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 px-2 lg:px-1 inline-flex items-center justify-center"
             >
               ทั้งหมด
             </button>
@@ -427,7 +427,7 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
             <button
               type="button"
               onClick={handleClearRooms}
-              className="text-[#71717a] hover:text-[#18181b] hover:underline cursor-pointer min-h-[44px] lg:min-h-0 px-2 lg:px-1 inline-flex items-center"
+              className="text-[#71717a] hover:text-[#18181b] hover:underline cursor-pointer min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0 px-2 lg:px-1 inline-flex items-center justify-center"
             >
               ล้าง
             </button>
