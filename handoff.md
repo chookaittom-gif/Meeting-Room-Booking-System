@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `661b6247-5633-4da2-a549-0df6d0f4e05e` (commit `e956cd5`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 357ccc0d-7ab5-4640-b91e-b5e8637139fa`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `a7402cbf-2c6b-4213-a0ca-7ecfb45f113f` (commit `5bf881d`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 661b6247-5633-4da2-a549-0df6d0f4e05e`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,15 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ปรับ `/admin` เป็นแท็บหลัก `ปฏิทินห้องประชุม` เปิดหน้าแรกทันที + เพิ่มปุ่มลัดบน Hero หน้า `/` (`5bf881d`; deploy `a7402cbf-2c6b-4213-a0ca-7ecfb45f113f`; ไม่มี migration)
+
+- **`/admin` (`app/admin/page.tsx`)**:
+  - แยกเป็น 2 แท็บหลักบนสุด: **`ปฏิทินห้องประชุม`** (ค่าเริ่มต้นหลังล็อกอินใหม่ 0 คลิก) | **`รายการคำขอ`** (มีป้ายจำนวน `N รออนุมัติ` และ `N สลิป` แบบสด)
+  - แท็บ `ปฏิทินห้องประชุม` ซ่อนการ์ด Stats 6 ใบ / แถบค้นหา / แถบช่วงวันที่ CSV และวางตัวกรองห้อง+สถานะไว้บรรทัดเดียวบนแถบแท็บ → ตารางปฏิทินขยับขึ้นมาเหนือพับ (`calTopY = 380px` บน 1440×900, สูงขึ้นจาก `494px`)
+  - เคลียร์ `localStorage` (`mrb_admin_display_mode`) ตอน logout เพื่อให้ล็อกอินรอบใหม่เปิดที่ปฏิทินเสมอ แต่ยังจำแท็บเมื่อรีโหลด, และ `/admin?code=...` หรือกระดิ่งแจ้งเตือนยังบังคับสลับไป `รายการคำขอ` ทันที
+- **`/` (`app/page.tsx`)**: เพิ่มปุ่มลัด **`เช็กตารางห้องว่างเต็มจอ`** (`/calendar`) ใต้ปุ่ม `เริ่มจองห้องประชุมนี้` บนการ์ดขวา เห็นเหนือพับทันที (`bottom = 667px` บน 1440×900)
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS, `playwright-cli` **PASS 18/18 (0 failed, 0 console/page errors)**, live smoke check PASS (`/`, `/calendar`, `/admin/login` HTTP 200; `/` มีปุ่ม `เช็กตารางห้องว่างเต็มจอ`)
 
 ### ดันปฏิทิน `/admin` ขึ้นหน้าจอแรก + จำโหมดล่าสุด + dropdown เลือกเดือน/ปีบน `/calendar` (`e956cd5`; deploy `661b6247-5633-4da2-a549-0df6d0f4e05e`; ไม่มี migration)
 
