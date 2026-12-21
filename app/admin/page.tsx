@@ -181,6 +181,7 @@ export default function AdminDashboardPage() {
   const [isFoodPriceModalOpen, setIsFoodPriceModalOpen] = useState(false);
   const [isRoomFeeModalOpen, setIsRoomFeeModalOpen] = useState(false);
   const [isLayoutImagesModalOpen, setIsLayoutImagesModalOpen] = useState(false);
+  const [isNotifySettingsOpen, setIsNotifySettingsOpen] = useState(false);
   const [isSessionExpiredModalOpen, setIsSessionExpiredModalOpen] = useState(false);
 
   const loadSettings = async () => {
@@ -268,11 +269,29 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleSelectDisplayMode = (mode: "list" | "calendar") => {
+    setDisplayMode(mode);
+    try {
+      localStorage.setItem("mrb_admin_display_mode", mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("code")?.trim();
     if (c) {
       setSearchQuery(c);
       setAppliedSearch(c);
+      setDisplayMode("list");
+    } else {
+      try {
+        if (localStorage.getItem("mrb_admin_display_mode") === "calendar") {
+          setDisplayMode("calendar");
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     checkAuth();
   }, []);
@@ -713,18 +732,39 @@ export default function AdminDashboardPage() {
             </>
           )}
           {adminUser.role === "superadmin" && (
-            <button
-              type="button"
-              onClick={() => setIsUserManagementOpen(true)}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-[#f5f0fa] hover:bg-[#ede5f7] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95"
-              title="จัดการผู้ดูแลระบบและรหัสผ่าน"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>จัดการผู้ดูแลระบบ</span>
-            </button>
+            <>
+              <button
+                type="button"
+                aria-expanded={isNotifySettingsOpen}
+                onClick={() => setIsNotifySettingsOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95 cursor-pointer ${
+                  isNotifySettingsOpen
+                    ? "border-[#582c83] bg-[#f5f0fa] text-[#582c83]"
+                    : "border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83]"
+                }`}
+                title="ตั้งค่าแจ้งเตือน LINE / Telegram / อีเมลและบัญชีโอนเงิน"
+              >
+                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ตั้งค่าแจ้งเตือน / อีเมล</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${isNotifySettingsOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsUserManagementOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-[#f5f0fa] hover:bg-[#ede5f7] text-[#582c83] text-xs font-bold touch-target transition-[transform,background-color] duration-150 shadow-2xs active:scale-95"
+                title="จัดการผู้ดูแลระบบและรหัสผ่าน"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>จัดการผู้ดูแลระบบ</span>
+              </button>
+            </>
           )}
           <AdminNotificationBell
             onSelectBooking={(code) => {
+              setDisplayMode("list");
               setSearchQuery(code);
               setAppliedSearch(code);
               setStatusFilter("all");
@@ -745,8 +785,10 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {/* Collapsible Superadmin Notification & Email Settings */}
+      {adminUser.role === "superadmin" && isNotifySettingsOpen && (
+      <div className="space-y-4">
       {/* LINE Notification Console */}
-      {adminUser.role === "superadmin" && (
       <div className="p-4 sm:p-5 bg-white/88 backdrop-blur-xl rounded-2xl border border-[#e4e2ea] shadow-[0_4px_20px_rgba(88,44,131,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
           <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
@@ -815,10 +857,11 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
-      )}
 
-      {adminUser.role === "superadmin" && <TelegramSettingsCard />}
-      {adminUser.role === "superadmin" && <EmailPaymentSettingsCard />}
+      <TelegramSettingsCard />
+      <EmailPaymentSettingsCard />
+      </div>
+      )}
 
       {/* Stats Counter Bar (Aurora Telemetry HUD) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
@@ -901,7 +944,7 @@ export default function AdminDashboardPage() {
         >
           <button
             type="button"
-            onClick={() => setDisplayMode("list")}
+            onClick={() => handleSelectDisplayMode("list")}
             aria-pressed={displayMode === "list"}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
               displayMode === "list" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
@@ -912,7 +955,7 @@ export default function AdminDashboardPage() {
           </button>
           <button
             type="button"
-            onClick={() => setDisplayMode("calendar")}
+            onClick={() => handleSelectDisplayMode("calendar")}
             aria-pressed={displayMode === "calendar"}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
               displayMode === "calendar" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
@@ -924,7 +967,8 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Date-of-use range and CSV export. z-20 keeps the date popover above the list cards. */}
+      {/* Date-of-use range and CSV export (list mode only so calendar sits above the fold). */}
+      {displayMode === "list" && (
       <div className="relative z-20 bg-white/88 backdrop-blur-2xl rounded-2xl border border-white/80 p-3.5 sm:p-4 shadow-[0_6px_24px_rgba(88,44,131,0.04)] flex flex-col sm:flex-row sm:items-start gap-3 text-xs">
         <div className="flex-1 min-w-0">
           <span className="block font-bold text-[#1e1e24] mb-1.5">วันที่ใช้ห้อง ตั้งแต่</span>
@@ -969,6 +1013,7 @@ export default function AdminDashboardPage() {
             ))}
         </div>
       </div>
+      )}
 
       {/* Bookings List or Calendar Mode */}
       {displayMode === "calendar" ? (

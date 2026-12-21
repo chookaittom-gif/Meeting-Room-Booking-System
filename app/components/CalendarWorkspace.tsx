@@ -629,6 +629,46 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
               {headerTitle}
             </span>
 
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label="เลือกเดือน"
+                value={anchorMonth.monthIndex0}
+                onChange={(e) => {
+                  const m0 = Number(e.target.value);
+                  setAnchorDate(`${anchorMonth.year}-${String(m0 + 1).padStart(2, "0")}-01`);
+                }}
+                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:border-[#582c83]/40 text-xs font-bold text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#582c83] cursor-pointer"
+              >
+                {THAI_MONTHS_SHORT.map((label, idx) => (
+                  <option key={label} value={idx}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="เลือกปี"
+                value={anchorMonth.year}
+                onChange={(e) => {
+                  const y = Number(e.target.value);
+                  setAnchorDate(`${y}-${String(anchorMonth.monthIndex0 + 1).padStart(2, "0")}-01`);
+                }}
+                className="min-h-[44px] px-2.5 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:border-[#582c83]/40 text-xs font-bold text-[#18181b] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#582c83] cursor-pointer"
+              >
+                {Array.from(
+                  new Set([
+                    ...Array.from({ length: 5 }, (_, i) => Number(todayStr.slice(0, 4)) - 1 + i),
+                    anchorMonth.year,
+                  ])
+                )
+                  .sort((a, b) => a - b)
+                  .map((y) => (
+                    <option key={y} value={y}>
+                      {y + 543}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
             {isLoading && (
               <Loader2 className="w-4 h-4 animate-spin text-[#582c83] shrink-0" aria-label="กำลังโหลดข้อมูล" />
             )}
