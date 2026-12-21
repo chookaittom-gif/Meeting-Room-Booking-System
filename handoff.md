@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `a7402cbf-2c6b-4213-a0ca-7ecfb45f113f` (commit `5bf881d`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 661b6247-5633-4da2-a549-0df6d0f4e05e`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `1bfe740d-f8be-4312-88de-58e1930bddd5` (commit `aa06844`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback a7402cbf-2c6b-4213-a0ca-7ecfb45f113f`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,11 @@
 ---
 
 ## 🆕 งานล่าสุด (วันที่ 21 ธันวาคม 2569)
+
+### ลบปุ่มซ้ำ `เปิดปฏิทินเต็มจอ` ใน `PublicCalendar` หน้า `/` (`aa06844`; deploy `1bfe740d-f8be-4312-88de-58e1930bddd5`; ไม่มี migration)
+
+- **`/` (`app/components/PublicCalendar.tsx`)**: ลบปุ่มลัด `เปิดปฏิทินเต็มจอ` ที่ซ้ำกับปุ่ม `เช็กตารางห้องว่างเต็มจอ` บนการ์ดขวาและเมนู `ปฏิทิน` บน Navbar พร้อมลบ import `Link` และ `Maximize2` ที่ไม่ได้ใช้ โดยคงตารางปฏิทินรายเดือน/รายการจอง (`ปฏิทินรายเดือน | รายการจอง`) ไว้เหมือนเดิม
+- **Verification**: `npm run typecheck` PASS, `npm run lint` PASS (0 errors), `npm run test` PASS, live smoke check PASS (`/` HTTP 200, `/calendar` HTTP 200, ไม่มี `เปิดปฏิทินเต็มจอ`, คง `เช็กตารางห้องว่างเต็มจอ` / `ปฏิทินรายเดือน` / `รายการจอง` / `href="/calendar"`)
 
 ### ปรับ `/admin` เป็นแท็บหลัก `ปฏิทินห้องประชุม` เปิดหน้าแรกทันที + เพิ่มปุ่มลัดบน Hero หน้า `/` (`5bf881d`; deploy `a7402cbf-2c6b-4213-a0ca-7ecfb45f113f`; ไม่มี migration)
 
