@@ -362,4 +362,135 @@ describe('Phase 34: Admin & Superadmin edit pending booking', () => {
     ).results;
     expect(hist.some((h) => String(h.reason).includes('ล้างเวลาเข้าจัดเตรียมเดิม'))).toBe(true);
   });
+
+  it('34.8 validates extra_details.diet against lunch headcount and clears diet when lunch is removed', async () => {
+    const { booking } = await createBookingAtomic(
+      db,
+      basePayload(25, {
+        attendees_count: 20,
+        items: [{ item_code: 'lunch_set', quantity: 20 }],
+        extra_details: { diet: { halal: 10 }, snack_times: { morning: '10:00' } },
+      })
+    );
+
+    // Reducing lunch below dietTotal (10) -> rejected with 400
+    const reduceRes = await patchReq(
+      booking.id,
+      {
+        room_id: booking.room_id,
+        meeting_type: booking.meeting_type,
+        starts_at: booking.starts_at,
+        ends_at: booking.ends_at,
+        activity_name: booking.activity_name,
+        coordinator_name: booking.coordinator_name,
+        coordinator_phone: booking.coordinator_phone,
+        attendees_count: 20,
+        staff_count: 0,
+        table_layout: booking.table_layout,
+        items: [{ item_code: 'lunch_set', quantity: 5 }],
+      },
+      adminToken
+    );
+    expect(reduceRes.status).toBe(400);
+
+    // Removing lunch completely -> clears diet while keeping snack_times and logs history
+    const removeLunchRes = await patchReq(
+      booking.id,
+      {
+        room_id: booking.room_id,
+        meeting_type: booking.meeting_type,
+        starts_at: booking.starts_at,
+        ends_at: booking.ends_at,
+        activity_name: booking.activity_name,
+        coordinator_name: booking.coordinator_name,
+        coordinator_phone: booking.coordinator_phone,
+        attendees_count: 20,
+        staff_count: 0,
+        table_layout: booking.table_layout,
+        items: [{ item_code: 'tea1', quantity: 20 }],
+      },
+      adminToken
+    );
+    expect(removeLunchRes.status).toBe(200);
+    const row = await db.prepare('SELECT extra_details FROM bookings WHERE id = ?').bind(booking.id).first<any>();
+    const parsed = JSON.parse(row.extra_details);
+    expect(parsed.diet).toBeUndefined();
+    expect(parsed.snack_times).toEqual({ morning: '10:00' });
+
+    const hist = (
+      await db.prepare('SELECT reason FROM booking_status_history WHERE booking_id = ? ORDER BY changed_at DESC').bind(booking.id).all<any>()
+    ).results;
+    expect(hist.some((h) => String(h.reason).includes('ล้างข้อมูลอาหารพิเศษ'))).toBe(true);
+  });
+
+  it('34.9 edits a 20-day pending booking staying within D1 limits (<=100 params/stmt, <=25 queries)', async () => {
+    const { booking: lead } = await createBookingAtomic(db, basePayload(30, { days: 20 }));
+
+    let maxParams = 0;
+    let totalQueries = 0;
+    const spyDb = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === 'prepare') {
+          return (sql: string) => {
+            const stmt = target.prepare(sql);
+            return new Proxy(stmt, {
+              get(sTarget, sProp, sReceiver) {
+                if (sProp === 'bind') {
+                  return (...args: any[]) => {
+                    maxParams = Math.max(maxParams, args.length);
+                    return sTarget.bind(...args);
+                  };
+                }
+                if (sProp === 'all' || sProp === 'first' || sProp === 'run') {
+                  return (...args: any[]) => {
+                    totalQueries += 1;
+                    return (sTarget as any)[sProp](...args);
+                  };
+                }
+                return Reflect.get(sTarget, sProp, sReceiver);
+              },
+            });
+          };
+        }
+        if (prop === 'batch') {
+          return (stmts: D1PreparedStatement[]) => {
+            totalQueries += stmts.length;
+            return target.batch(stmts);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    }) as D1Database;
+
+    const result = await updatePendingBooking(
+      spyDb,
+      lead.id,
+      {
+        room_id: 'aviation4',
+        meeting_type: 'seminar',
+        starts_at: bkkEpoch(30, 8, 0),
+        ends_at: bkkEpoch(30, 12, 0),
+        activity_name: 'อบรม 20 วัน (แก้ไข)',
+        organization_name: 'สสส.ลำปาง',
+        coordinator_name: 'สมศรี',
+        coordinator_phone: '0812345678',
+        attendees_count: 25,
+        staff_count: 0,
+        table_layout: 'boardroom',
+        items: [{ item_code: 'tea1', quantity: 25 }],
+      },
+      'a2'
+    );
+
+    expect(maxParams).toBeLessThanOrEqual(100);
+    expect(totalQueries).toBeLessThanOrEqual(25);
+
+    const rows = (
+      await db.prepare('SELECT room_id, deposit_thb, total_price_thb FROM bookings WHERE id = ? OR booking_group_id = ? ORDER BY day_index ASC').bind(lead.id, lead.id).all<any>()
+    ).results;
+    expect(rows).toHaveLength(20);
+    expect(rows.every((r) => r.room_id === 'aviation4' && r.total_price_thb === FOOD_CATALOG.tea1.unitPrice * 25)).toBe(true);
+    expect(rows[0].deposit_thb).toBe(result.deposit_thb);
+    expect(rows.slice(1).every((r) => r.deposit_thb === 0)).toBe(true);
+  });
 });

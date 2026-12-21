@@ -1133,6 +1133,8 @@ export async function updatePendingBooking(
 
   let detailedItems: DetailedItem[] = [];
   let foodTotal = lead.total_price_thb ?? 0;
+  let updateExtraDetails = false;
+  let nextExtraDetails: string | null = null;
   if (updateItems) {
     const rawItems = payload.items;
     if (!Array.isArray(rawItems) || rawItems.length > 50) {
@@ -1162,6 +1164,32 @@ export async function updatePendingBooking(
     }
     if (snackSetCodes.size > 1) {
       throw new ValidationError('สามารถเลือกชุดอาหารว่างได้เพียง 1 แบบต่อวันเท่านั้น (สามารถสั่งเครื่องดื่มเสริมเพิ่มได้)');
+    }
+    // Keep extra_details.diet consistent with updated lunch headcount
+    if (lead.extra_details) {
+      let parsedExtra: Record<string, any> | null = null;
+      try {
+        const v = JSON.parse(lead.extra_details);
+        if (v && typeof v === 'object' && !Array.isArray(v)) parsedExtra = v;
+      } catch {
+        parsedExtra = null;
+      }
+      const diet = parsedExtra?.diet;
+      if (diet && typeof diet === 'object') {
+        const dietTotal = (diet.halal || 0) + (diet.vegetarian || 0) + (diet.jay || 0) + (diet.allergy || 0);
+        const lunchHeadcount = cleanItems.reduce(
+          (sum, it) => sum + lunchHeadcountForItem(it.item_code, it.quantity),
+          0
+        );
+        if (dietTotal > 0 && lunchHeadcount > 0 && dietTotal > lunchHeadcount) {
+          throw new ValidationError(`จำนวนอาหารพิเศษและแพ้อาหารรวม (${dietTotal} คน) ต้องไม่เกินจำนวนอาหารกลางวันที่สั่ง (${lunchHeadcount} คน)`);
+        }
+        if (lunchHeadcount === 0) {
+          delete parsedExtra!.diet;
+          updateExtraDetails = true;
+          nextExtraDetails = Object.keys(parsedExtra!).length > 0 ? JSON.stringify(parsedExtra) : null;
+        }
+      }
     }
     const priced = calculateTotalPrice(cleanItems, foodCatalog);
     foodTotal = priced.total;
@@ -1223,6 +1251,7 @@ export async function updatePendingBooking(
   if (updateItems && (lead.total_price_thb ?? 0) !== foodTotal) {
     changes.push(`ค่าอาหาร/วัน: ${(lead.total_price_thb ?? 0).toLocaleString('en-US')} → ${foodTotal.toLocaleString('en-US')} บาท`);
   }
+  if (updateExtraDetails) changes.push('ล้างข้อมูลอาหารพิเศษ (ไม่มีอาหารกลางวัน)');
   if ((lead.room_fee_thb ?? 0) !== roomFee || (lead.deposit_thb ?? 0) !== deposit) {
     changes.push(
       `ค่าห้อง/วัน: ${(lead.room_fee_thb ?? 0).toLocaleString('en-US')} → ${roomFee.toLocaleString('en-US')} บาท (มัดจำ ${deposit.toLocaleString('en-US')} บาท)`
@@ -1315,6 +1344,7 @@ export async function updatePendingBooking(
           ends_at = ? + (day_index - 1) * 86400,
           setup_starts_at = CASE WHEN ? = 1 THEN NULL ELSE setup_starts_at END,
           total_price_thb = CASE WHEN ? = 1 THEN ? ELSE total_price_thb END,
+          extra_details = CASE WHEN ? = 1 THEN ? ELSE extra_details END,
           room_fee_thb = ?,
           deposit_thb = CASE WHEN id = ? THEN ? ELSE 0 END,
           updated_at = ?
@@ -1329,6 +1359,7 @@ export async function updatePendingBooking(
         payload.starts_at, payload.ends_at,
         startsChangedFlag,
         updateItems ? 1 : 0, foodTotal,
+        updateExtraDetails ? 1 : 0, nextExtraDetails,
         roomFee,
         leadId, deposit,
         now,
