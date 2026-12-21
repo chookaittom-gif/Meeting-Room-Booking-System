@@ -54,8 +54,8 @@ function bangkokPartsToEpoch(dateStr: string, timeStr: string): number {
   return Math.floor(Date.parse(`${dateStr}T${timeStr}:00+07:00`) / 1000);
 }
 
-function parseEquipment(raw: any): { itemsText: string; other: string; notes: string; isJson: boolean } {
-  if (!raw) return { itemsText: "", other: "", notes: "", isJson: true };
+function parseEquipment(raw: any): { itemsText: string; other: string; notes: string } {
+  if (!raw) return { itemsText: "", other: "", notes: "" };
   try {
     const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (parsed && typeof parsed === "object") {
@@ -63,13 +63,12 @@ function parseEquipment(raw: any): { itemsText: string; other: string; notes: st
         itemsText: Array.isArray(parsed.items) ? parsed.items.join(", ") : "",
         other: typeof parsed.other === "string" ? parsed.other : "",
         notes: typeof parsed.notes === "string" ? parsed.notes : "",
-        isJson: true,
       };
     }
   } catch {
     // Plain text fallback
   }
-  return { itemsText: "", other: String(raw), notes: "", isJson: false };
+  return { itemsText: "", other: String(raw), notes: "" };
 }
 
 export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBookingModalProps) {
@@ -101,11 +100,12 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
   const [eqOther, setEqOther] = useState<string>(initialEq.other);
   const [eqNotes, setEqNotes] = useState<string>(initialEq.notes);
 
-  const [items, setItems] = useState<{ item_code: string; quantity: number }[]>(() =>
+  const [items, setItems] = useState<{ item_code: string; quantity: string }[]>(() =>
     Array.isArray(booking.items)
-      ? booking.items.map((it: any) => ({ item_code: String(it.item_code), quantity: Number(it.quantity) || 1 }))
+      ? booking.items.map((it: any) => ({ item_code: String(it.item_code), quantity: String(Number(it.quantity) || 1) }))
       : []
   );
+  const [itemsDirty, setItemsDirty] = useState(false);
   const [newItemCode, setNewItemCode] = useState<string>("tea1");
   const [newItemQty, setNewItemQty] = useState<string>(String(booking.attendees_count ?? 1));
 
@@ -177,19 +177,21 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       roomFeePerDay,
       deposit,
       foodPerDay,
-      grandTotal: totalRoom + deposit + totalFood,
+      grandTotal: totalRoom + totalFood,
     };
   }, [items, foodCatalog, roomFeeCatalog, roomId, meetingType, dateStr, startTime, endTime, daysTotal, booking.starts_at, booking.ends_at]);
 
   const handleAddItem = () => {
     const qty = Math.floor(Number(newItemQty));
     if (!newItemCode || !Number.isFinite(qty) || qty <= 0) return;
+    setItemsDirty(true);
     setItems((prev) => {
       const idx = prev.findIndex((it) => it.item_code === newItemCode);
       if (idx >= 0) {
-        return prev.map((it, i) => (i === idx ? { ...it, quantity: it.quantity + qty } : it));
+        const nextQty = (Math.floor(Number(prev[idx].quantity)) || 0) + qty;
+        return prev.map((it, i) => (i === idx ? { ...it, quantity: String(nextQty) } : it));
       }
-      return [...prev, { item_code: newItemCode, quantity: qty }];
+      return [...prev, { item_code: newItemCode, quantity: String(qty) }];
     });
   };
 
@@ -214,6 +216,19 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
         ? JSON.stringify({ items: eqItems, other: eqOther.trim(), notes: eqNotes.trim() })
         : "";
 
+    let parsedItems: { item_code: string; quantity: number }[] | undefined;
+    if (itemsDirty) {
+      parsedItems = [];
+      for (const it of items) {
+        const qty = Math.floor(Number(it.quantity));
+        if (!Number.isFinite(qty) || qty < 1) {
+          setErrorMsg(`กรุณาระบุจำนวนของ "${foodCatalog[it.item_code]?.name ?? it.item_code}" อย่างน้อย 1 หรือกดลบรายการออก`);
+          return;
+        }
+        parsedItems.push({ item_code: it.item_code, quantity: qty });
+      }
+    }
+
     const payload = {
       room_id: roomId,
       meeting_type: meetingType,
@@ -232,17 +247,18 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       vvip_seats: Math.floor(Number(vvipSeats) || 0),
       vip_seats: Math.floor(Number(vipSeats) || 0),
       equipment_needed,
-      items: items
-        .map((it) => ({ item_code: it.item_code, quantity: Math.floor(Number(it.quantity)) }))
-        .filter((it) => it.quantity > 0),
+      ...(parsedItems !== undefined ? { items: parsedItems } : {}),
     };
 
     setIsSaving(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
     try {
       const res = await fetch(`/api/admin/bookings/${booking.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       const data = (await res.json().catch(() => null)) as any;
       if (!res.ok) {
@@ -250,9 +266,14 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
         return;
       }
       onSaved(data.booking);
-    } catch {
-      setErrorMsg("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองอีกครั้ง");
+    } catch (err: any) {
+      setErrorMsg(
+        err?.name === "AbortError"
+          ? "การเชื่อมต่อหมดเวลา กรุณาตรวจสอบรายการก่อนลองใหม่"
+          : "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองอีกครั้ง"
+      );
     } finally {
+      window.clearTimeout(timer);
       setIsSaving(false);
     }
   };
@@ -302,7 +323,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
 
           {daysTotal > 1 && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
-              ใบจองนี้เป็นการจองต่อเนื่อง {daysTotal} วัน การแก้ห้อง วันที่เริ่มต้น เวลา หรือรายการอาหาร จะถูกปรับใช้กับทุกวันในชุดเดียวกัน (คงจำนวนวันเดิม {daysTotal} วัน)
+              ใบจองนี้เป็นการจองต่อเนื่อง {daysTotal} วัน การแก้ห้อง วันที่เริ่มต้น หรือเวลา จะปรับใช้กับทุกวัน (คง {daysTotal} วันเดิม) ส่วนรายการอาหารรายวันเดิมจะไม่ถูกเขียนทับหากไม่ได้แก้ไขส่วนรายการอาหาร
             </div>
           )}
 
@@ -600,17 +621,21 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                         aria-label={`จำนวน ${cat?.name ?? it.item_code}`}
                         value={it.quantity}
                         onChange={(e) => {
-                          const qty = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                          setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: qty } : x)));
+                          setItemsDirty(true);
+                          const val = e.target.value;
+                          setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: val } : x)));
                         }}
                         className="w-20 min-h-[44px] px-2.5 py-2 rounded-xl border border-[#e4e2ea] bg-white text-center text-sm font-bold"
                       />
                       <span className="w-24 text-right text-xs sm:text-sm font-bold text-[#582c83] tabular-nums">
-                        {(unitPrice * (Number(it.quantity) || 0)).toLocaleString()} ฿
+                        {(unitPrice * (Math.floor(Number(it.quantity)) || 0)).toLocaleString()} ฿
                       </span>
                       <button
                         type="button"
-                        onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          setItemsDirty(true);
+                          setItems((prev) => prev.filter((_, i) => i !== idx));
+                        }}
                         aria-label={`ลบ ${cat?.name ?? it.item_code}`}
                         className="min-w-[44px] min-h-[44px] rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 cursor-pointer"
                       >
@@ -668,7 +693,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
               <span className="font-bold text-[#1e1e24] tabular-nums">{(preview.roomFeePerDay * daysTotal).toLocaleString()} บาท</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#595963]">เงินมัดจำ (ครั้งเดียว)</span>
+              <span className="text-[#595963]">เงินมัดจำ (คืนหลังจบงาน แยกจากยอดรวม)</span>
               <span className="font-bold text-[#1e1e24] tabular-nums">{preview.deposit.toLocaleString()} บาท</span>
             </div>
             <div className="flex justify-between">
@@ -676,7 +701,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
               <span className="font-bold text-[#1e1e24] tabular-nums">{(preview.foodPerDay * daysTotal).toLocaleString()} บาท</span>
             </div>
             <div className="flex justify-between pt-2 border-t border-[#582c83]/20 text-sm sm:text-base font-black text-[#582c83]">
-              <span>ยอดรวมโดยประมาณ (ระบบคำนวณจริงตอนบันทึก)</span>
+              <span>ยอดรวมทั้งสิ้น (ไม่รวมเงินมัดจำ)</span>
               <span className="tabular-nums">{preview.grandTotal.toLocaleString()} บาท</span>
             </div>
           </div>

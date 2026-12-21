@@ -310,7 +310,7 @@ export function RoomSelect({
     open && mounted
       ? isMobile
         ? createPortal(
-            <div className="fixed inset-0 z-50 flex items-end justify-center">
+            <div className="fixed inset-0 z-[65] flex items-end justify-center">
               <div
                 className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
                 aria-hidden="true"
@@ -366,7 +366,7 @@ export function RoomSelect({
                   ...(popoverStyle.top !== undefined ? { top: popoverStyle.top } : {}),
                   ...(popoverStyle.bottom !== undefined ? { bottom: popoverStyle.bottom } : {}),
                 }}
-                className="z-50 rounded-2xl bg-white border border-[#e4e2ea] shadow-[0_12px_32px_rgba(24,24,27,0.14)] p-2 overflow-y-auto space-y-1 t-modal-in"
+                className="z-[65] rounded-2xl bg-white border border-[#e4e2ea] shadow-[0_12px_32px_rgba(24,24,27,0.14)] p-2 overflow-y-auto space-y-1 t-modal-in"
               >
                 {renderOptions()}
               </div>,

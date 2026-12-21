@@ -264,4 +264,102 @@ describe('Phase 34: Admin & Superadmin edit pending booking', () => {
     const superJson = (await superRes.json()) as any;
     expect(superJson.booking.activity_name).toBe('แก้โดย Superadmin');
   });
+
+  it('34.6 returns 400 for non-string fields, duplicate items, >1 lunch, >1 snack set', async () => {
+    const { booking } = await createBookingAtomic(db, basePayload(15));
+    const valid: UpdatePendingBookingPayload = {
+      room_id: 'floor2',
+      meeting_type: 'seminar',
+      starts_at: booking.starts_at,
+      ends_at: booking.ends_at,
+      activity_name: 'ทดสอบ validation',
+      coordinator_name: 'สมชาย',
+      coordinator_phone: '0812345678',
+      attendees_count: 15,
+      staff_count: 0,
+      table_layout: 'classroom',
+    };
+
+    const badTypeRes = await patchReq(booking.id, { ...valid, activity_name: 12345 }, adminToken);
+    expect(badTypeRes.status).toBe(400);
+
+    const dupRes = await patchReq(
+      booking.id,
+      { ...valid, items: [{ item_code: 'tea1', quantity: 5 }, { item_code: 'tea1', quantity: 5 }] },
+      adminToken
+    );
+    expect(dupRes.status).toBe(400);
+
+    const twoLunchRes = await patchReq(
+      booking.id,
+      { ...valid, items: [{ item_code: 'lunch_set', quantity: 5 }, { item_code: 'boxed', quantity: 5 }] },
+      adminToken
+    );
+    expect(twoLunchRes.status).toBe(400);
+
+    const twoSnackRes = await patchReq(
+      booking.id,
+      { ...valid, items: [{ item_code: 'tea1', quantity: 5 }, { item_code: 'tea2', quantity: 5 }] },
+      adminToken
+    );
+    expect(twoSnackRes.status).toBe(400);
+  });
+
+  it('34.7 preserves per-day menus when items is omitted and logs cleared setup_starts_at', async () => {
+    const starts = bkkEpoch(20, 9, 0);
+    const { booking: lead } = await createBookingAtomic(
+      db,
+      basePayload(20, {
+        days: 2,
+        starts_at: starts,
+        ends_at: bkkEpoch(20, 12, 0),
+        setup_starts_at: starts - 3600,
+        items_by_day: [
+          [{ item_code: 'tea1', quantity: 10 }],
+          [{ item_code: 'tea2', quantity: 15 }],
+        ],
+      })
+    );
+
+    await updatePendingBooking(
+      db,
+      lead.id,
+      {
+        room_id: lead.room_id,
+        meeting_type: lead.meeting_type,
+        starts_at: bkkEpoch(20, 8, 30),
+        ends_at: bkkEpoch(20, 12, 0),
+        activity_name: 'แก้เฉพาะเวลาและหน่วยงาน',
+        organization_name: 'สสส.ลำปาง',
+        coordinator_name: lead.coordinator_name,
+        coordinator_phone: lead.coordinator_phone,
+        attendees_count: lead.attendees_count,
+        staff_count: lead.staff_count,
+        table_layout: lead.table_layout,
+        // items omitted deliberately -> preserve day 1 & day 2 menus
+      },
+      'a2'
+    );
+
+    const rows = (
+      await db
+        .prepare('SELECT id, day_index, total_price_thb, setup_starts_at FROM bookings WHERE id = ? OR booking_group_id = ? ORDER BY day_index ASC')
+        .bind(lead.id, lead.id)
+        .all<any>()
+    ).results;
+    expect(rows[0].total_price_thb).toBe(FOOD_CATALOG.tea1.unitPrice * 10);
+    expect(rows[1].total_price_thb).toBe(FOOD_CATALOG.tea2.unitPrice * 15);
+    expect(rows[0].setup_starts_at).toBeNull();
+    expect(rows[1].setup_starts_at).toBeNull();
+
+    const day2Items = (
+      await db.prepare('SELECT item_code, quantity FROM booking_items WHERE booking_id = ?').bind(rows[1].id).all<any>()
+    ).results;
+    expect(day2Items).toEqual([{ item_code: 'tea2', quantity: 15 }]);
+
+    const hist = (
+      await db.prepare('SELECT reason FROM booking_status_history WHERE booking_id = ? ORDER BY changed_at DESC').bind(lead.id).all<any>()
+    ).results;
+    expect(hist.some((h) => String(h.reason).includes('ล้างเวลาเข้าจัดเตรียมเดิม'))).toBe(true);
+  });
 });

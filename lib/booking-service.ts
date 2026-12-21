@@ -1042,7 +1042,20 @@ export async function updatePendingBooking(
     throw new StatusTransitionError('แก้ไขข้อมูลได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น');
   }
 
-  // Validate room & shape
+  // Validate string fields before trimming/replacing so non-string JSON returns 400, not 500
+  const reqStr = (v: unknown, label: string, max: number): string => {
+    if (typeof v !== 'string' || !v.trim() || v.length > max) {
+      throw new ValidationError(`กรุณาระบุ${label} (ไม่เกิน ${max} ตัวอักษร)`);
+    }
+    return v.trim();
+  };
+  const optStr = (v: unknown, label: string, max: number): string => {
+    if (v === undefined || v === null) return '';
+    if (typeof v !== 'string') throw new ValidationError(`รูปแบบ${label}ไม่ถูกต้อง`);
+    if (v.length > max) throw new ValidationError(`${label}ยาวเกินไป (ไม่เกิน ${max} ตัวอักษร)`);
+    return v.trim();
+  };
+
   if (typeof payload.room_id !== 'string' || !payload.room_id) {
     throw new ValidationError('กรุณาเลือกห้องประชุม');
   }
@@ -1052,32 +1065,25 @@ export async function updatePendingBooking(
     .first<{ id: string; name: string; capacity_max: number }>();
   if (!room) throw new ValidationError(`ไม่พบห้องประชุมรหัส: ${payload.room_id}`);
 
-  if (!payload.activity_name?.trim() || payload.activity_name.length > 200) {
-    throw new ValidationError('กรุณาระบุชื่อกิจกรรม (ไม่เกิน 200 ตัวอักษร)');
+  const activityName = reqStr(payload.activity_name, 'ชื่อกิจกรรม', 200);
+  const coordinatorName = reqStr(payload.coordinator_name, 'ชื่อผู้ประสานงาน', 200);
+  if (typeof payload.coordinator_phone !== 'string') {
+    throw new ValidationError('รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง');
   }
-  if (!payload.coordinator_name?.trim() || payload.coordinator_name.length > 200) {
-    throw new ValidationError('กรุณาระบุชื่อผู้ประสานงาน (ไม่เกิน 200 ตัวอักษร)');
-  }
-  const phoneClean = (payload.coordinator_phone ?? '').replace(/[-\s]/g, '');
+  const phoneClean = payload.coordinator_phone.replace(/[-\s]/g, '');
   if (!/^0\d{9}$/.test(phoneClean)) {
     throw new ValidationError('เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลักและขึ้นต้นด้วย 0 (เช่น 0812345678)');
   }
-  const email = payload.coordinator_email?.trim() || '';
-  if (email && (email.length > 200 || !isValidEmail(email))) {
+  const email = optStr(payload.coordinator_email, 'อีเมล', 200);
+  if (email && !isValidEmail(email)) {
     throw new ValidationError('รูปแบบอีเมลไม่ถูกต้อง');
   }
-  const projectName = (payload.project_name ?? '').trim();
-  if (projectName.length > 200) throw new ValidationError('ชื่อโครงการยาวเกินไป (ไม่เกิน 200 ตัวอักษร)');
-  const orgName = (payload.organization_name ?? '').trim();
-  if (orgName.length > 200) throw new ValidationError('ชื่อหน่วยงานยาวเกินไป (ไม่เกิน 200 ตัวอักษร)');
-  const lineId = (payload.coordinator_line_id ?? '').trim();
-  if (lineId.length > 100) throw new ValidationError('LINE ID ยาวเกินไป (ไม่เกิน 100 ตัวอักษร)');
-  const equipmentRaw = payload.equipment_needed ?? '';
-  if (typeof equipmentRaw !== 'string' || equipmentRaw.length > 4000) {
-    throw new ValidationError('ข้อมูลอุปกรณ์ยาวเกินไป (ไม่เกิน 4,000 ตัวอักษร)');
-  }
+  const projectName = optStr(payload.project_name, 'ชื่อโครงการ', 200);
+  const orgName = optStr(payload.organization_name, 'ชื่อหน่วยงาน', 200);
+  const lineId = optStr(payload.coordinator_line_id, 'LINE ID', 100);
+  const equipmentRaw = optStr(payload.equipment_needed, 'ข้อมูลอุปกรณ์', 4000);
 
-  if (!MEETING_TYPES.includes(payload.meeting_type)) {
+  if (!SWITCHABLE_MEETING_TYPES.includes(payload.meeting_type)) {
     throw new ValidationError('ประเภทงานไม่ถูกต้อง');
   }
   if (!isMeetingTypeAllowedForRoom(payload.room_id, payload.meeting_type)) {
@@ -1118,57 +1124,78 @@ export async function updatePendingBooking(
     throw new ValidationError('เวลาเริ่มและสิ้นสุดต้องอยู่ภายในวันเดียวกัน และเวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น');
   }
 
-  // Load effective catalogs and validate items
+  // Load effective catalogs; only validate/replace items when payload.items is explicitly supplied
+  const updateItems = payload.items !== undefined;
   const [foodCatalog, roomFeeCatalog] = await Promise.all([
-    getEffectiveFoodCatalog(db),
+    updateItems ? getEffectiveFoodCatalog(db) : Promise.resolve({} as Record<string, FoodItemCatalog>),
     getEffectiveRoomFeeCatalog(db),
   ]);
-  const rawItems = payload.items ?? [];
-  if (!Array.isArray(rawItems) || rawItems.length > 50) {
-    throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
-  }
-  const cleanItems: { item_code: string; quantity: number }[] = [];
-  for (const item of rawItems) {
-    if (!item || !has(foodCatalog, item.item_code)) {
-      throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item?.item_code}`);
+
+  let detailedItems: DetailedItem[] = [];
+  let foodTotal = lead.total_price_thb ?? 0;
+  if (updateItems) {
+    const rawItems = payload.items;
+    if (!Array.isArray(rawItems) || rawItems.length > 50) {
+      throw new ValidationError('รูปแบบรายการอาหารไม่ถูกต้อง');
     }
-    if (!isCount(item.quantity, 1, MAX_ITEM_QUANTITY)) {
-      throw new ValidationError(`จำนวนของ ${foodCatalog[item.item_code].name} ต้องเป็นจำนวนเต็ม 1 – ${MAX_ITEM_QUANTITY.toLocaleString('en-US')}`);
+    const seenCodes = new Set<string>();
+    const lunchCodes = new Set<string>();
+    const snackSetCodes = new Set<string>();
+    const cleanItems: { item_code: string; quantity: number }[] = [];
+    for (const item of rawItems) {
+      if (!item || !has(foodCatalog, item.item_code)) {
+        throw new ValidationError(`ไม่พบรายการอาหาร/เครื่องดื่มรหัส: ${item?.item_code}`);
+      }
+      if (seenCodes.has(item.item_code)) {
+        throw new ValidationError(`รายการอาหารซ้ำกัน: ${foodCatalog[item.item_code].name}`);
+      }
+      seenCodes.add(item.item_code);
+      if (!isCount(item.quantity, 1, MAX_ITEM_QUANTITY)) {
+        throw new ValidationError(`จำนวนของ ${foodCatalog[item.item_code].name} ต้องเป็นจำนวนเต็ม 1 – ${MAX_ITEM_QUANTITY.toLocaleString('en-US')}`);
+      }
+      if (foodCatalog[item.item_code].category === 'lunch') lunchCodes.add(item.item_code);
+      if ((SNACK_SET_CODES as readonly string[]).includes(item.item_code)) snackSetCodes.add(item.item_code);
+      cleanItems.push({ item_code: item.item_code, quantity: item.quantity });
     }
-    cleanItems.push({ item_code: item.item_code, quantity: item.quantity });
+    if (lunchCodes.size > 1) {
+      throw new ValidationError('สามารถเลือกอาหารกลางวันได้เพียง 1 ประเภทต่อวันเท่านั้น');
+    }
+    if (snackSetCodes.size > 1) {
+      throw new ValidationError('สามารถเลือกชุดอาหารว่างได้เพียง 1 แบบต่อวันเท่านั้น (สามารถสั่งเครื่องดื่มเสริมเพิ่มได้)');
+    }
+    const priced = calculateTotalPrice(cleanItems, foodCatalog);
+    foodTotal = priced.total;
+    detailedItems = priced.detailedItems;
   }
 
-  const { total: foodTotal, detailedItems } = calculateTotalPrice(cleanItems, foodCatalog);
   const rateTier = resolveRoomRateTier(duration);
   const { roomFee, deposit } = calculateRoomFee(payload.room_id, payload.meeting_type, roomFeeCatalog, rateTier);
 
   // Clear setup_starts_at if start time moved so a stale setup window cannot collide or invert.
   const startsChanged = payload.starts_at !== lead.starts_at;
-  const dayWindows = groupRows.map((row) => {
-    const offset = ((row.day_index ?? 1) - 1) * 86400;
-    const dayStart = payload.starts_at + offset;
-    const dayEnd = payload.ends_at + offset;
-    const daySetup = startsChanged ? null : row.setup_starts_at ?? null;
-    return { row, dayStart, dayEnd, daySetup, occupiedFrom: daySetup ?? dayStart };
-  });
+  const startsChangedFlag = startsChanged ? 1 : 0;
 
-  // Check conflicts excluding this booking group itself
+  // Single O(1) conflict query independent of days_total (safe for up to 30-day groups on D1).
   const findConflicts = async () => {
-    const found: BusyRange[] = [];
-    for (const w of dayWindows) {
-      const { results } = await db
-        .prepare(`
-          SELECT ${OCCUPIED_FROM_SQL} AS starts_at, ends_at, status FROM bookings
-          WHERE room_id = ? AND status IN ('pending', 'approved')
-            AND id != ? AND COALESCE(booking_group_id, '') != ?
-            AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?
-          ORDER BY 1
-        `)
-        .bind(payload.room_id, leadId, leadId, w.dayEnd, w.occupiedFrom)
-        .all<BusyRange>();
-      if (results?.length) found.push(...results);
-    }
-    return found;
+    const { results } = await db
+      .prepare(`
+        SELECT COALESCE(other.setup_starts_at, other.starts_at) AS starts_at,
+               other.ends_at AS ends_at,
+               other.status AS status
+        FROM bookings g
+        JOIN bookings other
+          ON other.room_id = ?
+         AND other.status IN ('pending', 'approved')
+         AND other.id != ?
+         AND COALESCE(other.booking_group_id, '') != ?
+         AND COALESCE(other.setup_starts_at, other.starts_at) < (? + (g.day_index - 1) * 86400)
+         AND other.ends_at > (CASE WHEN ? = 1 THEN (? + (g.day_index - 1) * 86400) ELSE COALESCE(g.setup_starts_at, ? + (g.day_index - 1) * 86400) END)
+        WHERE (g.id = ? OR g.booking_group_id = ?)
+        ORDER BY 1
+      `)
+      .bind(payload.room_id, leadId, leadId, payload.ends_at, startsChangedFlag, payload.starts_at, payload.starts_at, leadId, leadId)
+      .all<BusyRange>();
+    return results ?? [];
   };
   const conflicts = await findConflicts();
   if (conflicts.length > 0) {
@@ -1184,6 +1211,7 @@ export async function updatePendingBooking(
       `${formatThaiEpochDate(payload.starts_at, false)} ${formatThaiEpochTime(payload.starts_at)}–${formatThaiEpochTime(payload.ends_at)}`
     );
   }
+  if (startsChanged && lead.setup_starts_at) changes.push('ล้างเวลาเข้าจัดเตรียมเดิม');
   if (lead.meeting_type !== payload.meeting_type) {
     changes.push(`ประเภท: ${MEETING_TYPE_SHORT[lead.meeting_type]} → ${MEETING_TYPE_SHORT[payload.meeting_type]}`);
   }
@@ -1191,8 +1219,8 @@ export async function updatePendingBooking(
     changes.push(`จำนวนคน: ${lead.attendees_count}+${lead.staff_count} → ${payload.attendees_count}+${payload.staff_count}`);
   }
   if ((lead.organization_name ?? '') !== orgName) changes.push(`หน่วยงาน: ${lead.organization_name || '-'} → ${orgName || '-'}`);
-  if (lead.activity_name !== payload.activity_name.trim()) changes.push(`ชื่อกิจกรรม: ${lead.activity_name} → ${payload.activity_name.trim()}`);
-  if ((lead.total_price_thb ?? 0) !== foodTotal) {
+  if (lead.activity_name !== activityName) changes.push(`ชื่อกิจกรรม: ${lead.activity_name} → ${activityName}`);
+  if (updateItems && (lead.total_price_thb ?? 0) !== foodTotal) {
     changes.push(`ค่าอาหาร/วัน: ${(lead.total_price_thb ?? 0).toLocaleString('en-US')} → ${foodTotal.toLocaleString('en-US')} บาท`);
   }
   if ((lead.room_fee_thb ?? 0) !== roomFee || (lead.deposit_thb ?? 0) !== deposit) {
@@ -1202,42 +1230,79 @@ export async function updatePendingBooking(
   }
   const reason = `แก้ไขข้อมูลใบจองโดยผู้ดูแล: ${changes.length > 0 ? changes.join(' | ') : 'อัปเดตรายละเอียดใบจอง'}`.slice(0, MAX_REASON);
 
-  // Atomic batch guarded by lead still pending and no concurrent conflicts for any day
-  const guardClauses = [
-    "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = 'pending')",
-    ...dayWindows.map(
-      () =>
-        `NOT EXISTS (SELECT 1 FROM bookings WHERE room_id = ? AND status IN ('pending', 'approved') AND id != ? AND COALESCE(booking_group_id, '') != ? AND ${OCCUPIED_FROM_SQL} < ? AND ends_at > ?)`
-    ),
-  ];
-  const guard = guardClauses.join(' AND ');
+  // Single O(1) guard (10 bound params regardless of days_total)
+  const guard =
+    "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = 'pending') AND NOT EXISTS (" +
+    "SELECT 1 FROM bookings g JOIN bookings other " +
+    "ON other.room_id = ? AND other.status IN ('pending', 'approved') " +
+    "AND other.id != ? AND COALESCE(other.booking_group_id, '') != ? " +
+    "AND COALESCE(other.setup_starts_at, other.starts_at) < (? + (g.day_index - 1) * 86400) " +
+    "AND other.ends_at > (CASE WHEN ? = 1 THEN (? + (g.day_index - 1) * 86400) ELSE COALESCE(g.setup_starts_at, ? + (g.day_index - 1) * 86400) END) " +
+    "WHERE (g.id = ? OR g.booking_group_id = ?))";
   const guardBindings: (string | number)[] = [
     leadId,
-    ...dayWindows.flatMap((w) => [payload.room_id, leadId, leadId, w.dayEnd, w.occupiedFrom]),
+    payload.room_id, leadId, leadId, payload.ends_at,
+    startsChangedFlag, payload.starts_at, payload.starts_at,
+    leadId, leadId,
   ];
 
   const now = Math.floor(Date.now() / 1000);
-  const itemsPerStmt = Math.max(1, Math.floor((98 - guardBindings.length) / 7));
-  const allItemRows = dayWindows.flatMap((w) => detailedItems.map((item) => ({ bookingId: w.row.id, item })));
-  const itemInsertStmts: D1PreparedStatement[] = [];
-  for (let i = 0; i < allItemRows.length; i += itemsPerStmt) {
-    const chunk = allItemRows.slice(i, i + itemsPerStmt);
-    itemInsertStmts.push(
+  const stmts: D1PreparedStatement[] = [];
+
+  if (updateItems) {
+    stmts.push(
       db
-        .prepare(
-          `INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
-           SELECT * FROM (VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}) WHERE ${guard}`
-        )
-        .bind(
-          ...chunk.flatMap(({ bookingId: bid, item }) => [
-            crypto.randomUUID(), bid, item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal,
-          ]),
-          ...guardBindings
-        )
+        .prepare(`DELETE FROM booking_items WHERE booking_id IN (SELECT id FROM bookings WHERE id = ? OR booking_group_id = ?) AND ${guard}`)
+        .bind(leadId, leadId, ...guardBindings)
     );
+    // Insert via UNION ALL joined to group rows: O(1) statements per unique item chunk, independent of days_total
+    const UNIQUE_ITEMS_PER_STMT = 15;
+    for (let i = 0; i < detailedItems.length; i += UNIQUE_ITEMS_PER_STMT) {
+      const chunk = detailedItems.slice(i, i + UNIQUE_ITEMS_PER_STMT);
+      const itemSelects = chunk
+        .map((_, idx) =>
+          idx === 0
+            ? 'SELECT ? AS item_code, ? AS item_name, ? AS quantity, ? AS unit_price, ? AS subtotal'
+            : 'UNION ALL SELECT ?, ?, ?, ?, ?'
+        )
+        .join(' ');
+      stmts.push(
+        db
+          .prepare(
+            `INSERT INTO booking_items (id, booking_id, item_code, item_name, quantity, unit_price, subtotal)
+             SELECT lower(hex(randomblob(16))), d.id, v.item_code, v.item_name, v.quantity, v.unit_price, v.subtotal
+             FROM bookings d JOIN (${itemSelects}) v
+             WHERE (d.id = ? OR d.booking_group_id = ?) AND ${guard}`
+          )
+          .bind(
+            ...chunk.flatMap((item) => [item.item_code, item.item_name, item.quantity, item.unit_price, item.subtotal]),
+            leadId, leadId,
+            ...guardBindings
+          )
+      );
+    }
   }
 
-  const updateStmts = dayWindows.map((w) =>
+  stmts.push(
+    insertIf(
+      db,
+      'booking_status_history',
+      {
+        id: crypto.randomUUID(),
+        booking_id: leadId,
+        from_status: 'pending',
+        to_status: 'pending',
+        changed_by: changedByAdminId,
+        reason,
+        changed_at: now,
+      },
+      guard,
+      guardBindings
+    )
+  );
+
+  // Single UPDATE for the entire group (O(1) params and queries independent of days_total)
+  stmts.push(
     db
       .prepare(`
         UPDATE bookings SET
@@ -1245,48 +1310,36 @@ export async function updatePendingBooking(
           activity_name = ?, project_name = ?, organization_name = ?,
           coordinator_name = ?, coordinator_phone = ?, coordinator_email = ?, coordinator_line_id = ?,
           attendees_count = ?, staff_count = ?, table_layout = ?, vvip_seats = ?, vip_seats = ?,
-          equipment_needed = ?, starts_at = ?, ends_at = ?, setup_starts_at = ?,
-          total_price_thb = ?, room_fee_thb = ?, deposit_thb = ?, updated_at = ?
-        WHERE id = ? AND status = 'pending' AND ${guard}
+          equipment_needed = ?,
+          starts_at = ? + (day_index - 1) * 86400,
+          ends_at = ? + (day_index - 1) * 86400,
+          setup_starts_at = CASE WHEN ? = 1 THEN NULL ELSE setup_starts_at END,
+          total_price_thb = CASE WHEN ? = 1 THEN ? ELSE total_price_thb END,
+          room_fee_thb = ?,
+          deposit_thb = CASE WHEN id = ? THEN ? ELSE 0 END,
+          updated_at = ?
+        WHERE (id = ? OR booking_group_id = ?) AND status = 'pending' AND ${guard}
       `)
       .bind(
         payload.room_id, payload.meeting_type,
-        payload.activity_name.trim(), projectName, orgName || null,
-        payload.coordinator_name.trim(), phoneClean, email || null, lineId || null,
+        activityName, projectName, orgName || null,
+        coordinatorName, phoneClean, email || null, lineId || null,
         payload.attendees_count, payload.staff_count, payload.table_layout, vvipSeats, vipSeats,
-        equipmentRaw.trim() || null, w.dayStart, w.dayEnd, w.daySetup,
-        foodTotal, roomFee, w.row.id === leadId ? deposit : 0, now,
-        w.row.id, ...guardBindings
+        equipmentRaw || null,
+        payload.starts_at, payload.ends_at,
+        startsChangedFlag,
+        updateItems ? 1 : 0, foodTotal,
+        roomFee,
+        leadId, deposit,
+        now,
+        leadId, leadId,
+        ...guardBindings
       )
   );
 
-  const deleteItemsStmt = db
-    .prepare(`DELETE FROM booking_items WHERE booking_id IN (SELECT id FROM bookings WHERE id = ? OR booking_group_id = ?) AND ${guard}`)
-    .bind(leadId, leadId, ...guardBindings);
-
-  const historyStmt = insertIf(
-    db,
-    'booking_status_history',
-    {
-      id: crypto.randomUUID(),
-      booking_id: leadId,
-      from_status: 'pending',
-      to_status: 'pending',
-      changed_by: changedByAdminId,
-      reason,
-      changed_at: now,
-    },
-    guard,
-    guardBindings
-  );
-
-  // Order matters: updateStmts check guard against current DB state; run delete/insert items and history first,
-  // and lead update last (only once guard passes — wait: updating room/time on non-lead days won't self-conflict
-  // because guard excludes the entire group by leadId!).
-  const batchRes = await db.batch([deleteItemsStmt, ...itemInsertStmts, historyStmt, ...updateStmts]);
-  const leadIdx = dayWindows.findIndex((w) => w.row.id === leadId);
-  const leadUpdateRes = batchRes[batchRes.length - dayWindows.length + (leadIdx >= 0 ? leadIdx : 0)];
-  if (!leadUpdateRes?.meta?.changes) {
+  const batchRes = await db.batch(stmts);
+  const updateRes = batchRes[batchRes.length - 1];
+  if (!updateRes?.meta?.changes) {
     const current = await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(leadId).first<{ status: BookingStatus }>();
     if (!current || current.status !== 'pending') {
       throw new StatusTransitionError('ไม่สามารถแก้ไขได้ เนื่องจากสถานะของรายการเปลี่ยนไปแล้ว');
