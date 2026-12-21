@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useId, useMemo } from "react";
-import Link from "next/link";
 import { PublicCalendarEvent, BookingStatus, baseBookingCode, getRoomShortLabel } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
 import { getRoomColor, BLOCKING_STATUSES, getBangkokTodayStr } from "@/lib/calendar-rooms";
-import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2, Maximize2 } from "lucide-react";
+import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500" },
@@ -212,39 +211,30 @@ export function PublicCalendar() {
             </p>
           </div>
 
-          {/* View Mode Toggle + Fullscreen Shortcut */}
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <Link
-              href="/calendar"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold transition-colors touch-target whitespace-nowrap shadow-xs"
+          {/* View Mode Toggle */}
+          <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] self-start sm:self-auto">
+            <button
+              onClick={() => setViewMode("month")}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
+                viewMode === "month"
+                  ? "bg-[#582c83] text-white shadow-sm"
+                  : "text-[#582c83] hover:bg-white"
+              }`}
             >
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-              เปิดปฏิทินเต็มจอ
-            </Link>
-            <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea]">
-              <button
-                onClick={() => setViewMode("month")}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
-                  viewMode === "month"
-                    ? "bg-[#582c83] text-white shadow-sm"
-                    : "text-[#582c83] hover:bg-white"
-                }`}
-              >
-                <CalendarIcon className="w-4 h-4" aria-hidden="true" />
-                ปฏิทินรายเดือน
-              </button>
-              <button
-                onClick={() => setViewMode("list")}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
-                  viewMode === "list"
-                    ? "bg-[#582c83] text-white shadow-sm"
-                    : "text-[#582c83] hover:bg-white"
-                }`}
-              >
-                <List className="w-4 h-4" aria-hidden="true" />
-                รายการจอง
-              </button>
-            </div>
+              <CalendarIcon className="w-4 h-4" aria-hidden="true" />
+              ปฏิทินรายเดือน
+            </button>
+            <button
+              onClick={() => setViewMode("list")}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
+                viewMode === "list"
+                  ? "bg-[#582c83] text-white shadow-sm"
+                  : "text-[#582c83] hover:bg-white"
+              }`}
+            >
+              <List className="w-4 h-4" aria-hidden="true" />
+              รายการจอง
+            </button>
           </div>
         </div>
 
