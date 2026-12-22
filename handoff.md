@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — หัวเรื่อง popup จัดการผู้ดูแลบนจอแคบ และปิดงาน
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — popup ฟอร์มไม่ปิดเมื่อคลิกข้างนอก (commit แล้ว ยังไม่ deploy)
+
+- commit `014dc63`; **ยังไม่ deploy และยังไม่ push** (คำสั่ง deploy ถูกระบบสิทธิ์บล็อก; push `main` จะทำให้ CI deploy)
+- พฤติกรรม: popup แก้ไขใบจอง / ราคาอาหาร / ค่าห้อง ปิดด้วยกากบาท, ยกเลิก หรือ Esc เท่านั้น; Esc ปิด dropdown, ปฏิทิน หรือกล่องยืนยันก่อน ไม่ปิด popup ข้างใต้
+- ไฟล์: `app/components/{AdminEditBookingModal,FoodPriceManagementModal,RoomFeeManagementModal,ThaiDatePicker,AlertDialog}.tsx`
+- ตรวจ: typecheck ผ่าน, lint ไม่มี error ใหม่ (มีแต่ warning), test 363/363, e2e 16/16 + ทดสอบ popup ชั่วคราว 6/6 (จอ 1280/375); ลบแถวทดสอบในเครื่องแล้ว
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — หัวเรื่อง popup จัดการผู้ดูแลบนจอแคบ และปิดงาน
 
 - commit `42bde44`; Worker `dae9805b-8dc6-4f17-bef0-08ee8e31be5f` · ถอยกลับ: `npx wrangler rollback 56f1047f-be9d-4bfc-afb4-2daa43c3495e`
 - ไฟล์: `app/components/AdminUserManagementModal.tsx` (ป้าย Superadmin Only ลงบรรทัดใหม่เมื่อที่ไม่พอ)
