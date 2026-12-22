@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `235d824f-efdc-4dbe-a521-cc3135680eea` (commit `99ac73a`; ไม่มี migration; rollback: `npx wrangler rollback c8e79175-d58a-44f1-8648-1249ed077b5b`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `30fede0b-5881-4087-8216-482de0d00e7b` (commit `6b77a7c`; ไม่มี migration; rollback: `npx wrangler rollback 235d824f-efdc-4dbe-a521-cc3135680eea`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -19,7 +19,7 @@
 
 ## ✅ งานล่าสุด (22 ธันวาคม 2569) — ปุ่ม popup บนจอเตี้ย, แก้ตามผลรีวิว และปุ่มส่งอีเมลตัวอย่าง
 
-- commits `11737b4`, `8eabb5f`, `99ac73a`; Worker `235d824f-efdc-4dbe-a521-cc3135680eea` · ถอยกลับ: `npx wrangler rollback c8e79175-d58a-44f1-8648-1249ed077b5b`
+- commits `11737b4`, `8eabb5f`, `99ac73a`, `6b77a7c` (อีเมลตัวอย่างฉบับแรกกรอกครบทุกช่องเสริม); Worker `30fede0b-5881-4087-8216-482de0d00e7b` · ถอยกลับ: `npx wrangler rollback 235d824f-efdc-4dbe-a521-cc3135680eea`
 - จอสูง ≤600px popup รายการจองเลื่อนทั้งกล่อง ปุ่มไม่ถูกตัด (เดิมมือถือแนวนอน + กล่องเหตุผลไม่อนุมัติ กดปุ่มท้ายไม่ได้)
 - แจ้งใบเสร็จเงินสดเฉพาะเมื่อติ๊กต้องการใบเสร็จ; ใบเงินสดไม่พูดถึงสลิปและไม่เตือนเรื่องบัญชีตอนอนุมัติ; การ์ดผลค้นหาหน้ายกเลิกเป็นโทนแดง
 - ผู้ดูแลระบบสูงสุด: ตั้งค่าบัญชี & ทดสอบ → "ส่งอีเมลตัวอย่าง 4 ฉบับ" ใช้แม่แบบจริง หัวเรื่อง `[ทดสอบ]` ไม่เขียนฐานข้อมูล (`lib/email-samples.ts`)
