@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `8ab9306b-f20d-45a3-9ee7-2cf3df549920` (commit `18be5ee`; ไม่มี migration; rollback: `npx wrangler rollback 851ded30-cbe9-4f7b-8bf2-8bad29ba57f7`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `c8e79175-d58a-44f1-8648-1249ed077b5b` (commit `42706a4`; ไม่มี migration; rollback: `npx wrangler rollback 8ab9306b-f20d-45a3-9ee7-2cf3df549920`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — จัดการจากแท็บรายการคำขอได้ในหน้าเดิม
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ผู้รับอาหารและช่องทางชำระเงินในการแจ้งเตือน
+
+- commit `42706a4`; Worker `c8e79175-d58a-44f1-8648-1249ed077b5b` · ถอยกลับ: `npx wrangler rollback 8ab9306b-f20d-45a3-9ee7-2cf3df549920`
+- "จัดอาหารให้" แสดงทุกมื้อที่สั่ง รวม "ทั้งหมด" พร้อมจำนวนคน (คำขอใหม่/อนุมัติ ทุกช่องทาง และสรุปประจำวัน)
+- อีเมลอนุมัติและ LINE/Telegram ตอนแนบสลิประบุ โอนเงิน/เงินสด
+- ผู้จองเงินสดส่งข้อมูลใบเสร็จ: แจ้ง LINE/Telegram ครั้งเดียว (marker `cash_receipt_notified:<bookingId>` ใน `system_settings`; บันทึกก่อนส่ง จึงไม่ส่งซ้ำแม้ส่งล้มเหลว)
+- popup ใบเงินสดไม่พูดถึงสลิป; หน้า `/status?mode=cancel` เป็นโทนแดงกุหลาบ
+- ไฟล์: `lib/booking-extras.ts`, `line-service.ts`, `telegram-service.ts`, `email-service.ts`, `app/api/payments/[token]/route.ts`, `app/status/page.tsx`, `app/components/BookingDetailModal.tsx`, tests phase28/phase35
+- ตรวจ: typecheck/lint ผ่าน, test 361/361, e2e 16/16 (รันก่อนแก้เงื่อนไขมื้ออาหารใน `formatFoodAudience`); localhost หน้ายกเลิก 375px และ popup เงินสดผ่าน; production smoke อ่านอย่างเดียวผ่าน
+- ค้าง: การส่งอีเมล/LINE/Telegram จริง **NOT RUN**
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — จัดการจากแท็บรายการคำขอได้ในหน้าเดิม
 
 - commit `18be5ee`; Worker `8ab9306b-f20d-45a3-9ee7-2cf3df549920` · ถอยกลับ: `npx wrangler rollback 851ded30-cbe9-4f7b-8bf2-8bad29ba57f7`
 - การ์ดคำขอมีปุ่ม "จัดการ" (staff: "ดูรายละเอียด") เปิด popup ทับหน้าเดิม; "จัดการในปฏิทิน" เปลี่ยนเป็นลิงก์รอง "ดูในปฏิทิน"; ปุ่มใน popup ปฏิทินเปลี่ยนชื่อเป็น "ไปรายการคำขอ"
