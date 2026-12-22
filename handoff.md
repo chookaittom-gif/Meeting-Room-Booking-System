@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `409359f6-a92e-4b95-b3e8-970c7dd81ec9` (commit `e8dd213`; ไม่มี migration; rollback: `npx wrangler rollback 18ac7060-8932-40df-8d39-7c24c9b6d2a6`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `a13fb215-dcfe-4a47-bb9c-b306875ad2d5` (commit `83310bb`; ไม่มี migration; rollback: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,20 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — พับประวัติใน popup ใบจอง และแสดงสถานะเป็นคำไทย (deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — แจ้งเตือนเมื่อแอดมินยืนยันรับเงิน (deploy แล้ว)
+
+- commit `83310bb`; Worker `a13fb215-dcfe-4a47-bb9c-b306875ad2d5` · ถอยกลับ: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`
+- ยืนยันรับเงิน (โอน/เงินสด) ส่งอีเมลผู้จอง + LINE + Telegram ครั้งเดียวต่อการเปลี่ยนเป็น verified และเฉพาะการจองที่ approved
+- รายการมีมัดจำแสดง "ได้รับมัดจำแล้ว"; มัดจำเป็นส่วนหนึ่งของยอดรวม (ยอดคงเหลือ = ยอดรวม − มัดจำ); ยอดคงเหลือติดตามนอกระบบ
+- ขอสลิปใหม่: ไม่ส่งอีเมล (ประหยัดโควตา) แอดมินคัดลอกลิงก์ส่งเอง มีกล่องแจ้งบนจอ
+- production ส่งอีเมลผ่าน GAS `MailApp` (ไม่มี `RESEND_API_KEY`) จึงมีโควตารายวันของบัญชี Google
+- ไฟล์: `lib/{booking-extras,email-service,line-service,telegram-service}.ts`, `app/api/admin/bookings/[id]/payment/route.ts`, `app/{admin,pay,status}/page.tsx`, `app/components/BookingDetailModal.tsx`, `tests/phase37-payment-verified-notify.test.ts`
+- ตรวจ: typecheck ผ่าน, lint มีเฉพาะ warning เดิม, test 368/368, localhost หน้าเช็กสถานะแสดงป้ายมัดจำถูกต้อง (คืนข้อมูล demo แล้ว); production smoke `/`, `/status`, `/admin`, `/pay` = 200, PATCH payment ไม่มี session = 401
+- ยังไม่ได้ตรวจ: การส่งอีเมล/LINE/Telegram จริงบน production และป้าย/กล่องแจ้งในหน้าแอดมินบนเบราว์เซอร์
+
+---
+
+## ✅ (22 ธันวาคม 2569) — พับประวัติใน popup ใบจอง และแสดงสถานะเป็นคำไทย (deploy แล้ว)
 
 - commit `e8dd213`; Worker `409359f6-a92e-4b95-b3e8-970c7dd81ec9` · ถอยกลับ: `npx wrangler rollback 18ac7060-8932-40df-8d39-7c24c9b6d2a6`
 - ประวัติใน popup พับไว้ก่อน กด "ดูประวัติการเปลี่ยนสถานะ (จำนวน)" เพื่อกาง; ใช้คำไทยชุดเดียวกับแท็บ Audit; สิทธิ์การเห็นคงเดิม
