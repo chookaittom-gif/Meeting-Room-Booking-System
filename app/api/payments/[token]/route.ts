@@ -44,7 +44,8 @@ interface LeadBookingRow {
 async function findApprovedLeadByToken(db: D1Database, token: string): Promise<LeadBookingRow | null> {
   if (!TOKEN_RE.test(token)) return null;
   const row = await db
-    .prepare("SELECT * FROM bookings WHERE payment_token = ? AND booking_group_id IS NULL")
+    // Multi-day: the lead (day-1) row points booking_group_id at its own id; single-day rows are NULL
+    .prepare("SELECT * FROM bookings WHERE payment_token = ? AND (booking_group_id IS NULL OR booking_group_id = id)")
     .bind(token)
     .first<LeadBookingRow>();
   if (!row || row.status !== "approved") return null;

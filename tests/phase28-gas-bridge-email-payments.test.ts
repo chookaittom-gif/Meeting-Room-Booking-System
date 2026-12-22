@@ -773,6 +773,40 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(secondData.payment_token).toBe(firstData.payment_token);
   });
 
+  it('28.6 multi-day booking: the payment link opens (lead row points booking_group_id at itself)', async () => {
+    delete process.env.GAS_BRIDGE_URL;
+    delete process.env.RESEND_API_KEY;
+
+    const res = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookingPayload({ days: 3 })),
+      })
+    );
+    const id = ((await res.json()) as any).booking.id as string;
+    const admin = { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` };
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${id}/status`, {
+        method: 'PATCH',
+        headers: admin,
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id }) }
+    );
+    const link = await adminPaymentPOST(
+      new NextRequest(`http://localhost:3000/api/admin/bookings/${id}/payment`, { method: 'POST', headers: admin }),
+      { params: Promise.resolve({ id }) }
+    );
+    const token = ((await link.json()) as any).payment_token as string;
+
+    const get = await paymentGET(new NextRequest(`http://localhost:3000/api/payments/${token}`), {
+      params: Promise.resolve({ token }),
+    });
+    expect(get.status).toBe(200);
+    expect(((await get.json()) as any).booking.days_total).toBe(3);
+  });
+
   it('28.6 computePaymentDeadline handles normal (+3d 23:59), near-event cap, same-day cap, and year rollover in Bangkok timezone', () => {
     const bkkEpoch = (isoBkk: string) => Math.floor(Date.parse(isoBkk) / 1000);
     const bkkMs = (isoBkk: string) => Date.parse(isoBkk);
