@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `a0dd43fb-14e3-4202-a8f8-639db3679c3b` (commit `87ce1c0`; ไม่มี migration; rollback: `npx wrangler rollback 6162c8b7-8466-4a2c-b89f-107b1f18dbdc`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `7a5beaab-5400-4211-a839-eb7218502783` (commit `21a9e6a`; ไม่มี migration; rollback: `npx wrangler rollback a0dd43fb-14e3-4202-a8f8-639db3679c3b`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ข้อความสถานะของรายการมัดจำ (deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ข้อความตัวอย่างหน้าแนบสลิปเมื่อไม่มีมัดจำ (deploy แล้ว)
+
+- commit `21a9e6a`; Worker `7a5beaab-5400-4211-a839-eb7218502783` · ถอยกลับ: `npx wrangler rollback a0dd43fb-14e3-4202-a8f8-639db3679c3b`
+- ช่องหมายเหตุใน `/pay` แสดง "(เงินมัดจำ)" เฉพาะรายการที่มีมัดจำ
+- ผู้ใช้ยืนยัน: หน่วยงานภายในจ่ายค่าอาหารก่อนใช้ห้องด้วยเงินโอนหรือเงินสด ใช้ขั้นตอนเดิม
+- ไฟล์: `app/pay/page.tsx`
+- ตรวจ: typecheck/lint ผ่าน, test 371/371, ลองรายการไม่มีมัดจำบน localhost, production smoke `/`, `/pay`, `/status`, `/admin` = 200
+
+---
+
+## ✅ (22 ธันวาคม 2569) — ข้อความสถานะของรายการมัดจำ (deploy แล้ว)
 
 - commit `87ce1c0`; Worker `a0dd43fb-14e3-4202-a8f8-639db3679c3b` · ถอยกลับ: `npx wrangler rollback 6162c8b7-8466-4a2c-b89f-107b1f18dbdc`
 - หน้าเช็กสถานะ: รายการมัดจำที่ยืนยันแล้วขึ้น "ได้รับเงินมัดจำแล้ว การจองสมบูรณ์" (ปิดข้อค้างเรื่องข้อความใต้ป้ายจากรอบ code review)
