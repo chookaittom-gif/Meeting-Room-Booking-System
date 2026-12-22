@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `e1501e20-8ddf-4093-afe3-1e633f3a118c` (CI deploy จาก push `d9f1664`, โค้ด `83310bb`; ไม่มี migration; rollback: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6` (commit `a82e283`; ไม่มี migration; rollback: `npx wrangler rollback e1501e20-8ddf-4093-afe3-1e633f3a118c`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — แจ้งเตือนเมื่อแอดมินยืนยันรับเงิน (deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ล้างเหตุผลขอสลิปใหม่เมื่อยืนยันรับเงิน (deploy แล้ว)
+
+- commit `a82e283`; Worker `b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6` · ถอยกลับ: `npx wrangler rollback e1501e20-8ddf-4093-afe3-1e633f3a118c`
+- ยืนยันรับเงินจากสถานะขอสลิปใหม่โดยไม่กรอกหมายเหตุ จะล้างเหตุผลเดิม; หมายเหตุใหม่ของแอดมินและหมายเหตุของผู้จองยังอยู่
+- รายการที่ยืนยันไปก่อนหน้านี้ไม่ได้แก้ข้อมูลย้อนหลัง
+- ไฟล์: `app/api/admin/bookings/[id]/payment/route.ts`, `app/components/BookingDetailModal.tsx`, `tests/phase37-payment-verified-notify.test.ts`
+- ตรวจ: typecheck/lint ผ่าน, test 371/371, production smoke `/status`, `/admin` = 200, PATCH ไม่มี session = 401; ไม่ได้ลองการแก้นี้ในเบราว์เซอร์
+
+---
+
+## ✅ (22 ธันวาคม 2569) — แจ้งเตือนเมื่อแอดมินยืนยันรับเงิน (deploy แล้ว)
 
 - commit `83310bb`; Worker `a13fb215-dcfe-4a47-bb9c-b306875ad2d5` (deploy มือ) แล้ว CI deploy ซ้ำเป็น `e1501e20-8ddf-4093-afe3-1e633f3a118c` · ถอยกลับ: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`
 - ยืนยันรับเงิน (โอน/เงินสด) ส่งอีเมลผู้จอง + LINE + Telegram ครั้งเดียวต่อการเปลี่ยนเป็น verified และเฉพาะการจองที่ approved
