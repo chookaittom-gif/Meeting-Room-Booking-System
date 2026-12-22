@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `c8e79175-d58a-44f1-8648-1249ed077b5b` (commit `42706a4`; ไม่มี migration; rollback: `npx wrangler rollback 8ab9306b-f20d-45a3-9ee7-2cf3df549920`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `235d824f-efdc-4dbe-a521-cc3135680eea` (commit `99ac73a`; ไม่มี migration; rollback: `npx wrangler rollback c8e79175-d58a-44f1-8648-1249ed077b5b`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,16 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ผู้รับอาหารและช่องทางชำระเงินในการแจ้งเตือน
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ปุ่ม popup บนจอเตี้ย, แก้ตามผลรีวิว และปุ่มส่งอีเมลตัวอย่าง
+
+- commits `11737b4`, `8eabb5f`, `99ac73a`; Worker `235d824f-efdc-4dbe-a521-cc3135680eea` · ถอยกลับ: `npx wrangler rollback c8e79175-d58a-44f1-8648-1249ed077b5b`
+- จอสูง ≤600px popup รายการจองเลื่อนทั้งกล่อง ปุ่มไม่ถูกตัด (เดิมมือถือแนวนอน + กล่องเหตุผลไม่อนุมัติ กดปุ่มท้ายไม่ได้)
+- แจ้งใบเสร็จเงินสดเฉพาะเมื่อติ๊กต้องการใบเสร็จ; ใบเงินสดไม่พูดถึงสลิปและไม่เตือนเรื่องบัญชีตอนอนุมัติ; การ์ดผลค้นหาหน้ายกเลิกเป็นโทนแดง
+- ผู้ดูแลระบบสูงสุด: ตั้งค่าบัญชี & ทดสอบ → "ส่งอีเมลตัวอย่าง 4 ฉบับ" ใช้แม่แบบจริง หัวเรื่อง `[ทดสอบ]` ไม่เขียนฐานข้อมูล (`lib/email-samples.ts`)
+- ตรวจ: typecheck/lint ผ่าน, test 362/362, e2e 16/16, popup จำลองจอ 320/375/768/812x375/1920, production smoke อ่านอย่างเดียวผ่าน
+- ค้าง: ยังไม่ได้กดส่งอีเมลตัวอย่างบนระบบจริง; ยังไม่ได้ลองบนมือถือเครื่องจริง; แจ้งเตือนเงินสดที่ส่งล้มเหลวไม่ส่งซ้ำ
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — ผู้รับอาหารและช่องทางชำระเงินในการแจ้งเตือน
 
 - commit `42706a4`; Worker `c8e79175-d58a-44f1-8648-1249ed077b5b` · ถอยกลับ: `npx wrangler rollback 8ab9306b-f20d-45a3-9ee7-2cf3df549920`
 - "จัดอาหารให้" แสดงทุกมื้อที่สั่ง รวม "ทั้งหมด" พร้อมจำนวนคน (คำขอใหม่/อนุมัติ ทุกช่องทาง และสรุปประจำวัน)
