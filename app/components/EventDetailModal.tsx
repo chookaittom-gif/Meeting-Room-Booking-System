@@ -46,6 +46,7 @@ export function EventDetailModal({
 }) {
   const [fetchedRole, setFetchedRole] = useState<string | null | undefined>(undefined);
   const busy = useRef(false);
+  const [selfCancelled, setSelfCancelled] = useState(false); // badge only: the form must stay mounted
   const role = knownRole !== undefined ? knownRole : fetchedRole;
   const managing = role === "admin" || role === "superadmin";
 
@@ -66,8 +67,8 @@ export function EventDetailModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy.current) onClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true); // capture: runs before an open confirm box
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [managing, onClose]);
 
   const code = baseBookingCode(event.booking_code);
@@ -76,7 +77,7 @@ export function EventDetailModal({
     return <BookingDetailModal key={code} code={code} role={role} onClose={onClose} onChanged={onChanged} />;
   }
 
-  const status = STATUS_BADGE[event.status];
+  const status = STATUS_BADGE[selfCancelled ? "cancelled" : event.status];
   const canAskToCancel =
     role === null && (event.status === "pending" || event.status === "approved") && event.starts_at * 1000 > Date.now();
 
@@ -157,7 +158,10 @@ export function EventDetailModal({
             <BookerCancel
               key={code}
               code={code}
-              onChanged={onChanged}
+              onChanged={() => {
+                setSelfCancelled(true);
+                onChanged();
+              }}
               onBusyChange={(b) => {
                 busy.current = b;
               }}

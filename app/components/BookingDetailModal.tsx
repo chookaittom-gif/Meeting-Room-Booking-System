@@ -159,8 +159,8 @@ export default function BookingDetailModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !busy.current && !editingBooking && !isProcessingAction) onClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true); // capture: runs before an open confirm box
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [editingBooking, isProcessingAction, onClose]);
 
   const fail = (title: string, message: string) => dialog.alert({ title, message, tone: "danger", confirmLabel: "รับทราบ", cancelLabel: "" });
