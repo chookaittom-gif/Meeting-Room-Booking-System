@@ -315,7 +315,7 @@ export default function BookingDetailModal({
           onClick={close}
         >
           <div
-            className="bg-white sm:rounded-3xl w-full h-[100dvh] sm:h-auto sm:w-[94vw] lg:w-[96vw] max-w-6xl sm:max-h-[92dvh] lg:h-[92vh] border border-[#e6e2ea] shadow-[0_25px_60px_rgba(88,44,131,0.22)] flex flex-col overflow-hidden"
+            className="bg-white sm:rounded-3xl w-full h-[100dvh] sm:h-auto sm:w-[94vw] lg:w-[96vw] max-w-6xl sm:max-h-[92dvh] lg:h-[92vh] [@media(max-height:600px)]:overflow-y-auto border border-[#e6e2ea] shadow-[0_25px_60px_rgba(88,44,131,0.22)] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
@@ -370,7 +370,7 @@ export default function BookingDetailModal({
             </div>
 
             {/* Scrollable Body (2 Columns on Desktop, 1 Column on Mobile) */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 [@media(max-height:600px)]:flex-none [@media(max-height:600px)]:overflow-visible">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
                 {/* Left Column: Financial, Meeting Type, Organization/Extra, Payment */}
                 <div className="lg:col-span-5 space-y-4 min-w-0">
