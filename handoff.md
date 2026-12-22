@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `7a5beaab-5400-4211-a839-eb7218502783` (commit `21a9e6a`; ไม่มี migration; rollback: `npx wrangler rollback a0dd43fb-14e3-4202-a8f8-639db3679c3b`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0` (commit `6a06ce8`; ไม่มี migration; rollback: `npx wrangler rollback 7a5beaab-5400-4211-a839-eb7218502783`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ข้อความตัวอย่างหน้าแนบสลิปเมื่อไม่มีมัดจำ (deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — สรุปประจำวัน Telegram แบบย่อ + สถานะชำระเงิน (deploy แล้ว)
+
+- commit `9f25471`, `6a06ce8`; Worker `15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0` · ถอยกลับ: `npx wrangler rollback 7a5beaab-5400-4211-a839-eb7218502783`
+- สรุปตี 5: หัวรายการรวมเวลากับห้อง, เพิ่มสถานะชำระเงิน (อ่านจากแถววันแรกของรายการหลายวัน), โสต/อาหารตัดที่ 100 ตัวอักษร ("… ดูต่อในปฏิทิน"), อาหารพิเศษแสดงครบ, รหัสจองลิงก์ไปปฏิทิน ("ดูในปฏิทิน")
+- ลิงก์ปฏิทินที่มีรหัสจองใน LINE/Telegram เปิดรายละเอียดทันที (`open=1`); บัญชี staff เห็นหน้าต่างรายละเอียดแบบอ่านอย่างเดียวจากปฏิทิน (คนไม่ล็อกอินเห็นข้อมูลพื้นฐานเท่าเดิม)
+- ไฟล์: `lib/telegram-service.ts`, `lib/line-service.ts`, `app/components/EventDetailModal.tsx`, เทส phase6/10/12/31
+- ตรวจ: typecheck/lint ผ่าน, test 372/372, ลอง staff เปิดจากปฏิทินบน localhost (บัญชีทดสอบชั่วคราว ลบแล้ว), production smoke `/`, `/calendar`, `/admin`, `/status` = 200, `/api/admin/bookings` ไม่มี session = 401
+- ยังไม่ยืนยัน: ข้อความจริงใน Telegram (รอรอบตี 5 หรือกดส่งทดสอบในหน้าแอดมิน); ลิงก์ในเบราว์เซอร์ของ Telegram อาจต้องล็อกอินใหม่หนึ่งครั้ง
+
+---
+
+## ✅ (22 ธันวาคม 2569) — ข้อความตัวอย่างหน้าแนบสลิปเมื่อไม่มีมัดจำ (deploy แล้ว)
 
 - commit `21a9e6a`; Worker `7a5beaab-5400-4211-a839-eb7218502783` · ถอยกลับ: `npx wrangler rollback a0dd43fb-14e3-4202-a8f8-639db3679c3b`
 - ช่องหมายเหตุใน `/pay` แสดง "(เงินมัดจำ)" เฉพาะรายการที่มีมัดจำ
