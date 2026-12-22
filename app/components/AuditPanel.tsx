@@ -24,7 +24,7 @@ const LABELS: Record<string, string> = {
   "payment:rejected": "ตีกลับสลิป",
 };
 
-function actionLabel(r: AuditRow): string {
+export function actionLabel(r: Pick<AuditRow, "from_status" | "to_status">): string {
   if (r.from_status === null && r.to_status === "pending") return "สร้างคำขอ";
   if (r.from_status === r.to_status) return "แก้ไขข้อมูล";
   return LABELS[r.to_status] ?? r.to_status;

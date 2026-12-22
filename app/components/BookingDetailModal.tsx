@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BookingStatus, lunchHeadcountForItem, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode } from "@/lib/types";
 import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
+import { actionLabel } from "@/app/components/AuditPanel";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
@@ -880,14 +881,16 @@ export default function BookingDetailModal({
                   })()}
 
                   {/* Status History */}
-                  <div className="space-y-2.5 p-4 rounded-2xl border border-[#e6e2ea] bg-white">
-                    <h4 className="font-bold text-sm text-[#582c83]">ประวัติการเปลี่ยนสถานะ</h4>
-                    <div className="space-y-2">
+                  <details className="p-4 rounded-2xl border border-[#e6e2ea] bg-white">
+                    <summary className="min-h-11 -my-2 flex items-center cursor-pointer font-bold text-sm text-[#582c83]">
+                      ดูประวัติการเปลี่ยนสถานะ ({selectedBookingDetails.history?.length ?? 0})
+                    </summary>
+                    <div className="space-y-2 mt-4">
                       {selectedBookingDetails.history?.map((h: any, idx: number) => (
                         <div key={idx} className="p-3 rounded-xl bg-gray-50 border border-[#e6e2ea] text-xs sm:text-sm space-y-0.5 break-words">
                           <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
                             <span className="text-[#1e1e24]">
-                              {h.from_status ? `${h.from_status} → ` : ""}{h.to_status}
+                              {actionLabel(h)}
                             </span>
                             <span className="text-gray-500 text-xs">{formatThaiDate(h.changed_at)} {formatThaiTime(h.changed_at)}</span>
                           </div>
@@ -896,7 +899,7 @@ export default function BookingDetailModal({
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </details>
                 </div>
               </div>
             </div>
