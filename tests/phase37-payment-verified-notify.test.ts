@@ -4,6 +4,7 @@ import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter'
 import { createSessionToken } from './session';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic } from '../lib/booking-service';
+import { PUT as telegramPUT } from '../app/api/admin/telegram/route';
 import { PATCH } from '../app/api/admin/bookings/[id]/payment/route';
 import { CreateBookingPayload } from '../lib/types';
 
@@ -22,6 +23,7 @@ describe('Phase 37: notices when an admin confirms payment', () => {
     delete process.env.GAS_BRIDGE_SECRET;
     delete process.env.LINE_CHANNEL_ACCESS_TOKEN;
     delete process.env.LINE_GROUP_ID;
+    delete process.env.TELEGRAM_ENCRYPTION_KEY;
   });
 
   async function setup(method: 'cash' | 'transfer', deposit: number, status = 'approved') {
@@ -47,7 +49,7 @@ describe('Phase 37: notices when an admin confirms payment', () => {
       }),
       { params: Promise.resolve({ id: booking.id }) }
     );
-    return { sent, confirm };
+    return { sent, confirm, cookie };
   }
 
   it.each(['cash', 'transfer'] as const)('%s with deposit: email and LINE, only once', async (method) => {
@@ -85,5 +87,22 @@ describe('Phase 37: notices when an admin confirms payment', () => {
     const res = await confirm();
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).payment_status).toBe('verified');
+  });
+
+  it('Telegram: one message saying the deposit arrived', async () => {
+    process.env.TELEGRAM_ENCRYPTION_KEY = 'unit-test-key';
+    const { sent, confirm, cookie } = await setup('cash', 20000);
+    const saved = await telegramPUT(new NextRequest('http://localhost:3000/api/admin/telegram', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ token: '123456789:' + 'A'.repeat(35), chat_id: '-1001234567890' }),
+    }));
+    expect(saved.status).toBe(200);
+    sent.length = 0;
+    await confirm();
+    const messages = sent.filter((b) => b.includes('chat_id'));
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('ได้รับมัดจำแล้ว');
+    expect(messages[0]).toContain('ยอดคงเหลือ: 15,000 บาท');
+    expect(messages[0]).not.toContain('รอรับเงินสด');
   });
 });

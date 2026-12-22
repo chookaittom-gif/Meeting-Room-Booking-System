@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `a13fb215-dcfe-4a47-bb9c-b306875ad2d5` (commit `83310bb`; ไม่มี migration; rollback: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `e1501e20-8ddf-4093-afe3-1e633f3a118c` (CI deploy จาก push `d9f1664`, โค้ด `83310bb`; ไม่มี migration; rollback: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -19,14 +19,16 @@
 
 ## ✅ งานล่าสุด (22 ธันวาคม 2569) — แจ้งเตือนเมื่อแอดมินยืนยันรับเงิน (deploy แล้ว)
 
-- commit `83310bb`; Worker `a13fb215-dcfe-4a47-bb9c-b306875ad2d5` · ถอยกลับ: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`
+- commit `83310bb`; Worker `a13fb215-dcfe-4a47-bb9c-b306875ad2d5` (deploy มือ) แล้ว CI deploy ซ้ำเป็น `e1501e20-8ddf-4093-afe3-1e633f3a118c` · ถอยกลับ: `npx wrangler rollback 409359f6-a92e-4b95-b3e8-970c7dd81ec9`
 - ยืนยันรับเงิน (โอน/เงินสด) ส่งอีเมลผู้จอง + LINE + Telegram ครั้งเดียวต่อการเปลี่ยนเป็น verified และเฉพาะการจองที่ approved
 - รายการมีมัดจำแสดง "ได้รับมัดจำแล้ว"; มัดจำเป็นส่วนหนึ่งของยอดรวม (ยอดคงเหลือ = ยอดรวม − มัดจำ); ยอดคงเหลือติดตามนอกระบบ
 - ขอสลิปใหม่: ไม่ส่งอีเมล (ประหยัดโควตา) แอดมินคัดลอกลิงก์ส่งเอง มีกล่องแจ้งบนจอ
 - production ส่งอีเมลผ่าน GAS `MailApp` (ไม่มี `RESEND_API_KEY`) จึงมีโควตารายวันของบัญชี Google
 - ไฟล์: `lib/{booking-extras,email-service,line-service,telegram-service}.ts`, `app/api/admin/bookings/[id]/payment/route.ts`, `app/{admin,pay,status}/page.tsx`, `app/components/BookingDetailModal.tsx`, `tests/phase37-payment-verified-notify.test.ts`
-- ตรวจ: typecheck ผ่าน, lint มีเฉพาะ warning เดิม, test 368/368, localhost หน้าเช็กสถานะแสดงป้ายมัดจำถูกต้อง (คืนข้อมูล demo แล้ว); production smoke `/`, `/status`, `/admin`, `/pay` = 200, PATCH payment ไม่มี session = 401
-- ยังไม่ได้ตรวจ: การส่งอีเมล/LINE/Telegram จริงบน production และป้าย/กล่องแจ้งในหน้าแอดมินบนเบราว์เซอร์
+- ตรวจ: typecheck ผ่าน, lint มีเฉพาะ warning เดิม, test 368/368 (หลังเพิ่มเคส Telegram: ไฟล์ phase37 ผ่าน 6/6), localhost หน้าเช็กสถานะแสดงป้ายมัดจำถูกต้อง (คืนข้อมูล demo แล้ว); production smoke `/`, `/status`, `/admin`, `/pay` = 200, PATCH payment ไม่มี session = 401
+- localhost หน้าแอดมิน: กล่องแจ้งตอนขอสลิปใหม่และป้าย "ได้รับมัดจำแล้ว" แสดงถูกต้อง (คืนข้อมูล demo แล้ว)
+- ยังไม่ได้ตรวจ: การส่งอีเมล/LINE/Telegram จริงบน production
+- พบของเดิม: หมายเหตุขอสลิปใหม่ยังค้างหลังยืนยันรับเงิน (หน้าเช็กสถานะแสดงหมายเหตุนี้)
 
 ---
 
