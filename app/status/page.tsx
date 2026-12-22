@@ -176,14 +176,14 @@ function BookingStatus() {
   return (
     <div className="w-full max-w-xl mx-auto py-6 space-y-6">
       <div className="space-y-1.5">
-        <h1 className="text-2xl sm:text-3xl font-black text-[#1e1e24] tracking-tight">{cancelMode ? "ยกเลิกการจอง" : "เช็กสถานะการจอง"}</h1>
+        <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${cancelMode ? "text-rose-700" : "text-[#1e1e24]"}`}>{cancelMode ? "ยกเลิกการจอง" : "เช็กสถานะการจอง"}</h1>
         <p className="text-sm text-[#595963] leading-relaxed">
           กรอกรหัสอ้างอิงการจองและเลข 4 ตัวท้ายของเบอร์โทรผู้ประสานงานที่ให้ไว้ตอนจอง
           {cancelMode ? " เมื่อข้อมูลตรงกันจะมีปุ่มยกเลิก (ก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่แนบสลิปหรือชำระเงิน)" : ""}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white/90 rounded-3xl border border-white/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_48px_rgba(88,44,131,0.06)]">
+      <form onSubmit={handleSubmit} className={`bg-white/90 rounded-3xl border p-5 sm:p-6 space-y-4 ${cancelMode ? "border-rose-200 border-t-4 border-t-rose-600 shadow-[0_16px_48px_rgba(225,29,72,0.10)]" : "border-white/80 shadow-[0_16px_48px_rgba(88,44,131,0.06)]"}`}>
         <div className="space-y-1.5">
           <label htmlFor="status-code" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
             รหัสอ้างอิงการจอง <span className="text-red-500">*</span>
@@ -197,7 +197,7 @@ function BookingStatus() {
             autoCapitalize="characters"
             spellCheck={false}
             required
-            className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] font-mono focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+            className={`w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] font-mono focus:outline-none focus:ring-2 ${cancelMode ? "focus:ring-rose-600" : "focus:ring-[#582c83]"} text-sm touch-target shadow-2xs`}
           />
         </div>
         <div className="space-y-1.5">
@@ -214,7 +214,7 @@ function BookingStatus() {
             placeholder="เช่น 4567"
             autoComplete="off"
             required
-            className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+            className={`w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] font-mono tracking-widest focus:outline-none focus:ring-2 ${cancelMode ? "focus:ring-rose-600" : "focus:ring-[#582c83]"} text-sm touch-target shadow-2xs`}
           />
         </div>
 
@@ -227,7 +227,7 @@ function BookingStatus() {
         <button
           type="submit"
           disabled={isLoading || !code.trim() || last4.length !== 4}
-          className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-[#582c83] to-[#48236b] hover:from-violet-700 hover:to-[#381a54] text-white font-bold text-sm touch-target shadow-[0_4px_16px_rgba(88,44,131,0.22)] border border-white/20 transition-[transform,background-color] duration-150 active:scale-95 disabled:opacity-50"
+          className={`w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r text-white font-bold text-sm touch-target border border-white/20 transition-[transform,background-color] duration-150 active:scale-95 ${cancelMode ? "from-rose-600 via-rose-700 to-red-700 hover:from-rose-700 hover:to-red-800 shadow-[0_4px_16px_rgba(225,29,72,0.28)] disabled:opacity-75" : "from-violet-600 via-[#582c83] to-[#48236b] hover:from-violet-700 hover:to-[#381a54] shadow-[0_4px_16px_rgba(88,44,131,0.22)] disabled:opacity-50"}`}
         >
           {isLoading ? (
             <>

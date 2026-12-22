@@ -1,4 +1,4 @@
-import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails, FOOD_AUDIENCE_LABELS } from "./types";
+import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails, FOOD_AUDIENCE_LABELS, FOOD_CATALOG } from "./types";
 import { formatThaiEpochTime, formatThaiEpochDate } from "./date-utils";
 
 /** Fields of a stored booking used by the notification extras (all optional for old rows). */
@@ -12,6 +12,10 @@ interface ExtraSource {
   starts_at?: number | null;
   setup_starts_at?: number | null;
   extra_details?: string | null;
+  attendees_count?: number | null;
+  staff_count?: number | null;
+  items?: { item_code?: string }[] | null;
+  day_menus?: { items: { item_code?: string }[] }[] | null;
 }
 
 export function parseExtraDetails(raw: string | null | undefined): BookingExtraDetails | null {
@@ -94,22 +98,32 @@ export function formatOnlineMeeting(b: ExtraSource): string | null {
   return url ? `${name} – ${url}` : name;
 }
 
+/** "อาหารกลางวัน: ทั้งหมด (55 คน)" per ordered meal; a meal with no stored choice means everyone. */
+export function formatFoodAudience(b: ExtraSource): string | null {
+  const stored = parseExtraDetails(b.extra_details)?.food_audience;
+  const items = [...(b.items ?? []), ...(b.day_menus ?? []).flatMap((m) => m.items)];
+  const served = new Set(items.map((i) => FOOD_CATALOG[i.item_code ?? ""]?.category));
+  const participants = b.attendees_count ?? 0;
+  const organizers = b.staff_count ?? 0;
+  const headcount = { all: participants + organizers, participants, organizers };
+  const parts = (
+    [
+      ["lunch", "อาหารกลางวัน"],
+      ["snack", "อาหารว่าง"],
+    ] as const
+  ).flatMap(([meal, name]) => {
+    const audience = served.has(meal) ? (stored?.[meal] ?? "all") : undefined;
+    if (!audience || !FOOD_AUDIENCE_LABELS[audience]) return [];
+    const count = headcount[audience] ? ` (${headcount[audience].toLocaleString("th-TH")} คน)` : "";
+    return [`${name}: ${FOOD_AUDIENCE_LABELS[audience]}${count}`];
+  });
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
 /**
  * Label/value pairs for group notifications (LINE / Telegram).
  * Deliberately excludes email, address and tax ID: group chats are seen by many people.
  */
-/** "อาหารกลางวัน: เฉพาะผู้เข้าร่วม" (null when everything is for everyone). */
-export function formatFoodAudience(b: ExtraSource): string | null {
-  const a = parseExtraDetails(b.extra_details)?.food_audience;
-  const parts = (
-    [
-      ["อาหารกลางวัน", a?.lunch],
-      ["อาหารว่าง", a?.snack],
-    ] as const
-  ).flatMap(([name, v]) => (v && v !== "all" && FOOD_AUDIENCE_LABELS[v] ? [`${name}: ${FOOD_AUDIENCE_LABELS[v]}`] : []));
-  return parts.length > 0 ? parts.join(", ") : null;
-}
-
 /** Chosen payment method, only when there is money to pay. */
 export function paymentMethodLabel(b: ExtraSource): string | null {
   const due = b.room_fee_thb || b.total_price_thb || b.group_food_total_thb || b.deposit_thb;

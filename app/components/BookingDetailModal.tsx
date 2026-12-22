@@ -520,7 +520,7 @@ export default function BookingDetailModal({
                     return (
                     <div className="space-y-3 p-4 rounded-2xl border border-[#e6e2ea] bg-white text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-bold text-[#582c83]">หลักฐานการชำระเงิน (สลิปโอนเงิน)</h4>
+                        <h4 className="font-bold text-[#582c83]">{selectedBookingDetails.payment_method === "cash" ? "การชำระเงิน (เงินสด)" : "หลักฐานการชำระเงิน (สลิปโอนเงิน)"}</h4>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${modalPayCfg.cls}`}
                         >
@@ -562,7 +562,7 @@ export default function BookingDetailModal({
                                   }, 2500);
                                 } catch {
                                   await dialog.alert({
-                                    title: "ลิงก์แนบสลิปและใบเสร็จ",
+                                    title: selectedBookingDetails.payment_method === "cash" ? "ลิงก์ข้อมูลใบเสร็จ" : "ลิงก์แนบสลิปและใบเสร็จ",
                                     message: payUrl,
                                     tone: "info",
                                     confirmLabel: "ปิด",
@@ -591,7 +591,7 @@ export default function BookingDetailModal({
                             ) : (
                               <>
                                 <Link2 className="w-4 h-4" aria-hidden="true" />
-                                <span>{isGeneratingPayLink ? "กำลังสร้างลิงก์..." : "คัดลอกลิงก์แนบสลิป/ใบเสร็จ"}</span>
+                                <span>{isGeneratingPayLink ? "กำลังสร้างลิงก์..." : selectedBookingDetails.payment_method === "cash" ? "คัดลอกลิงก์ข้อมูลใบเสร็จ" : "คัดลอกลิงก์แนบสลิป/ใบเสร็จ"}</span>
                               </>
                             )}
                           </button>
@@ -627,8 +627,8 @@ export default function BookingDetailModal({
                             value={paymentActionNote}
                             onChange={(e) => setPaymentActionNote(e.target.value)}
                             maxLength={500}
-                            aria-label="หมายเหตุการชำระเงิน หรือเหตุผลขอสลิปใหม่"
-                            placeholder="หมายเหตุการชำระเงิน / เหตุผลขอสลิปใหม่ (เช่น ชำระเงินสด, สลิปไม่ชัด)"
+                            aria-label={selectedBookingDetails.payment_method === "cash" ? "หมายเหตุการชำระเงิน" : "หมายเหตุการชำระเงิน หรือเหตุผลขอสลิปใหม่"}
+                            placeholder={selectedBookingDetails.payment_method === "cash" ? "หมายเหตุการชำระเงิน (เช่น เลขที่ใบเสร็จ)" : "หมายเหตุการชำระเงิน / เหตุผลขอสลิปใหม่ (เช่น สลิปไม่ชัด)"}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-sm text-[#1e1e24] placeholder:text-[#8e8e99] focus:outline-none focus:ring-2 focus:ring-[#582c83] min-h-[44px]"
                           />
                           <div className="flex flex-wrap gap-2">

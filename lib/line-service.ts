@@ -1,5 +1,5 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
-import { notificationExtras, onlineMeetingUrl, paymentMethodLabel } from "./booking-extras";
+import { formatFoodAudience, notificationExtras, onlineMeetingUrl, paymentMethodLabel } from "./booking-extras";
 import { epochToBangkokDateStr } from "./calendar-rooms";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
@@ -47,6 +47,7 @@ export interface BookingWithDetails {
   setup_starts_at?: number | null;
   extra_details?: string | null;
   payment_note?: string | null;
+  payment_method?: string | null;
 }
 
 export const ROOM_NAMES: Record<string, string> = {
@@ -458,6 +459,18 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                   { type: "text", text: `รวม ${booking.attendees_count + booking.staff_count} คน`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
                 ],
               },
+              ...(formatFoodAudience(booking)
+                ? [
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "จัดอาหารให้:", size: "xs", color: "#8e8e99", flex: 3 },
+                        { type: "text", text: formatFoodAudience(booking), size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 type: "box",
                 layout: "horizontal",
@@ -1009,6 +1022,7 @@ export async function sendLinePendingNotification(
       return { success: false, error: `Booking not found: ${bookingId}` };
     }
     await attachGroupMenus(db, booking);
+    await attachBookingItems(db, booking);
 
     // Lazily reuse (or create) the queue row for this pending push — the OLDEST
     // row per booking (approval inserts its own later, read newest-first).
@@ -1190,7 +1204,7 @@ export async function sendLinePaymentSlipNotification(
     const grandTotal = bookingGrandTotal(booking);
     const note = (booking.payment_note ?? "").trim().slice(0, 200);
     const lines = [
-      "💳 แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)",
+      booking.payment_method === "cash" ? "💳 ข้อมูลใบเสร็จ (ชำระเงินสด)" : "💳 แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)",
       `รหัสการจอง: ${booking.booking_code}`,
       `กิจกรรม: ${booking.activity_name}`,
       ...(booking.organization_name ? [`หน่วยงาน: ${booking.organization_name}`] : []),
@@ -1198,8 +1212,11 @@ export async function sendLinePaymentSlipNotification(
       `วันที่: ${dateStr} (${timeStr})`,
       `ยอดรวม: ${formatFeeDisplay(grandTotal, booking.meeting_type)}`,
       ...(booking.deposit_thb ? [`เงินมัดจำ: ${booking.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
+      ...(paymentMethodLabel(booking) ? [`ช่องทางชำระเงิน: ${paymentMethodLabel(booking)}`] : []),
       ...(note ? [`หมายเหตุ: ${note}`] : []),
-      `ตรวจสอบสลิป: ${adminBookingUrl(booking.booking_code, true)}`,
+      booking.payment_method === "cash"
+        ? `รอรับเงินสด แล้วกด “รับเงินสดแล้ว”: ${adminBookingUrl(booking.booking_code, true)}`
+        : `ตรวจสอบสลิป: ${adminBookingUrl(booking.booking_code, true)}`,
       `ดูปฏิทินวันงาน: ${calendarBookingUrl(epochToBangkokDateStr(booking.starts_at), booking.booking_code, true)}`,
     ];
 

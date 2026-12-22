@@ -7,6 +7,7 @@ import { pendingText, approvedText } from '../lib/telegram-service';
 import { buildLinePendingFlexMessage, buildLineFlexMessage } from '../lib/line-service';
 import { BookingWithDetails } from '../lib/line-service';
 import { CASH_PAYMENT_INFO, CreateBookingPayload } from '../lib/types';
+import { formatFoodAudience, notificationExtras } from '../lib/booking-extras';
 
 const start = Math.floor(Date.now() / 1000 / 86400 + 10) * 86400 + 2 * 3600;
 const payload = (method: 'cash' | 'transfer'): CreateBookingPayload => ({
@@ -50,6 +51,9 @@ describe('Phase 35: payment method in approval email and chat messages', () => {
       expect(body).toContain('/pay?token=');
       expect(body).toContain('กำหนดชำระ:');
     }
+    for (const body of [mail.htmlBody, mail.textBody]) {
+      expect(body).toContain(`ช่องทางชำระเงิน: ${method === 'cash' ? 'เงินสด' : 'โอนเงิน'}`);
+    }
     if (method === 'cash') {
       expect(mail.htmlBody).toContain(CASH_PAYMENT_INFO);
       expect(mail.textBody).toContain(CASH_PAYMENT_INFO);
@@ -68,3 +72,29 @@ describe('Phase 35: payment method in approval email and chat messages', () => {
     }
   });
 });
+
+describe('Phase 35: who the food is for', () => {
+  const base = { attendees_count: 50, staff_count: 5 };
+  const meals = [{ item_code: 'boxed' }, { item_code: 'tea1' }];
+  const extra = (food_audience: object) => JSON.stringify({ food_audience });
+
+  it('names every ordered meal with its headcount, including everyone', () => {
+    // No stored choice (also every old row) means everyone
+    expect(formatFoodAudience({ ...base, items: meals })).toBe('อาหารกลางวัน: ทั้งหมด (55 คน), อาหารว่าง: ทั้งหมด (55 คน)');
+    expect(formatFoodAudience({ ...base, items: meals, extra_details: extra({ lunch: 'organizers', snack: 'participants' }) }))
+      .toBe('อาหารกลางวัน: เฉพาะผู้จัดงาน (5 คน), อาหารว่าง: เฉพาะผู้เข้าร่วม (50 คน)');
+    // Multi-day: a meal ordered on a later day counts
+    expect(formatFoodAudience({ ...base, items: [], day_menus: [{ items: [] }, { items: [{ item_code: 'boxed' }] }] }))
+      .toBe('อาหารกลางวัน: ทั้งหมด (55 คน)');
+  });
+
+  it('says nothing when no food is ordered', () => {
+    expect(formatFoodAudience({ ...base, items: [] })).toBeNull();
+    // A stored choice for a meal not served that day (multi-day copies extra_details) stays hidden
+    const lunchOnly = extra({ lunch: 'participants' });
+    expect(formatFoodAudience({ ...base, extra_details: lunchOnly })).toBeNull();
+    expect(formatFoodAudience({ ...base, items: [{ item_code: 'tea1' }], extra_details: lunchOnly })).toBe('อาหารว่าง: ทั้งหมด (55 คน)');
+    expect(notificationExtras({ ...base }).map((r) => r.label)).not.toContain('จัดอาหารให้');
+  });
+});
+

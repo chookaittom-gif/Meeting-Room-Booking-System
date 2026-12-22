@@ -452,6 +452,63 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(reUpload.status).toBe(409);
   });
 
+  it('28.3b cash receipt details notify admins once, without tax ID or address', async () => {
+    const createRes = await bookingPOST(
+      new NextRequest('http://localhost:3000/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...bookingPayload(), payment_method: 'cash' }),
+      })
+    );
+    const bookingId = ((await createRes.json()) as any).booking.id;
+    await statusPATCH(
+      new NextRequest(`http://localhost:3000/api/bookings/${bookingId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${adminToken}` },
+        body: JSON.stringify({ from_status: 'pending', to_status: 'approved' }),
+      }),
+      { params: Promise.resolve({ id: bookingId }) }
+    );
+    const row = await db.prepare('SELECT payment_token FROM bookings WHERE id = ?').bind(bookingId).first<{ payment_token: string }>();
+    const token = row!.payment_token;
+
+    process.env.LINE_CHANNEL_ACCESS_TOKEN = 'test-token';
+    process.env.LINE_GROUP_ID = 'group-123';
+    await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('line_notify_enabled', '1', 0)").run();
+    const lineBodies: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('api.line.me')) lineBodies.push(String(init?.body));
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }));
+
+    try {
+      for (let i = 0; i < 2; i++) {
+        const res = await paymentPOST(
+          new NextRequest(`http://localhost:3000/api/payments/${token}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              wants_invoice: true,
+              invoice_name: 'บริษัท ทดสอบ จำกัด',
+              invoice_address: '123 ถนนทดสอบ',
+              invoice_tax_id: TAX_ID,
+            }),
+          }),
+          { params: Promise.resolve({ token }) }
+        );
+        expect(res.status).toBe(200);
+      }
+    } finally {
+      delete process.env.LINE_CHANNEL_ACCESS_TOKEN;
+      delete process.env.LINE_GROUP_ID;
+    }
+    expect(lineBodies).toHaveLength(1);
+    expect(lineBodies[0]).toContain('ข้อมูลใบเสร็จ (ชำระเงินสด)');
+    expect(lineBodies[0]).toContain('ช่องทางชำระเงิน: เงินสด');
+    expect(lineBodies[0]).not.toContain(TAX_ID);
+    expect(lineBodies[0]).not.toContain('123 ถนนทดสอบ');
+  });
+
   it('28.4 email-settings route enforces superadmin role and persists bank info + test email', async () => {
     expect((await emailSettingsGET(new NextRequest('http://localhost:3000/api/admin/email-settings'))).status).toBe(401);
     for (const token of [staffToken, adminToken]) {

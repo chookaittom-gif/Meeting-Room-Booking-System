@@ -623,13 +623,13 @@ export async function sendBookingApprovedEmail(
           <div>ยอดค่าห้องและอาหารรวม: <strong>${totalDue.toLocaleString()} บาท</strong></div>
           ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
         </div>
-        ${isCash ? `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;"><div style="font-weight:bold;color:#582c83;">ช่องทางชำระเงิน: เงินสด</div><div>${escHtml(CASH_PAYMENT_INFO)}</div></div>` : formatBankHtml(settings.bank_info)}
+        ${isCash ? `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;"><div style="font-weight:bold;color:#582c83;">ช่องทางชำระเงิน: เงินสด</div><div>${escHtml(CASH_PAYMENT_INFO)}</div></div>` : `<div style="margin-top:16px;font-weight:bold;color:#582c83;">ช่องทางชำระเงิน: โอนเงิน</div>${formatBankHtml(settings.bank_info)}`}
         ${terms.html}
         ${invoiceInfo}
         <div style="margin-top:20px;text-align:center;">
           <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">${payCta}</a>
         </div>`;
-      const bankTextLine = isCash ? `\nช่องทางชำระเงิน: เงินสด — ${CASH_PAYMENT_INFO}` : formatBankText(settings.bank_info);
+      const bankTextLine = isCash ? `\nช่องทางชำระเงิน: เงินสด — ${CASH_PAYMENT_INFO}` : `\nช่องทางชำระเงิน: โอนเงิน${formatBankText(settings.bank_info)}`;
       payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}\n${payCta}ได้ที่: ${payUrl}`;
     } else {
       payBlock = `
@@ -638,6 +638,7 @@ export async function sendBookingApprovedEmail(
         </div>`;
     }
 
+    const audienceText = formatFoodAudience(b);
     const bodyHtml = `
       <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
       <p>คำขอจองห้องประชุมรหัส <strong>${escHtml(b.booking_code)}</strong> ของท่านได้รับการ <strong style="color:#047857;">อนุมัติ</strong> เรียบร้อยแล้ว</p>
@@ -645,6 +646,7 @@ export async function sendBookingApprovedEmail(
         <tr><td style="padding:6px 0;color:#595963;width:130px;">กิจกรรม</td><td style="padding:6px 0;font-weight:bold;">${escHtml(b.activity_name)}</td></tr>
         <tr><td style="padding:6px 0;color:#595963;border-top:1px solid #f0eef5;">ห้องประชุม</td><td style="padding:6px 0;border-top:1px solid #f0eef5;">${escHtml(roomName)}</td></tr>
         <tr><td style="padding:6px 0;color:#595963;border-top:1px solid #f0eef5;">วันและเวลา</td><td style="padding:6px 0;border-top:1px solid #f0eef5;">${escHtml(schedule)}</td></tr>
+        ${audienceText ? `<tr><td style="padding:6px 0;color:#595963;border-top:1px solid #f0eef5;">จัดอาหารให้</td><td style="padding:6px 0;border-top:1px solid #f0eef5;">${escHtml(audienceText)}</td></tr>` : ""}
       </table>
       ${payBlock}`;
 
@@ -652,7 +654,7 @@ export async function sendBookingApprovedEmail(
       ? `[อนุมัติแล้ว] ${b.payment_method === "cash" ? "แจ้งชำระเงินสด" : "แจ้งชำระเงินและแนบสลิป"} ${b.booking_code} - ${b.activity_name}`
       : `[อนุมัติแล้ว] ยืนยันการจองห้องประชุม ${b.booking_code} - ${b.activity_name}`;
 
-    const textBody = `เรียน คุณ${b.coordinator_name}\nคำขอจองห้องประชุม ${b.booking_code} (${b.activity_name}) ได้รับการอนุมัติแล้ว\nห้อง: ${roomName}\nวันเวลา: ${schedule}${payTextLine}`;
+    const textBody = `เรียน คุณ${b.coordinator_name}\nคำขอจองห้องประชุม ${b.booking_code} (${b.activity_name}) ได้รับการอนุมัติแล้ว\nห้อง: ${roomName}\nวันเวลา: ${schedule}${audienceText ? `\nจัดอาหารให้: ${audienceText}` : ""}${payTextLine}`;
 
     return await sendEmailViaGasBridge({
       to,

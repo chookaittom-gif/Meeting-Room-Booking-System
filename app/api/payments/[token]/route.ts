@@ -227,6 +227,17 @@ export async function POST(
         )
         .bind(paymentNote || null, invoiceRequested, invoiceName, invoiceAddress, invoiceTaxId, invoiceBranch, Math.floor(Date.now() / 1000), b.id)
         .run();
+      // Tell admins about the first submission only; later edits stay quiet
+      const first = await db
+        .prepare("INSERT OR IGNORE INTO system_settings (key, value, updated_at) VALUES (?, '1', ?)")
+        .bind(`cash_receipt_notified:${b.id}`, Math.floor(Date.now() / 1000))
+        .run();
+      if (first.meta?.changes) {
+        await Promise.allSettled([
+          sendLinePaymentSlipNotification(db, b.id),
+          sendTelegramPaymentSlipNotification(db, b.id),
+        ]);
+      }
       return NextResponse.json({ success: true, message: "บันทึกข้อมูลใบเสร็จเรียบร้อยแล้ว", payment_status: b.payment_status || "unpaid" });
     }
 

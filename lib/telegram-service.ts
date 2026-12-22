@@ -313,6 +313,7 @@ export function pendingText(b: BookingWithDetails): string {
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
       `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
+      ...(formatFoodAudience(b) ? [`🍽️ จัดอาหารให้: ${esc(formatFoodAudience(b))}`] : []),
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       ...(paymentMethodLabel(b) ? [`💳 ช่องทางชำระเงิน: ${paymentMethodLabel(b)}`] : []),
       "",
@@ -418,7 +419,9 @@ function paymentSubmittedText(b: BookingWithDetails): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const note = (b.payment_note ?? "").trim().slice(0, 200);
   return [
-    "💳 <b>PAYMENT · แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)</b>",
+    b.payment_method === "cash"
+      ? "💳 <b>PAYMENT · ข้อมูลใบเสร็จ (ชำระเงินสด)</b>"
+      : "💳 <b>PAYMENT · แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)</b>",
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
     "",
     `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
@@ -428,7 +431,9 @@ function paymentSubmittedText(b: BookingWithDetails): string {
     `⏰ เวลา: ${esc(timeStr)}`,
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     ...(b.deposit_thb ? [`💵 เงินมัดจำ: ${b.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
+    ...(paymentMethodLabel(b) ? [`💳 ช่องทางชำระเงิน: ${paymentMethodLabel(b)}`] : []),
     ...(note ? [`📝 หมายเหตุ: ${esc(note)}`] : []),
+    ...(b.payment_method === "cash" ? ["รอรับเงินสด แล้วกด “รับเงินสดแล้ว” (ไม่ต้องตรวจสลิป)"] : []),
   ].join("\n");
 }
 
@@ -445,7 +450,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
     if (!booking) return { success: false, error: `Booking not found: ${bookingId}` };
 
     await attachGroupMenus(db, booking);
-    if (kind === "approved") {
+    if (kind === "approved" || kind === "pending") {
       await attachBookingItems(db, booking);
     }
 
@@ -512,7 +517,7 @@ export interface DailySummaryBookingRow {
   table_layout?: string | null;
   equipment_needed?: string | null;
   extra_details?: string | null;
-  items?: { item_name: string; quantity: number }[];
+  items?: { item_code?: string; item_name: string; quantity: number }[];
 }
 
 const THAI_WEEKDAYS_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
@@ -814,22 +819,22 @@ export async function sendTelegramDailyApprovedSummary(
     const approvedTotal = todayMeetings.length + advanceSetups.length;
 
     if (todayMeetings.length > 0) {
-      const itemsByBooking = new Map<string, { item_name: string; quantity: number }[]>();
+      const itemsByBooking = new Map<string, { item_code: string; item_name: string; quantity: number }[]>();
       const chunkSize = 80;
       for (let i = 0; i < todayMeetings.length; i += chunkSize) {
         const ids = todayMeetings.slice(i, i + chunkSize).map((r) => r.id);
         const placeholders = ids.map(() => "?").join(", ");
         const res = await db
           .prepare(
-            `SELECT booking_id, item_name, quantity FROM booking_items
+            `SELECT booking_id, item_code, item_name, quantity FROM booking_items
              WHERE booking_id IN (${placeholders}) ORDER BY rowid ASC`
           )
           .bind(...ids)
-          .all<{ booking_id: string; item_name: string; quantity: number }>();
+          .all<{ booking_id: string; item_code: string; item_name: string; quantity: number }>();
         for (const row of res.results ?? []) {
           const list = itemsByBooking.get(row.booking_id);
-          if (list) list.push({ item_name: row.item_name, quantity: row.quantity });
-          else itemsByBooking.set(row.booking_id, [{ item_name: row.item_name, quantity: row.quantity }]);
+          if (list) list.push({ item_code: row.item_code, item_name: row.item_name, quantity: row.quantity });
+          else itemsByBooking.set(row.booking_id, [{ item_code: row.item_code, item_name: row.item_name, quantity: row.quantity }]);
         }
       }
       for (const meeting of todayMeetings) {
