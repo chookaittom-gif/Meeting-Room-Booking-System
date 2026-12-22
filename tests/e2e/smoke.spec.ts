@@ -36,7 +36,7 @@ function bookingPayload() {
 test("home: page loads with calendar rooms", async ({ page }) => {
   const res = await page.goto("/");
   expect(res?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "แดชบอร์ดแนะนำห้องประชุม" })).toBeVisible();
 });
 
 test("book: form page renders", async ({ page }) => {
@@ -131,6 +131,7 @@ test("admin: approving paid booking warns when bank account is missing", async (
   });
   expect(clearBank.status()).toBe(200);
 
+  await page.getByRole("button", { name: /รายการคำขอ/ }).click();
   const approveBtn = page.getByRole("button", { name: "อนุมัติ", exact: true }).first();
   await expect(approveBtn).toBeVisible();
   await approveBtn.click();
@@ -164,6 +165,7 @@ test("admin: e2e-admin logs in and booking list loads", async ({ page }) => {
   await page.fill('input[autocomplete="current-password"]', E2E_PASS);
   await page.click('button[type="submit"]');
   await page.waitForURL("**/admin", { timeout: 15_000 });
+  await page.getByRole("button", { name: /รายการคำขอ/ }).click();
   await expect(page.getByPlaceholder("ค้นหาชื่อกิจกรรม")).toBeVisible();
 });
 
@@ -182,7 +184,7 @@ test("report: monthly report renders", async ({ page }) => {
 test("mobile 375: home and book have no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "แดชบอร์ดแนะนำห้องประชุม" })).toBeVisible();
   const homeOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
