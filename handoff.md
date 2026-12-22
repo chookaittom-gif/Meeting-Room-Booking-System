@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `56f1047f-be9d-4bfc-afb4-2daa43c3495e` (commit `dff4088`; ไม่มี migration; rollback: `npx wrangler rollback edd78676-d0f1-4621-b3e8-27828eca4d62`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `dae9805b-8dc6-4f17-bef0-08ee8e31be5f` (commit `42bde44`; ไม่มี migration; rollback: `npx wrangler rollback 56f1047f-be9d-4bfc-afb4-2daa43c3495e`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,14 +17,22 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ลิงก์ชำระเงินของการจองหลายวันเปิดไม่ได้ (แก้และ deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — หัวเรื่อง popup จัดการผู้ดูแลบนจอแคบ และปิดงาน
+
+- commit `42bde44`; Worker `dae9805b-8dc6-4f17-bef0-08ee8e31be5f` · ถอยกลับ: `npx wrangler rollback 56f1047f-be9d-4bfc-afb4-2daa43c3495e`
+- ไฟล์: `app/components/AdminUserManagementModal.tsx` (ป้าย Superadmin Only ลงบรรทัดใหม่เมื่อที่ไม่พอ)
+- ตรวจ: typecheck/lint ผ่าน, test 363/363, e2e 16/16, ภาพในเครื่องจอ 320/1280 ผ่าน, production smoke อ่านอย่างเดียวผ่าน
+- ตรวจ production (อ่านอย่างเดียว): ใบจองหลายวันที่อนุมัติ มีค่าใช้จ่าย และยังไม่ชำระ = 0 รายการ จึงไม่ต้องตามผู้จองจากบั๊กลิงก์ชำระเงิน
+- ค้าง (เจ้าของระบบ): จองทดสอบจริง 1 ใบแบบ 2 วัน (อีเมล, LINE/Telegram, แนบสลิป, มือถือจริง); ตรวจเลขบัญชี/QR รับโอนกับการเงิน
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — ลิงก์ชำระเงินของการจองหลายวันเปิดไม่ได้ (แก้และ deploy แล้ว)
 
 - commit `dff4088`; Worker `56f1047f-be9d-4bfc-afb4-2daa43c3495e` · ถอยกลับ: `npx wrangler rollback edd78676-d0f1-4621-b3e8-27828eca4d62`
 - อาการ: การจองหลายวันที่อนุมัติแล้ว เปิด `/pay` ได้ 404 แนบสลิป/กรอกข้อมูลใบเสร็จไม่ได้ (แถววันแรกมี `booking_group_id` = id ตัวเอง แต่การค้นด้วย token กรอง `IS NULL`)
 - ไฟล์: `app/api/payments/[token]/route.ts`, `tests/phase28-gas-bridge-email-payments.test.ts`
 - ตรวจ: typecheck ผ่าน, lint ผ่าน (warning 16), test 363/363, e2e 16/16, probe API/สิทธิ์/flow ในเครื่อง 205/205 ไม่มี 5xx (แก้ไขใบที่รออนุมัติตรวจแค่การปฏิเสธข้อมูลไม่ครบ; การแก้สำเร็จครอบคลุมด้วย unit test เท่านั้น), UI 320/375/1280 ไม่พบ console error หรือ overflow แนวนอน
 - production smoke อ่านอย่างเดียวผ่าน (หน้าเว็บ 200, API ผู้ดูแล 401, token ปลอม 404); smoke พิสูจน์ตัวแก้บนระบบจริงไม่ได้ เพราะไม่ได้ใช้ token ของลูกค้า
-- ค้าง: ตรวจใบจองหลายวันที่อนุมัติแล้วแต่ยังไม่ชำระ (อาจเลยกำหนด 3 วันเพราะเปิดลิงก์ไม่ได้)
+- ตรวจแล้ว: ไม่มีใบจองหลายวันที่อนุมัติแล้วค้างชำระ
 - ข้อสังเกต: `next build` ในเครื่องพังเป็นบางครั้ง (`fetch failed` / `bad port` จาก miniflare) รันซ้ำแล้วผ่าน; modal จัดการผู้ดูแลที่จอ 320px หัวเรื่องตัดเป็น 3 บรรทัด (ไม่ได้แก้)
 - ยังไม่ได้ทดสอบ: กดส่งฟอร์ม `/book` ในเบราว์เซอร์ (สร้างการจองผ่าน API), ส่งอีเมล/LINE/Telegram จริง, อัปโหลดสลิปจริงผ่าน Drive, มือถือเครื่องจริง
 
