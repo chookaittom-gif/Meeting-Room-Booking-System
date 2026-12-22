@@ -79,6 +79,7 @@ interface AdminCalendarPanelProps {
   isProcessingAction: boolean;
   onApprove: (booking: AdminCalendarBooking) => void;
   onReject: (booking: AdminCalendarBooking) => void;
+  onCancel: (booking: AdminCalendarBooking) => void;
   onOpenFullDetails: (booking: AdminCalendarBooking) => void;
   canEdit: (booking: AdminCalendarBooking) => boolean;
   onEdit: (booking: AdminCalendarBooking) => void;
@@ -133,6 +134,7 @@ export function AdminCalendarPanel({
   isProcessingAction,
   onApprove,
   onReject,
+  onCancel,
   onOpenFullDetails,
   canEdit,
   onEdit,
@@ -689,6 +691,16 @@ export function AdminCalendarPanel({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
                   >
                     แก้ไขข้อมูล
+                  </button>
+                )}
+                {canManage && (selected.status === "pending" || selected.status === "approved") && (
+                  <button
+                    type="button"
+                    disabled={isProcessingAction}
+                    onClick={() => onCancel(selected)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
+                  >
+                    ยกเลิกการจอง
                   </button>
                 )}
                 {!canManage ? (

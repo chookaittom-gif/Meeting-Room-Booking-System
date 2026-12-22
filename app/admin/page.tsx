@@ -1128,6 +1128,17 @@ export default function AdminDashboardPage() {
             setRejectingBooking({ ...b, id: b.lead_id });
             setRejectReason("");
           }}
+          onCancel={async (b) => {
+            const ok = await dialog.confirm({
+              title: "ยืนยันการยกเลิกการจอง",
+              message: `ยกเลิก ${baseBookingCode(b.booking_code)} (${b.activity_name}) แล้วเปลี่ยนกลับไม่ได้ ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน)`,
+              tone: "danger",
+              confirmLabel: "ยืนยันยกเลิก",
+            });
+            if (ok) {
+              handleUpdateStatus(b.lead_id, b.status, "cancelled", b.status === "approved" ? "ผู้ดูแลยกเลิกหลังการอนุมัติ" : "ยกเลิกคำขอ");
+            }
+          }}
           onOpenFullDetails={(b) => handleOpenFullDetailsFromCalendar(b)}
           canEdit={canEditBooking}
           onEdit={(b) => handleOpenFullDetailsFromCalendar(b, setEditingBooking)}

@@ -349,6 +349,8 @@ export async function sendBookingReceivedEmail(
     const foodTotal = groupFoodTotal(b);
     const totalDue = bookingGrandTotal(b);
     const deposit = b.deposit_thb ?? 0;
+    // Chosen method, only when there is money to pay
+    const payMethod = totalDue > 0 || deposit > 0 ? (b.payment_method === "cash" ? "เงินสด" : "โอนเงิน") : null;
     const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
 
     const setupTime = formatSetupTime(b);
@@ -490,6 +492,7 @@ export async function sendBookingReceivedEmail(
           </tr>
         </table>
         ${depositBannerHtml}
+        ${payMethod ? `<div style="margin-top:10px;font-size:13px;">ช่องทางชำระเงินที่เลือก: <strong>${payMethod}</strong></div>` : ""}
       </div>
 
       ${
@@ -542,6 +545,7 @@ export async function sendBookingReceivedEmail(
         : b.meeting_type === "internal"
           ? [`สิทธิ์การใช้งานภายในองค์กร: ยกเว้นเงินมัดจำ (0 บาท)`]
           : []),
+      ...(payMethod ? [`ช่องทางชำระเงินที่เลือก: ${payMethod}`] : []),
       ...(foodText ? [``, `[รายละเอียดอาหารและเครื่องดื่มที่เลือก]`, foodText] : []),
       ...(b.invoice_requested
         ? [

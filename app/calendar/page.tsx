@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { verifySessionToken } from "@/lib/auth";
+import { getAdminSession } from "@/lib/admin-session";
 import { CalendarWorkspace } from "@/app/components/CalendarWorkspace";
 
 export const metadata: Metadata = {
@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 
 export default async function CalendarPage() {
   const sessionCookie = (await cookies()).get("admin_session")?.value;
-  const isAdmin = sessionCookie ? (await verifySessionToken(sessionCookie)) !== null : false;
+  // The calendar is public: a session lookup failure must not break it
+  const session = sessionCookie ? await getAdminSession(sessionCookie).catch(() => null) : null;
 
-  return <CalendarWorkspace isAdmin={isAdmin} />;
+  return <CalendarWorkspace role={session?.role ?? null} />;
 }

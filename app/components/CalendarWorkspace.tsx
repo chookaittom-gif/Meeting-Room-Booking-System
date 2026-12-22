@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
+import { CalendarEventActions } from "@/app/components/CalendarEventActions";
 import {
   ChevronLeft,
   ChevronRight,
@@ -104,7 +105,9 @@ function buildBookingUrl(
   return `/book?${params.toString()}`;
 }
 
-export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
+export function CalendarWorkspace({ role }: { role: string | null }) {
+  const isAdmin = role !== null;
+  const eventActionBusy = useRef(false);
   const [todayStr, setTodayStr] = useState<string>(() => getBangkokTodayStr());
   const [nowMin, setNowMin] = useState<number>(() => getBangkokNowMinutes());
   const [anchorDate, setAnchorDate] = useState<string>(() => getBangkokTodayStr());
@@ -188,7 +191,7 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
   // Escape key closes top-most overlay
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || eventActionBusy.current) return;
       if (selectedEvent) {
         setSelectedEvent(null);
       } else if (freeDrawer) {
@@ -1604,7 +1607,7 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
           onClick={() => setSelectedEvent(null)}
         >
           <div
-            className="bg-white rounded-2xl max-w-md w-full border border-[#e4e2ea] shadow-[0_25px_60px_rgba(0,0,0,0.18)] overflow-hidden"
+            className="bg-white rounded-2xl max-w-md w-full max-h-[92vh] border border-[#e4e2ea] shadow-[0_25px_60px_rgba(0,0,0,0.18)] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div
@@ -1692,6 +1695,18 @@ export function CalendarWorkspace({ isAdmin }: { isAdmin: boolean }) {
             </div>
 
             <div className="p-4 bg-[#faf9fd] border-t border-[#e4e2ea] flex flex-wrap items-center justify-end gap-2">
+              <CalendarEventActions
+                key={selectedEvent.id}
+                event={selectedEvent}
+                role={role}
+                onBusyChange={(busy) => {
+                  eventActionBusy.current = busy;
+                }}
+                onChanged={() => {
+                  setSelectedEvent(null);
+                  void fetchEvents();
+                }}
+              />
               {isAdmin && (
                 <Link
                   href={`/admin?code=${encodeURIComponent(baseBookingCode(selectedEvent.booking_code))}`}

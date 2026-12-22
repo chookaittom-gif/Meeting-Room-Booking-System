@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic } from '../lib/booking-service';
-import { sendBookingApprovedEmail } from '../lib/email-service';
+import { sendBookingApprovedEmail, sendBookingReceivedEmail } from '../lib/email-service';
 import { pendingText, approvedText } from '../lib/telegram-service';
 import { buildLinePendingFlexMessage, buildLineFlexMessage } from '../lib/line-service';
 import { BookingWithDetails } from '../lib/line-service';
@@ -37,6 +37,13 @@ describe('Phase 35: payment method in approval email and chat messages', () => {
 
     await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('payment_bank_info', ?, 0)").bind(JSON.stringify({ bank_name: 'ธนาคารกรุงไทย', account_number: '000-1-23456-7' })).run();
     const { booking } = await createBookingAtomic(db, payload(method));
+    await sendBookingReceivedEmail(db, booking.id);
+    const received = sent.find((c) => c.action === 'send_email');
+    const chosen = `${method === 'cash' ? 'เงินสด' : 'โอนเงิน'}`;
+    expect(received.htmlBody).toContain(`ช่องทางชำระเงินที่เลือก: <strong>${chosen}</strong>`);
+    expect(received.textBody).toContain(`ช่องทางชำระเงินที่เลือก: ${chosen}`);
+    sent.length = 0;
+
     await sendBookingApprovedEmail(db, booking.id);
     const mail = sent.find((c) => c.action === 'send_email');
     for (const body of [mail.htmlBody, mail.textBody]) {
