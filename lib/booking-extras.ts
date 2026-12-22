@@ -120,16 +120,16 @@ export function formatFoodAudience(b: ExtraSource): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-/**
- * Label/value pairs for group notifications (LINE / Telegram).
- * Deliberately excludes email, address and tax ID: group chats are seen by many people.
- */
 /** Chosen payment method, only when there is money to pay. */
 export function paymentMethodLabel(b: ExtraSource): string | null {
   const due = b.room_fee_thb || b.total_price_thb || b.group_food_total_thb || b.deposit_thb;
   return due ? (b.payment_method === "cash" ? "เงินสด" : "โอนเงิน") : null;
 }
 
+/**
+ * Label/value pairs for group notifications (LINE / Telegram).
+ * Deliberately excludes email, address and tax ID: group chats are seen by many people.
+ */
 export function notificationExtras(b: ExtraSource): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const setup = formatSetupTime(b);

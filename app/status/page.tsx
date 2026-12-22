@@ -244,9 +244,9 @@ function BookingStatus() {
       </form>
 
       {result && view && (
-        <section aria-live="polite" className="bg-white/90 rounded-3xl border border-white/80 p-5 sm:p-6 space-y-4 shadow-[0_16px_48px_rgba(88,44,131,0.06)]">
+        <section aria-live="polite" className={`bg-white/90 rounded-3xl border p-5 sm:p-6 space-y-4 ${cancelMode ? "border-rose-200 shadow-[0_16px_48px_rgba(225,29,72,0.08)]" : "border-white/80 shadow-[0_16px_48px_rgba(88,44,131,0.06)]"}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6e2ea]">
-            <span className="font-mono font-bold text-base text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-3 py-1 rounded-xl break-all">
+            <span className={`font-mono font-bold text-base border px-3 py-1 rounded-xl break-all ${cancelMode ? "text-rose-800 bg-rose-50 border-rose-200" : "text-[#582c83] bg-[#f5f0fa] border-[#582c83]/15"}`}>
               {result.booking_code}
             </span>
             <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -329,7 +329,7 @@ function BookingStatus() {
             <p><strong className="text-[#1e1e24]">ห้อง:</strong> {getRoomName(result.room_id)}</p>
             <p>
               <strong className="text-[#1e1e24]">วัน-เวลา:</strong>{" "}
-              <span className="text-[#582c83] font-semibold">
+              <span className={`font-semibold ${cancelMode ? "text-rose-800" : "text-[#582c83]"}`}>
                 {formatThaiEpochDate(result.starts_at)}
                 {days > 1 ? ` – ${formatThaiEpochDate(result.starts_at + (days - 1) * 86400)} (${days} วัน)` : ""}{" "}
                 ({formatThaiEpochTime(result.starts_at)} – {formatThaiEpochTime(result.ends_at)}{days > 1 ? " ทุกวัน" : ""})
@@ -356,7 +356,7 @@ function BookingStatus() {
               )}
               <p className="pt-1 border-t border-dashed border-[#e6e2ea]">
                 <strong className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</strong>{" "}
-                <span className="text-[#582c83] font-black">{result.grand_total_thb.toLocaleString()} บาท</span>
+                <span className={`font-black ${cancelMode ? "text-rose-800" : "text-[#582c83]"}`}>{result.grand_total_thb.toLocaleString()} บาท</span>
               </p>
             </div>
           </div>
@@ -367,7 +367,7 @@ function BookingStatus() {
 
       <p className="text-xs text-[#595963] text-center">
         หากต้องการแก้ไข หรือยกเลิกเองไม่ได้ กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิง ·{" "}
-        <Link href="/" className="underline text-[#582c83] font-semibold relative before:absolute before:-inset-3.5 before:content-['']">กลับหน้าหลัก</Link>
+        <Link href="/" className={`underline ${cancelMode ? "text-rose-800" : "text-[#582c83]"} font-semibold relative before:absolute before:-inset-3.5 before:content-['']`}>กลับหน้าหลัก</Link>
       </p>
     </div>
   );

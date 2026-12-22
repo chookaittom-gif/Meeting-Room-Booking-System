@@ -482,13 +482,14 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     }));
 
     try {
-      for (let i = 0; i < 2; i++) {
+      // The first submit asks for no receipt: it must stay quiet
+      for (const wants_invoice of [false, true, true]) {
         const res = await paymentPOST(
           new NextRequest(`http://localhost:3000/api/payments/${token}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              wants_invoice: true,
+              wants_invoice,
               invoice_name: 'บริษัท ทดสอบ จำกัด',
               invoice_address: '123 ถนนทดสอบ',
               invoice_tax_id: TAX_ID,

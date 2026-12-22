@@ -205,7 +205,7 @@ export default function BookingDetailModal({
   const approve = async () => {
     const b = selectedBookingDetails;
     let bankWarning = "";
-    if (bookingHasPaymentDue(b) && isSuper) {
+    if (bookingHasPaymentDue(b) && b.payment_method !== "cash" && isSuper) {
       setIsProcessingAction(true);
       try {
         const res = await fetch("/api/admin/email-settings");
@@ -928,7 +928,7 @@ export default function BookingDetailModal({
                 </form>
               )}
               {isSuper && status === "approved" && paid && (
-                <p className="text-xs font-semibold text-amber-800">ไม่อนุมัติไม่ได้ เพราะมีการแนบสลิปหรือรับชำระเงินแล้ว</p>
+                <p className="text-xs font-semibold text-amber-800">ไม่อนุมัติไม่ได้ เพราะ{selectedBookingDetails.payment_method === "cash" ? "รับชำระเงินแล้ว" : "มีการแนบสลิปหรือรับชำระเงินแล้ว"}</p>
               )}
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2">
                 {canManage && canEditBooking(selectedBookingDetails) && (
