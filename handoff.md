@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `6ea99ed1-2d6e-449d-8cdf-fea9240944ff` (commit `4165371`; ไม่มี migration; rollback: `npx wrangler rollback cd6997cb-a7bc-4ca7-a53b-8285e2265048`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `851ded30-cbe9-4f7b-8bf2-8bad29ba57f7` (commit `5a9b794`; ไม่มี migration; rollback: `npx wrangler rollback 6ea99ed1-2d6e-449d-8cdf-fea9240944ff`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — จัดการการจองจากทุกปฏิทิน
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — คืนปุ่มทางลัด "ไปหน้าผู้ดูแล" ใน popup ปฏิทิน
+
+- commit `5a9b794`; Worker `851ded30-cbe9-4f7b-8bf2-8bad29ba57f7` · ถอยกลับ: `npx wrangler rollback 6ea99ed1-2d6e-449d-8cdf-fea9240944ff`
+- `f283784` ลบลิงก์เดิมใน popup ของ `/calendar` ออก; คืนใน popup หน้าแรกและ `/calendar` สำหรับ superadmin/admin/staff (`/admin?code=...`) ไม่แสดงแก่ผู้ที่ไม่ล็อกอินและใน popup ของ `/admin`
+- ไฟล์: `app/components/BookingDetailModal.tsx`, `app/components/EventDetailModal.tsx`
+- ตรวจ: typecheck/lint ผ่าน, test 358/358, e2e 16/16; localhost superadmin/staff/ไม่ล็อกอิน ผ่าน; production smoke ผ่าน (หน้าเว็บ 200, API ผู้ดูแล 401, พบข้อความปุ่มในไฟล์ที่เสิร์ฟ; ไม่ได้ล็อกอินบน production)
+- ค้าง: ทดสอบอีเมลจริง (รออนุมัติ/อนุมัติ) บนเวอร์ชันปัจจุบัน **NOT RUN** — ผู้ใช้ขอข้ามไว้ก่อน
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — จัดการการจองจากทุกปฏิทิน
 
 - commit `f283784`, `4165371`; Worker `6ea99ed1-2d6e-449d-8cdf-fea9240944ff`
 - popup เดียวกันใช้ที่หน้าแรก, `/calendar`, ปฏิทินใน `/admin` (`EventDetailModal`, `BookingDetailModal`, `BookerCancel`; ลบ `CalendarEventActions`)
