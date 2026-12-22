@@ -244,6 +244,9 @@ describe('Phase 31: 7 policy & feature updates', () => {
     const mockText = tgCalls[0].body.text as string;
     expect(mockText).toContain('🧪');
     expect(mockText).toContain('BK-MOCK-001');
+    expect(mockText).toContain('💰 ได้รับมัดจำแล้ว');
+    expect(mockText).toContain('💰 ยังไม่ชำระ');
+    if (process.env.PRINT_SUMMARY) process.stdout.write(mockText + '\n');
     expect(mockText).toContain('code=BK-MOCK-001&amp;open=1');
     expect(mockText).toContain('โต๊ะ:');
     expect(mockText).toContain('โสต:');
@@ -379,6 +382,28 @@ describe('Phase 31: 7 policy & feature updates', () => {
     }
   });
 
+  it('31.3d: a later day of a multi-day booking shows the payment status stored on day 1', async () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const tgCalls: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      tgCalls.push(JSON.parse(String(init?.body ?? '{}')));
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+    }));
+    await saveTelegramConfig(db, '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', '-100999888', 'bot', KEY);
+    const day = (offset: number) => createBookingAtomic(db, payload({
+      room_id: 'floor2', activity_name: 'อบรมสองวัน', starts_at: tomorrowNine + offset * DAY, ends_at: tomorrowNine + offset * DAY + 3 * H,
+    }));
+    const { booking: lead } = await day(0);
+    const { booking: second } = await day(1);
+    await db.prepare(`UPDATE bookings SET status = 'approved', booking_group_id = ?, days_total = 2 WHERE id IN (?, ?)`).bind(lead.id, lead.id, second.id).run();
+    await db.prepare(`UPDATE bookings SET day_index = 2 WHERE id = ?`).bind(second.id).run();
+    await db.prepare(`UPDATE bookings SET payment_status = 'verified', deposit_thb = 5000 WHERE id = ?`).bind(lead.id).run();
+
+    await sendTelegramDailyApprovedSummary(db, new Date((tomorrowNine + DAY - 4 * H) * 1000), KEY);
+    expect(tgCalls[0].text).toContain('(วันที่ 2/2)');
+    expect(tgCalls[0].text).toContain('💰 ได้รับมัดจำแล้ว');
+  });
+
   it('31.3c: daily summary shows ops details & deep links for today, omits optional empties, hides catering on advance setup', async () => {
     const KEY = '0123456789abcdef0123456789abcdef';
     process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
@@ -482,7 +507,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(fullBlock).toContain('🍽️ อาหาร: อาหารว่างรอบเช้า (22 ชุด)');
     expect(fullBlock).toContain('☕ เสิร์ฟ: เช้า 10:00 น.');
     expect(fullBlock).toContain('🥗 พิเศษ: ฮาลาล 2, แพ้อาหาร 1 • แพ้ถั่ว');
-    expect(fullBlock).toContain(`<a href="https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=${new Date((tomorrowNine + 7 * H) * 1000).toISOString().slice(0, 10)}&amp;code=${fullB.booking_code}&amp;open=1">${fullB.booking_code}</a>`);
+    expect(fullBlock).toContain(`<a href="https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=${new Date((tomorrowNine + 7 * H) * 1000).toISOString().slice(0, 10)}&amp;code=${fullB.booking_code}&amp;open=1">${fullB.booking_code} ดูในปฏิทิน</a>`);
 
     // Minimal block omits empty optional lines
     expect(minBlock).toContain('🪑 โต๊ะ:');

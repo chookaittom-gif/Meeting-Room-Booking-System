@@ -619,7 +619,7 @@ function formatDailySummaryBlock(
     ...snackLine,
     ...dietLine,
     ...audienceLine,
-    `   🔖 <a href="${esc(calendarBookingUrl(epochToBangkokDateStr(b.starts_at), b.booking_code))}">${esc(b.booking_code)}</a> ดูในปฏิทิน`,
+    `   🔖 <a href="${esc(calendarBookingUrl(epochToBangkokDateStr(b.starts_at), b.booking_code))}">${esc(b.booking_code)} ดูในปฏิทิน</a>`,
   ].join("\n");
 }
 
@@ -760,6 +760,9 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
       equipment_needed: JSON.stringify({ items: ["ไมค์ตั้งโต๊ะ", "จอโปรเจคเตอร์"] }),
       extra_details: JSON.stringify({ snack_times: { morning: "10:00" } }),
       items: [{ item_name: "อาหารว่างรอบเช้า", quantity: 25 }],
+      payment_status: "verified",
+      deposit_thb: 7500,
+      group_due: 17750,
     },
     {
       id: "mock-2",
@@ -786,6 +789,8 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
         { item_name: "อาหารว่างรอบบ่าย", quantity: 320 },
         { item_name: "อาหารกลางวันบุฟเฟ่ต์", quantity: 320 },
       ],
+      payment_status: "unpaid",
+      group_due: 35000,
     },
   ];
 }
