@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `6162c8b7-8466-4a2c-b89f-107b1f18dbdc` (commit `010f1d7`; ไม่มี migration; rollback: `npx wrangler rollback b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `a0dd43fb-14e3-4202-a8f8-639db3679c3b` (commit `87ce1c0`; ไม่มี migration; rollback: `npx wrangler rollback 6162c8b7-8466-4a2c-b89f-107b1f18dbdc`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ผล code review: หมายเหตุหน้าแนบสลิปและการยืนยันซ้ำ (deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ข้อความสถานะของรายการมัดจำ (deploy แล้ว)
+
+- commit `87ce1c0`; Worker `a0dd43fb-14e3-4202-a8f8-639db3679c3b` · ถอยกลับ: `npx wrangler rollback 6162c8b7-8466-4a2c-b89f-107b1f18dbdc`
+- หน้าเช็กสถานะ: รายการมัดจำที่ยืนยันแล้วขึ้น "ได้รับเงินมัดจำแล้ว การจองสมบูรณ์" (ปิดข้อค้างเรื่องข้อความใต้ป้ายจากรอบ code review)
+- ไฟล์: `app/status/page.tsx`
+- ตรวจ: typecheck/lint ผ่าน, test 371/371, ลองหน้าจริงบน localhost, production smoke `/`, `/status`, `/pay`, `/admin` = 200
+- ค้างไว้: แจ้งเตือนที่ส่งไม่สำเร็จไม่มีการส่งซ้ำ; ยังไม่ได้ยืนยันการส่งอีเมล/LINE/Telegram จริงบน production
+
+---
+
+## ✅ (22 ธันวาคม 2569) — ผล code review: หมายเหตุหน้าแนบสลิปและการยืนยันซ้ำ (deploy แล้ว)
 
 - commit `010f1d7`; Worker `6162c8b7-8466-4a2c-b89f-107b1f18dbdc` · ถอยกลับ: `npx wrangler rollback b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6`
 - หน้า `/pay` ไม่เติมเหตุผลของแอดมินลงช่องหมายเหตุผู้จองเมื่อสถานะขอสลิปใหม่ และแสดงเหตุผลเป็นข้อความแยก
