@@ -256,7 +256,7 @@ export function AdminUserManagementModal({
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-black text-lg text-[#1e1e24] flex items-center gap-2">
+              <h2 className="font-black text-lg text-[#1e1e24] flex flex-wrap items-center gap-x-2">
                 จัดการผู้ดูแลระบบ
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/20">
                   Superadmin Only
