@@ -174,7 +174,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     expect(pendingButtons[1].action).toEqual({
       type: 'uri',
       label: 'ดูปฏิทินวันงาน',
-      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04&code=BK-203003-ABCD&openExternalBrowser=1',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04&code=BK-203003-ABCD&open=1&openExternalBrowser=1',
     });
 
     const approved = buildLineFlexMessage(base()) as any;
@@ -183,7 +183,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
     expect(approvedButtons[0].action).toEqual({
       type: 'uri',
       label: 'ดูปฏิทินวันงาน',
-      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04&code=BK-203003-ABCD&openExternalBrowser=1',
+      uri: 'https://meeting-room-booking-system.chookait-tom.workers.dev/calendar?date=2030-03-04&code=BK-203003-ABCD&open=1&openExternalBrowser=1',
     });
     expect(approvedButtons[1].action).toEqual({
       type: 'uri',

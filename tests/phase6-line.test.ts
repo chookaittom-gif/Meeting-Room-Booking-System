@@ -94,7 +94,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(jsonStr).not.toContain('LINE ID');
     const expectedDate = epochToBangkokDateStr(startEpoch);
     expect(jsonStr).toContain('ดูปฏิทินวันงาน');
-    expect(jsonStr).toContain(`/calendar?date=${expectedDate}&code=BK-202610-TEST&openExternalBrowser=1`);
+    expect(jsonStr).toContain(`/calendar?date=${expectedDate}&code=BK-202610-TEST&open=1&openExternalBrowser=1`);
     expect(jsonStr).toContain('ดูรายละเอียด (ผู้ดูแล)');
     expect(jsonStr).toContain('/admin?code=BK-202610-TEST&openExternalBrowser=1');
     expect(jsonStr).toContain('มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง');

@@ -171,10 +171,10 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     const pk = pendingKeyboard('BK-202611-A1B2', '2026-11-15').inline_keyboard;
     expect(pk).toHaveLength(2);
     expect(pk[0][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
-    expect(pk[1][0].url.endsWith('/calendar?date=2026-11-15&code=BK-202611-A1B2')).toBe(true);
+    expect(pk[1][0].url.endsWith('/calendar?date=2026-11-15&code=BK-202611-A1B2&open=1')).toBe(true);
     const ak = approvedKeyboard('BK-202611-A1B2', '2026-11-15').inline_keyboard;
     expect(ak).toHaveLength(2);
-    expect(ak[0][0].url.endsWith('/calendar?date=2026-11-15&code=BK-202611-A1B2')).toBe(true);
+    expect(ak[0][0].url.endsWith('/calendar?date=2026-11-15&code=BK-202611-A1B2&open=1')).toBe(true);
     expect(ak[1][0].url.endsWith('/admin?code=BK-202611-A1B2')).toBe(true);
     const dk = approvedKeyboard(undefined, '2026-11-15').inline_keyboard;
     expect(dk).toHaveLength(1);

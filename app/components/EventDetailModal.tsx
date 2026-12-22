@@ -2,8 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { X, MapPin, Tag, Clock, Loader2, ExternalLink } from "lucide-react";
+import { X, MapPin, Tag, Clock, Loader2 } from "lucide-react";
 import { baseBookingCode, getRoomName, type BookingStatus } from "@/lib/types";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { getRoomColor } from "@/lib/calendar-rooms";
@@ -76,7 +75,8 @@ export function EventDetailModal({
 
   const adminHref = `/admin?code=${encodeURIComponent(code)}`;
 
-  if (managing) {
+  // Staff get the same popup: BookingDetailModal hides every action from them
+  if (managing || role === "staff") {
     return <BookingDetailModal key={code} code={code} role={role} adminHref={adminHref} onClose={onClose} onChanged={onChanged} />;
   }
 
@@ -169,13 +169,6 @@ export function EventDetailModal({
                 busy.current = b;
               }}
             />
-          )}
-
-          {role === "staff" && (
-            <Link href={adminHref} className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white font-bold text-xs touch-target transition-colors">
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              ไปรายการคำขอ
-            </Link>
           )}
 
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-800 leading-relaxed">

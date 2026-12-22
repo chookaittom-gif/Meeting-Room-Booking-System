@@ -10,7 +10,10 @@ export function adminBookingUrl(code: string, external = false): string {
 
 export function calendarBookingUrl(dateStr: string, code?: string, external = false): string {
   const params = new URLSearchParams({ date: dateStr });
-  if (code) params.set("code", code);
+  if (code) {
+    params.set("code", code);
+    params.set("open", "1"); // open the booking's detail straight from the chat link
+  }
   if (external) params.set("openExternalBrowser", "1");
   return `${SITE_URL}/calendar?${params.toString()}`;
 }

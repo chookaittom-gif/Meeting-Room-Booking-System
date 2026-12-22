@@ -21,8 +21,7 @@ import {
   formatFoodAudience,
   paymentMethodLabel,
   formatOnlineMeeting,
-  onlineMeetingUrl,
-} from "./booking-extras";
+  onlineMeetingUrl, verifiedPaymentLabel } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
@@ -526,6 +525,24 @@ export interface DailySummaryBookingRow {
   equipment_needed?: string | null;
   extra_details?: string | null;
   items?: { item_code?: string; item_name: string; quantity: number }[];
+  payment_status?: string | null;
+  payment_method?: string | null;
+  deposit_thb?: number | null;
+  group_due?: number | null;
+}
+
+/** Keeps the daily summary short; the rest is read in the calendar. */
+function clipForSummary(text: string, max = 100): string {
+  return text.length > max ? `${text.slice(0, max).trimEnd()}… ดูต่อในปฏิทิน` : text;
+}
+
+function summaryPaymentLabel(b: DailySummaryBookingRow): string | null {
+  if (b.group_due === undefined) return null;
+  if (b.payment_status === "verified") return verifiedPaymentLabel(b.deposit_thb ?? 0, "ชำระแล้ว");
+  if (b.payment_status === "submitted") return "รอตรวจสลิป";
+  if (b.payment_status === "rejected") return "ขอสลิปใหม่";
+  if (!b.group_due) return "ไม่มีค่าใช้จ่าย";
+  return b.payment_method === "cash" ? "ยังไม่ชำระ (เงินสด)" : "ยังไม่ชำระ";
 }
 
 const THAI_WEEKDAYS_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
@@ -561,41 +578,39 @@ function formatDailySummaryBlock(
   const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
   const dayTag =
     b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
-  const orgLine = b.organization_name?.trim()
-    ? [`   🏛️ หน่วยงาน: ${esc(b.organization_name.trim())}`]
-    : [];
+  const org = b.organization_name?.trim() ? ` (${esc(b.organization_name.trim())})` : "";
+  const room = esc(ROOM_NAMES[b.room_id] || b.room_id);
+  const payment = summaryPaymentLabel(b);
   const headerLine = isAdvanceSetup
-    ? `<b>${idx + 1}. 🔧 ${esc(formatThaiEpochTime(b.setup_starts_at!))}</b> (จัดเตรียมสำหรับ ${esc(formatThaiEpochDate(b.starts_at, true))} ${esc(startClock)}–${esc(endClock)})`
-    : `<b>${idx + 1}. ⏰ ${esc(`${startClock} – ${endClock}`)}</b>${esc(dayTag)}`;
+    ? `<b>${idx + 1}. 🔧 ${esc(formatThaiEpochTime(b.setup_starts_at!))}</b> | ${room} (จัดเตรียมสำหรับ ${esc(formatThaiEpochDate(b.starts_at, true))} ${esc(startClock)}–${esc(endClock)})`
+    : `<b>${idx + 1}. ⏰ ${esc(`${startClock} – ${endClock}`)}</b> | ${room}${esc(dayTag)}`;
   const setupLine =
     !isAdvanceSetup && b.setup_starts_at
       ? [`   🔧 เข้าจัดเตรียม: ${esc(formatThaiEpochTime(b.setup_starts_at))}`]
       : [];
   const layoutLine = b.table_layout?.trim()
-    ? [`   🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`]
+    ? [`   🪑 โต๊ะ: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`]
     : [];
-  const eq = parseEquipment(b, 200);
-  const equipmentLine = eq !== "ไม่ได้ระบุ" ? [`   🎤 อุปกรณ์: ${esc(eq)}`] : [];
+  const eq = parseEquipment(b, Number.MAX_SAFE_INTEGER);
+  const equipmentLine = eq !== "ไม่ได้ระบุ" ? [`   🎤 โสต: ${esc(clipForSummary(eq))}`] : [];
   const online = onlineMeetingUrl(b) ? formatOnlineMeeting(b) : null;
-  const onlineLine = online ? [`   💻 ประชุมออนไลน์: ${esc(online)}`] : [];
+  const onlineLine = online ? [`   💻 ออนไลน์: ${esc(online)}`] : [];
   const cateringLine =
     !isAdvanceSetup && b.items && b.items.length > 0
-      ? [`   🍽️ อาหาร/เครื่องดื่ม: ${esc(formatCateringText({ items: b.items }, 250))}`]
+      ? [`   🍽️ อาหาร: ${esc(clipForSummary(formatCateringText({ items: b.items }, Number.MAX_SAFE_INTEGER)))}`]
       : [];
   const snack = !isAdvanceSetup ? formatSnackTimes(b) : null;
-  const snackLine = snack ? [`   ☕ เสิร์ฟอาหารว่าง: ${esc(snack)}`] : [];
+  const snackLine = snack ? [`   ☕ เสิร์ฟ: ${esc(snack)}`] : [];
   const diet = !isAdvanceSetup ? formatDietSummary(b) : null;
-  const dietLine = diet ? [`   🥗 อาหารพิเศษ: ${esc(diet)}`] : [];
+  const dietLine = diet ? [`   🥗 พิเศษ: ${esc(diet)}`] : [];
   const audience = !isAdvanceSetup ? formatFoodAudience(b) : null;
   const audienceLine = audience ? [`   👥 จัดอาหารให้: ${esc(audience)}`] : [];
 
   return [
     headerLine,
-    `   🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
-    `   📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
-    ...orgLine,
-    `   👤 ผู้ประสานงาน: ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
-    `   👥 ผู้เข้าร่วม: ${totalPeople} คน`,
+    `   📌 <b>${esc(b.activity_name)}</b>${org}`,
+    `   👤 ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
+    `   👥 ${totalPeople} คน${payment ? ` | 💰 ${payment}` : ""}`,
     ...setupLine,
     ...layoutLine,
     ...equipmentLine,
@@ -604,7 +619,7 @@ function formatDailySummaryBlock(
     ...snackLine,
     ...dietLine,
     ...audienceLine,
-    `   🔖 รหัส: <a href="${esc(adminBookingUrl(b.booking_code))}">${esc(b.booking_code)}</a>`,
+    `   🔖 <a href="${esc(calendarBookingUrl(epochToBangkokDateStr(b.starts_at), b.booking_code))}">${esc(b.booking_code)}</a> ดูในปฏิทิน`,
   ].join("\n");
 }
 
@@ -790,17 +805,22 @@ export async function sendTelegramDailyApprovedSummary(
     const [{ results }, pendingRow] = await Promise.all([
       db
         .prepare(
-          `SELECT id, booking_code, room_id, activity_name, organization_name,
-                  coordinator_name, coordinator_phone, attendees_count, staff_count,
-                  starts_at, ends_at, setup_starts_at, day_index, days_total,
-                  table_layout, equipment_needed, extra_details
-           FROM bookings
-           WHERE status = 'approved'
+          // Payment is stored on the lead (day-1) row of a multi-day booking
+          `SELECT b.id, b.booking_code, b.room_id, b.activity_name, b.organization_name,
+                  b.coordinator_name, b.coordinator_phone, b.attendees_count, b.staff_count,
+                  b.starts_at, b.ends_at, b.setup_starts_at, b.day_index, b.days_total,
+                  b.table_layout, b.equipment_needed, b.extra_details,
+                  l.payment_status, l.payment_method, l.deposit_thb,
+                  (SELECT COALESCE(SUM(g.room_fee_thb), 0) + COALESCE(SUM(g.total_price_thb), 0) + COALESCE(MAX(g.deposit_thb), 0)
+                     FROM bookings g WHERE g.id = l.id OR g.booking_group_id = l.id) AS group_due
+           FROM bookings b
+           JOIN bookings l ON l.id = COALESCE(b.booking_group_id, b.id)
+           WHERE b.status = 'approved'
              AND (
-               (starts_at >= ? AND starts_at <= ?)
-               OR (setup_starts_at IS NOT NULL AND setup_starts_at >= ? AND setup_starts_at <= ?)
+               (b.starts_at >= ? AND b.starts_at <= ?)
+               OR (b.setup_starts_at IS NOT NULL AND b.setup_starts_at >= ? AND b.setup_starts_at <= ?)
              )
-           ORDER BY starts_at ASC`
+           ORDER BY b.starts_at ASC`
         )
         .bind(startSec, endSec, startSec, endSec)
         .all<DailySummaryBookingRow>(),
