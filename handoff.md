@@ -8,12 +8,24 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `43e502a0-aeb8-4106-bffd-8c4e125fa712` (commit `803530b`, deploy ด้วย `npm run deploy`; migration `0025` รันบน remote แล้ว; rollback: `npx wrangler rollback 7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `cd6997cb-a7bc-4ca7-a53b-8285e2265048` (commit `cd03db4`; ไม่มี migration; rollback: `npx wrangler rollback 43e502a0-aeb8-4106-bffd-8c4e125fa712`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
   - Database ID: `62750b8e-5aef-4c94-af6f-e5d9a71f7d28`
   - Binding: `DB`
+
+---
+
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — จัดการ/ยกเลิกการจองจากหน้าปฏิทิน และช่องทางชำระเงินในอีเมลฉบับแรก
+
+- `/calendar` popup: ผู้จองยกเลิกเองด้วยเบอร์ 4 ตัวท้าย; admin/superadmin อนุมัติ ไม่อนุมัติ ยกเลิก แก้ไข (admin แก้ใบที่อนุมัติแล้วไม่ได้); staff ดูอย่างเดียว
+- ปฏิทินผู้ดูแลเพิ่มปุ่มยกเลิก; อีเมลรับคำขอแสดงช่องทางชำระเงินเมื่อมีค่าใช้จ่าย
+- ไฟล์: `app/components/CalendarEventActions.tsx` (ใหม่), `CalendarWorkspace.tsx`, `AdminCalendarPanel.tsx`, `app/calendar/page.tsx`, `app/admin/page.tsx`, `lib/email-service.ts`, `tests/phase35-notify-payment-method.test.ts`
+- ตรวจ: typecheck PASS, lint PASS, test 353/353; localhost ทดสอบ superadmin/admin/staff/ผู้จอง รวมใบหลายวัน PASS; production smoke PASS (audit ไม่ล็อกอิน 401)
+- Commit `cd03db4` · Worker `cd6997cb-a7bc-4ca7-a53b-8285e2265048` · ถอยกลับ: `npx wrangler rollback 43e502a0-aeb8-4106-bffd-8c4e125fa712`
+- ค้าง: ทดสอบอีเมล 2 รอบบนระบบจริง
+- หน้าแรกใช้ `PublicCalendar` แยกต่างหาก ไม่ได้เพิ่มปุ่ม
 
 ---
 
