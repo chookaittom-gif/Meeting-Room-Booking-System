@@ -485,7 +485,7 @@ function PayPageContent() {
                 id="payment-note"
                 type="text"
                 maxLength={500}
-                placeholder={booking.payment_method === "cash" ? "" : "เช่น โอนจากบัญชี xxx เวลา 10:15 น. (เงินมัดจำ)"}
+                placeholder={booking.payment_method === "cash" ? "" : `เช่น โอนจากบัญชี xxx เวลา 10:15 น.${booking.deposit_thb > 0 ? " (เงินมัดจำ)" : ""}`}
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
                 className={INPUT_CLS}
