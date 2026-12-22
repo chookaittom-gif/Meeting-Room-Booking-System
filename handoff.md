@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6` (commit `a82e283`; ไม่มี migration; rollback: `npx wrangler rollback e1501e20-8ddf-4093-afe3-1e633f3a118c`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `6162c8b7-8466-4a2c-b89f-107b1f18dbdc` (commit `010f1d7`; ไม่มี migration; rollback: `npx wrangler rollback b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ล้างเหตุผลขอสลิปใหม่เมื่อยืนยันรับเงิน (deploy แล้ว)
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ผล code review: หมายเหตุหน้าแนบสลิปและการยืนยันซ้ำ (deploy แล้ว)
+
+- commit `010f1d7`; Worker `6162c8b7-8466-4a2c-b89f-107b1f18dbdc` · ถอยกลับ: `npx wrangler rollback b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6`
+- หน้า `/pay` ไม่เติมเหตุผลของแอดมินลงช่องหมายเหตุผู้จองเมื่อสถานะขอสลิปใหม่ และแสดงเหตุผลเป็นข้อความแยก
+- ยืนยันซ้ำรายการที่ verified แล้ว API ตอบหมายเหตุและเวลาที่บันทึกไว้จริง (รูปแบบ response เดิม)
+- ไฟล์: `app/pay/page.tsx`, `app/api/admin/bookings/[id]/payment/route.ts`, `tests/phase37-payment-verified-notify.test.ts`
+- ตรวจ: typecheck/lint ผ่าน, test 371/371, ลองหน้า `/pay` บน localhost, production smoke `/`, `/pay`, `/status`, `/admin` = 200, PATCH ไม่มี session = 401; ไม่ได้ทดสอบครบสาย ขอสลิปใหม่ → ส่งสลิป → ยืนยัน
+- ยังไม่แก้: ข้อความใต้ป้ายมัดจำใน `/status` ยังบอก "ยืนยันรับชำระเงินเรียบร้อยแล้ว"; แจ้งเตือนที่ส่งไม่สำเร็จไม่มีการส่งซ้ำ; ข้อมูลเดิมที่เหตุผลถูกคัดลอกเป็นหมายเหตุผู้จองไม่ได้แก้ย้อนหลัง
+
+---
+
+## ✅ (22 ธันวาคม 2569) — ล้างเหตุผลขอสลิปใหม่เมื่อยืนยันรับเงิน (deploy แล้ว)
 
 - commit `a82e283`; Worker `b3e03aa2-f63c-40a5-a9d5-b2dd5af8f4b6` · ถอยกลับ: `npx wrangler rollback e1501e20-8ddf-4093-afe3-1e633f3a118c`
 - ยืนยันรับเงินจากสถานะขอสลิปใหม่โดยไม่กรอกหมายเหตุ จะล้างเหตุผลเดิม; หมายเหตุใหม่ของแอดมินและหมายเหตุของผู้จองยังอยู่
