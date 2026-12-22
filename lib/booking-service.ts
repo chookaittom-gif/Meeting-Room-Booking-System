@@ -1153,6 +1153,7 @@ export async function updatePendingBooking(
   let detailedItems: DetailedItem[] = [];
   let foodTotal = lead.total_price_thb ?? 0;
   let updateExtraDetails = false;
+  let dietCleared = false;
   let nextExtraDetails: string | null = null;
   if (updateItems) {
     const rawItems = payload.items;
@@ -1194,6 +1195,18 @@ export async function updatePendingBooking(
         parsedExtra = null;
       }
       const diet = parsedExtra?.diet;
+      // Drop the audience of a meal that was removed, so messages do not announce it
+      const audience = parsedExtra?.food_audience;
+      if (audience) {
+        const served = new Set(cleanItems.map((it) => foodCatalog[it.item_code].category));
+        for (const meal of ['lunch', 'snack'] as const) {
+          if (audience[meal] && !served.has(meal)) {
+            delete audience[meal];
+            updateExtraDetails = true;
+          }
+        }
+        if (!audience.lunch && !audience.snack) delete parsedExtra!.food_audience;
+      }
       if (diet && typeof diet === 'object') {
         const dietTotal = (diet.halal || 0) + (diet.vegetarian || 0) + (diet.jay || 0) + (diet.allergy || 0);
         const lunchHeadcount = cleanItems.reduce(
@@ -1206,9 +1219,10 @@ export async function updatePendingBooking(
         if (lunchHeadcount === 0) {
           delete parsedExtra!.diet;
           updateExtraDetails = true;
-          nextExtraDetails = Object.keys(parsedExtra!).length > 0 ? JSON.stringify(parsedExtra) : null;
+          dietCleared = true;
         }
       }
+      if (updateExtraDetails) nextExtraDetails = Object.keys(parsedExtra!).length > 0 ? JSON.stringify(parsedExtra) : null;
     }
     const priced = calculateTotalPrice(cleanItems, foodCatalog);
     foodTotal = priced.total;
@@ -1251,6 +1265,20 @@ export async function updatePendingBooking(
 
   // Build concise audit diff summary
   const changes: string[] = [];
+  // Identity edits first, so the length cap can never cut them off
+  if (lead.coordinator_name !== coordinatorName) changes.push(`ผู้ประสานงาน: ${lead.coordinator_name} → ${coordinatorName}`);
+  if (lead.coordinator_phone !== phoneClean) changes.push(`เบอร์โทร: ${lead.coordinator_phone} → ${phoneClean}`);
+  const otherFields = (
+    [
+      ['อีเมล', lead.coordinator_email, email],
+      ['ชื่อโครงการ', lead.project_name, projectName],
+      ['ผังห้อง', lead.table_layout, payload.table_layout],
+      ['อุปกรณ์', lead.equipment_needed, equipmentRaw],
+      ['ที่นั่ง VVIP', lead.vvip_seats || '', payload.vvip_seats || ''],
+      ['ที่นั่ง VIP', lead.vip_seats || '', payload.vip_seats || ''],
+    ] as const
+  ).filter(([, before, after]) => after !== undefined && (before ?? '') !== (after ?? ''));
+  if (otherFields.length > 0) changes.push(`แก้ไข: ${otherFields.map(([label]) => label).join(', ')}`);
   if (lead.room_id !== payload.room_id) changes.push(`ห้อง: ${getRoomName(lead.room_id)} → ${getRoomName(payload.room_id)}`);
   if (lead.starts_at !== payload.starts_at || lead.ends_at !== payload.ends_at) {
     changes.push(
@@ -1267,12 +1295,11 @@ export async function updatePendingBooking(
   }
   if ((lead.organization_name ?? '') !== orgName) changes.push(`หน่วยงาน: ${lead.organization_name || '-'} → ${orgName || '-'}`);
   if (lead.activity_name !== activityName) changes.push(`ชื่อกิจกรรม: ${lead.activity_name} → ${activityName}`);
-  if (lead.coordinator_name !== coordinatorName) changes.push(`ผู้ประสานงาน: ${lead.coordinator_name} → ${coordinatorName}`);
-  if (lead.coordinator_phone !== phoneClean) changes.push(`เบอร์โทร: ${lead.coordinator_phone} → ${phoneClean}`);
   if (updateItems && (lead.total_price_thb ?? 0) !== foodTotal) {
     changes.push(`ค่าอาหาร/วัน: ${(lead.total_price_thb ?? 0).toLocaleString('en-US')} → ${foodTotal.toLocaleString('en-US')} บาท`);
   }
-  if (updateExtraDetails) changes.push('ล้างข้อมูลอาหารพิเศษ (ไม่มีอาหารกลางวัน)');
+  if (dietCleared) changes.push('ล้างข้อมูลอาหารพิเศษ (ไม่มีอาหารกลางวัน)');
+  else if (updateExtraDetails) changes.push('ปรับผู้รับอาหารตามรายการใหม่');
   if ((lead.room_fee_thb ?? 0) !== roomFee || (lead.deposit_thb ?? 0) !== deposit) {
     changes.push(
       `ค่าห้อง/วัน: ${(lead.room_fee_thb ?? 0).toLocaleString('en-US')} → ${roomFee.toLocaleString('en-US')} บาท (มัดจำ ${deposit.toLocaleString('en-US')} บาท)`

@@ -48,16 +48,16 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
   const sheetStyle: React.CSSProperties = {
     fontFamily: SHEET_FONT,
     fontSize: SZ.body,
-    lineHeight: 1.25,
+    lineHeight: 1.38,
     color: "#000",
     maxWidth: "210mm",
     padding: "clamp(14px, 3.5vw, 12mm)",
   };
-  const h2Style: React.CSSProperties = { fontSize: SZ.h2, marginBottom: "1px", lineHeight: 1.25 };
+  const h2Style: React.CSSProperties = { fontSize: SZ.h2, marginBottom: "3px", lineHeight: 1.35 };
   const tableStyle: React.CSSProperties = {
     borderCollapse: "collapse",
     fontSize: SZ.table,
-    lineHeight: 1.25,
+    lineHeight: 1.38,
     marginTop: "3px",
   };
 
@@ -78,7 +78,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         }
         .report-sheet th { overflow-wrap: normal; word-break: keep-all; text-align: center; vertical-align: middle; line-height: 1.4; }
         .report-sheet h2 { break-after: avoid; page-break-after: avoid; }
-        .report-sheet section h2 { padding-top: 1px; }
+        .report-sheet section h2 { padding-top: 5px; }
         .report-page-break > header { padding-top: 4px; }
         @media screen and (max-width: 640px) {
           .report-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -122,7 +122,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </header>
 
         {/* 1. สรุปภาพรวม */}
-        <section className="report-section mb-1">
+        <section className="report-section mb-2.5">
           <h2 className="font-bold" style={h2Style}>
             1. สรุปภาพรวมการให้บริการ
           </h2>
@@ -187,7 +187,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 3. จำแนกตามประเภทการใช้งาน */}
-        <section className="report-section mb-1">
+        <section className="report-section mb-2.5">
           <h2 className="font-bold" style={h2Style}>
             3. จำแนกสถิติตามประเภทการใช้งาน
           </h2>
@@ -260,7 +260,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 5. สรุปรายการอาหารและเครื่องดื่มที่ให้บริการ */}
-        <section className={report.catering.length === 0 ? "report-section mb-1" : "mb-2.5"}>
+        <section className={report.catering.length === 0 ? "report-section mb-2.5" : "mb-2.5"}>
           <h2 className="font-bold" style={h2Style}>
             5. สรุปรายการอาหารและเครื่องดื่มที่ให้บริการ (คำขอที่อนุมัติ)
           </h2>
@@ -302,7 +302,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 6. สรุปสถานะคำขอจองอื่น ๆ */}
-        <section className="report-section mb-1">
+        <section className="report-section mb-2.5">
           <h2 className="font-bold" style={h2Style}>
             6. สรุปสถานะคำขอจองอื่น ๆ (ไม่นับรวมในสถิติการใช้งานและรายรับ)
           </h2>
@@ -313,8 +313,10 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           </ul>
         </section>
 
+        {/* 7-8 อยู่หน้าเดียวกัน ไม่ให้ข้อ 8 หลุดไปหน้าใหม่ลำพัง */}
+        <div className="report-section">
         {/* 7. สรุปรายการคำขอที่ได้รับการอนุมัติ */}
-        <section className="report-section mb-1">
+        <section className="mb-2.5">
           <h2 className="font-bold" style={h2Style}>
             7. สรุปรายการคำขอที่ได้รับการอนุมัติ
           </h2>
@@ -336,6 +338,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
             จัดทำโดย: ระบบจองห้องประชุมอัตโนมัติ มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง
           </p>
         </section>
+        </div>
       </div>
 
       {/* แผ่นที่ 2: รายละเอียดรายการจองที่อนุมัติ (ถ้ามีรายการ) */}

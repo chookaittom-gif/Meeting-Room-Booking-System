@@ -223,11 +223,11 @@ export async function POST(
     if (isCash) {
       await db
         .prepare(
-          "UPDATE bookings SET invoice_requested = ?, invoice_name = ?, invoice_address = ?, invoice_tax_id = ?, invoice_branch = ?, updated_at = ? WHERE id = ?"
+          "UPDATE bookings SET payment_note = ?, invoice_requested = ?, invoice_name = ?, invoice_address = ?, invoice_tax_id = ?, invoice_branch = ?, updated_at = ? WHERE id = ?"
         )
-        .bind(invoiceRequested, invoiceName, invoiceAddress, invoiceTaxId, invoiceBranch, Math.floor(Date.now() / 1000), b.id)
+        .bind(paymentNote || null, invoiceRequested, invoiceName, invoiceAddress, invoiceTaxId, invoiceBranch, Math.floor(Date.now() / 1000), b.id)
         .run();
-      return NextResponse.json({ success: true, message: "บันทึกข้อมูลใบเสร็จเรียบร้อยแล้ว" });
+      return NextResponse.json({ success: true, message: "บันทึกข้อมูลใบเสร็จเรียบร้อยแล้ว", payment_status: b.payment_status || "unpaid" });
     }
 
     const uploaded = await uploadImageViaGasBridge({
@@ -242,7 +242,8 @@ export async function POST(
     }
 
     const now = Math.floor(Date.now() / 1000);
-    await db
+    // Re-check in the write: the upload takes time, and the booking may be cancelled or verified meanwhile
+    const saved = await db
       .prepare(
         `UPDATE bookings SET
            payment_status = 'submitted',
@@ -256,7 +257,7 @@ export async function POST(
            invoice_tax_id = ?,
            invoice_branch = ?,
            updated_at = ?
-         WHERE id = ?`
+         WHERE id = ? AND status = 'approved' AND COALESCE(payment_status, '') != 'verified'`
       )
       .bind(
         uploaded.fileId,
@@ -272,6 +273,9 @@ export async function POST(
         b.id
       )
       .run();
+    if (!saved.meta?.changes) {
+      return NextResponse.json({ error: "สถานะการจองเปลี่ยนไปแล้ว กรุณาติดต่อเจ้าหน้าที่" }, { status: 409 });
+    }
 
     // Notify admin channels (non-blocking: upload succeeds even if notification fails)
     await Promise.allSettled([

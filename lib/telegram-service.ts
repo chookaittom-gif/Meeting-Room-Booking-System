@@ -19,6 +19,7 @@ import {
   formatDietSummary,
   formatSnackTimes,
   formatFoodAudience,
+  paymentMethodLabel,
   formatOnlineMeeting,
   onlineMeetingUrl,
 } from "./booking-extras";
@@ -313,6 +314,7 @@ export function pendingText(b: BookingWithDetails): string {
       `⏰ เวลา: ${esc(timeStr)}`,
       `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
+      ...(paymentMethodLabel(b) ? [`💳 ช่องทางชำระเงิน: ${paymentMethodLabel(b)}`] : []),
       "",
       detailBlock([
         `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,

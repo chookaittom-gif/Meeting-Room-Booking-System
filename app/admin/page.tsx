@@ -2081,7 +2081,7 @@ export default function AdminDashboardPage() {
                             </span>
                             <span className="text-gray-500 text-xs">{formatThaiDate(h.changed_at)} {formatThaiTime(h.changed_at)}</span>
                           </div>
-                          {h.changed_by_name && <p className="text-gray-600 text-xs sm:text-sm">โดย: {h.changed_by_name}</p>}
+                          {(h.changed_by_name || h.changed_by === "booker") && <p className="text-gray-600 text-xs sm:text-sm">โดย: {h.changed_by_name || "ผู้จอง"}</p>}
                           {h.reason && <p className="text-gray-600 text-xs sm:text-sm">เหตุผล: {h.reason}</p>}
                         </div>
                       ))}

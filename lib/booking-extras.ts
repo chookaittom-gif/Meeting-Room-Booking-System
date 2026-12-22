@@ -4,6 +4,10 @@ import { formatThaiEpochTime, formatThaiEpochDate } from "./date-utils";
 /** Fields of a stored booking used by the notification extras (all optional for old rows). */
 interface ExtraSource {
   payment_method?: string | null;
+  room_fee_thb?: number | null;
+  total_price_thb?: number | null;
+  group_food_total_thb?: number | null;
+  deposit_thb?: number | null;
   organization_name?: string | null;
   starts_at?: number | null;
   setup_starts_at?: number | null;
@@ -106,6 +110,12 @@ export function formatFoodAudience(b: ExtraSource): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/** Chosen payment method, only when there is money to pay. */
+export function paymentMethodLabel(b: ExtraSource): string | null {
+  const due = b.room_fee_thb || b.total_price_thb || b.group_food_total_thb || b.deposit_thb;
+  return due ? (b.payment_method === "cash" ? "เงินสด" : "โอนเงิน") : null;
+}
+
 export function notificationExtras(b: ExtraSource): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const setup = formatSetupTime(b);
@@ -119,6 +129,7 @@ export function notificationExtras(b: ExtraSource): { label: string; value: stri
   if (diet) rows.push({ label: "อาหารพิเศษ", value: diet });
   const audience = formatFoodAudience(b);
   if (audience) rows.push({ label: "จัดอาหารให้", value: audience });
-  if (b.payment_method === "cash") rows.push({ label: "ช่องทางชำระเงิน", value: "เงินสด" });
+  const method = paymentMethodLabel(b);
+  if (method) rows.push({ label: "ช่องทางชำระเงิน", value: method });
   return rows;
 }

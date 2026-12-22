@@ -1,5 +1,5 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
-import { notificationExtras, onlineMeetingUrl } from "./booking-extras";
+import { notificationExtras, onlineMeetingUrl, paymentMethodLabel } from "./booking-extras";
 import { epochToBangkokDateStr } from "./calendar-rooms";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
@@ -489,6 +489,18 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                   },
                 ],
               },
+              ...(paymentMethodLabel(booking)
+                ? [
+                    {
+                      type: "box",
+                      layout: "horizontal",
+                      contents: [
+                        { type: "text", text: "ช่องทางชำระเงิน:", size: "xs", color: "#8e8e99", flex: 3 },
+                        { type: "text", text: paymentMethodLabel(booking), size: "xs", color: "#1e1e24", flex: 5, wrap: true },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 type: "box",
                 layout: "vertical",

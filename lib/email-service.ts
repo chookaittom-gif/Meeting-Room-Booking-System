@@ -608,7 +608,7 @@ export async function sendBookingApprovedEmail(
              ${escHtml(b.invoice_name)}${b.invoice_branch ? ` (${escHtml(b.invoice_branch)})` : ""}<br/>
              เลขผู้เสียภาษี: ${escHtml(b.invoice_tax_id)}
            </div>`
-        : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้ในหน้าแนบสลิป</div>`;
+        : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้${b.payment_method === "cash" ? "ที่ปุ่มด้านล่าง" : "ในหน้าแนบสลิป"}</div>`;
 
       const isCash = b.payment_method === "cash";
       const terms = formatPaymentTerms(b.starts_at, deposit > 0, b.meeting_type, isCash);
