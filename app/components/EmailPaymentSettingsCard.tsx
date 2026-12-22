@@ -28,7 +28,7 @@ export function EmailPaymentSettingsCard() {
   const [st, setSt] = useState<EmailSettingsState | null>(null);
   const [open, setOpen] = useState(false);
   const [testEmail, setTestEmail] = useState("");
-  const [busy, setBusy] = useState<"" | "toggle" | "save" | "test" | "qr_upload" | "qr_delete">("");
+  const [busy, setBusy] = useState<"" | "toggle" | "save" | "test" | "sample" | "qr_upload" | "qr_delete">("");
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const qrInputRef = useRef<HTMLInputElement>(null);
 
@@ -99,14 +99,14 @@ export function EmailPaymentSettingsCard() {
     }
   };
 
-  const sendTest = async () => {
-    setBusy("test");
+  const sendTest = async (sample = false) => {
+    setBusy(sample ? "sample" : "test");
     setFeedback(null);
     try {
       const res = await fetch("/api/admin/email-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: testEmail.trim() }),
+        body: JSON.stringify({ to: testEmail.trim(), sample }),
       });
       const data = (await res.json().catch(() => ({}))) as any;
       if (!res.ok || !data.success) throw new Error(data.error || "ส่งอีเมลทดสอบไม่สำเร็จ");
@@ -403,12 +403,21 @@ export function EmailPaymentSettingsCard() {
             />
             <button
               type="button"
-              onClick={sendTest}
-              disabled={busy === "test" || !testEmail.trim()}
+              onClick={() => sendTest()}
+              disabled={busy !== "" || !testEmail.trim()}
               className="min-h-[44px] px-4 py-2 rounded-xl border border-[#582c83]/30 bg-[#f5f0fa] hover:bg-[#ede5f7] text-[#582c83] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 touch-target disabled:opacity-50 cursor-pointer"
             >
               {busy === "test" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               <span>ทดสอบส่งอีเมล</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => sendTest(true)}
+              disabled={busy !== "" || !testEmail.trim()}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[#582c83]/30 bg-white hover:bg-[#f5f0fa] text-[#582c83] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 touch-target disabled:opacity-50 cursor-pointer"
+            >
+              {busy === "sample" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <span>ส่งอีเมลตัวอย่าง 4 ฉบับ</span>
             </button>
           </div>
         </div>

@@ -67,7 +67,7 @@ interface EmailBookingItem {
   subtotal: number;
 }
 
-interface EmailBookingRow extends Omit<BookingWithDetails, "items"> {
+export interface EmailBookingRow extends Omit<BookingWithDetails, "items"> {
   coordinator_email?: string | null;
   invoice_requested?: number;
   invoice_name?: string | null;
@@ -324,7 +324,9 @@ function renderFoodTableBlock(
 export async function sendBookingReceivedEmail(
   db: D1Database,
   leadBookingId: string,
-  origin?: string
+  origin?: string,
+  /** Made-up booking for the admin sample button: sent even while auto email is off, nothing read or written. */
+  sample?: EmailBookingRow
 ): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   try {
     // Short-circuit before querying DB when GAS Bridge is unconfigured (keeps D1 query budget lean)
@@ -332,9 +334,9 @@ export async function sendBookingReceivedEmail(
     if (!provider) return { ok: false, skipped: true };
 
     const settings = await getEmailAndPaymentSettings(db);
-    if (!settings.email_notify_enabled) return { ok: false, skipped: true };
+    if (!sample && !settings.email_notify_enabled) return { ok: false, skipped: true };
 
-    const b = await fetchBookingForEmail(db, leadBookingId);
+    const b = sample ?? (await fetchBookingForEmail(db, leadBookingId));
     const to = b?.coordinator_email?.trim();
     if (!b || !to) return { ok: false, skipped: true };
 
@@ -510,7 +512,7 @@ export async function sendBookingReceivedEmail(
         <a href="${escHtml(statusUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">ตรวจสอบสถานะการจอง</a>
       </div>`;
 
-    const subject = `[ระบบจองห้องประชุม] ยืนยันรับคำขอจอง ${b.booking_code} - ${b.activity_name}`;
+    const subject = `${sample ? "[ทดสอบ] " : ""}[ระบบจองห้องประชุม] ยืนยันรับคำขอจอง ${b.booking_code} - ${b.activity_name}`;
     const textLines = [
       `เรียน คุณ${b.coordinator_name}`,
       `ระบบได้รับคำขอจองห้องประชุมรหัส ${b.booking_code} เรียบร้อยแล้ว`,
@@ -580,16 +582,18 @@ export async function sendBookingReceivedEmail(
 export async function sendBookingApprovedEmail(
   db: D1Database,
   leadBookingId: string,
-  origin?: string
+  origin?: string,
+  /** Made-up booking for the admin sample button: sent even while auto email is off, nothing read or written. */
+  sample?: EmailBookingRow
 ): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   try {
     const provider = await getActiveEmailProvider();
     if (!provider) return { ok: false, skipped: true };
 
     const settings = await getEmailAndPaymentSettings(db);
-    if (!settings.email_notify_enabled) return { ok: false, skipped: true };
+    if (!sample && !settings.email_notify_enabled) return { ok: false, skipped: true };
 
-    const b = await fetchBookingForEmail(db, leadBookingId);
+    const b = sample ?? (await fetchBookingForEmail(db, leadBookingId));
     const to = b?.coordinator_email?.trim();
     if (!b || !to) return { ok: false, skipped: true };
 
@@ -604,7 +608,7 @@ export async function sendBookingApprovedEmail(
     let payBlock = "";
     let payTextLine = "";
     if (hasPaymentDue) {
-      const token = await ensurePaymentToken(db, leadBookingId);
+      const token = sample ? "sample" : await ensurePaymentToken(db, leadBookingId);
       const payUrl = `${baseUrl}/pay?token=${encodeURIComponent(token)}`;
       const invoiceInfo = b.invoice_requested
         ? `<div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;">
@@ -658,7 +662,7 @@ export async function sendBookingApprovedEmail(
 
     return await sendEmailViaGasBridge({
       to,
-      subject,
+      subject: sample ? `[ทดสอบ] ${subject}` : subject,
       htmlBody: renderEmailShell("คำขอจองห้องประชุมได้รับการอนุมัติ", `รหัส ${b.booking_code} • อนุมัติแล้ว`, bodyHtml),
       textBody,
     });

@@ -576,6 +576,33 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(gasCalls.some((c) => c.action === 'send_email' && c.to === 'admin@example.com')).toBe(true);
   });
 
+  it('28.4b sample button sends the four real booking emails without touching bookings', async () => {
+    // Works even with automatic email off
+    await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('email_notify_enabled', '0', 0)").run();
+    const res = await emailSettingsPOST(
+      new NextRequest('http://localhost:3000/api/admin/email-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
+        body: JSON.stringify({ to: 'sample@example.com', sample: true }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const mails = gasCalls.filter((c) => c.action === 'send_email');
+    expect(mails.map((m) => m.to)).toEqual(Array(4).fill('sample@example.com'));
+    expect(mails.every((m) => m.subject.startsWith('[ทดสอบ] '))).toBe(true);
+
+    const [received, transfer, cash, free] = mails.map((m) => `${m.textBody}\n${m.htmlBody}`);
+    expect(received).toContain('อาหารกลางวัน: ทั้งหมด (55 คน), อาหารว่าง: เฉพาะผู้จัดงาน (5 คน)');
+    expect(received).toContain('ข้อมูลออกใบเสร็จรับเงิน');
+    expect(transfer).toContain('ช่องทางชำระเงิน: โอนเงิน');
+    expect(transfer).toContain('อาหารกลางวัน: เฉพาะผู้เข้าร่วม (50 คน)');
+    expect(cash).toContain('ช่องทางชำระเงิน: เงินสด');
+    expect(free).not.toContain('ช่องทางชำระเงิน');
+
+    const row = await db.prepare('SELECT COUNT(*) AS n FROM bookings').first<{ n: number }>();
+    expect(row?.n).toBe(0);
+  });
+
   it('28.5 uses Resend API when RESEND_API_KEY is configured and reports provider=resend', async () => {
     delete process.env.GAS_BRIDGE_URL;
     delete process.env.GAS_BRIDGE_SECRET;

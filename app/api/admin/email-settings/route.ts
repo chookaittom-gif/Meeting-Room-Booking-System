@@ -1,3 +1,4 @@
+import { sendSampleEmails } from "@/lib/email-samples";
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
@@ -130,10 +131,20 @@ export async function POST(req: NextRequest) {
     const auth = await authorize(req);
     if (!auth.ok) return auth.error;
 
-    const body = (await req.json().catch(() => null)) as { to?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { to?: unknown; sample?: unknown } | null;
     const to = typeof body?.to === "string" ? body.to.trim() : "";
     if (!to || !isValidEmail(to)) {
       return NextResponse.json({ error: "กรุณาระบุอีเมลปลายทางที่ถูกต้อง" }, { status: 400 });
+    }
+
+    if (body?.sample === true) {
+      const results = await sendSampleEmails(auth.db, to, req.nextUrl.origin);
+      const sent = results.filter((r) => r.ok).length;
+      if (sent < results.length) {
+        const reason = results.find((r) => !r.ok)?.error || "ยังไม่ได้ตั้งค่าบริการส่งอีเมล";
+        return NextResponse.json({ success: false, error: `ส่งได้ ${sent}/${results.length} ฉบับ: ${reason}` }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, message: `ส่งอีเมลตัวอย่าง ${sent} ฉบับไปยัง ${to} แล้ว` });
     }
 
     const settings = await getEmailAndPaymentSettings(auth.db);
