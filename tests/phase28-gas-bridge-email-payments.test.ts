@@ -510,7 +510,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(lineBodies[0]).not.toContain('123 ถนนทดสอบ');
   });
 
-  it('28.4 email-settings route enforces superadmin role and persists bank info + test email', async () => {
+  it('28.4 email-settings route enforces superadmin role and persists bank info + sample emails', async () => {
     expect((await emailSettingsGET(new NextRequest('http://localhost:3000/api/admin/email-settings'))).status).toBe(401);
     for (const token of [staffToken, adminToken]) {
       expect(
@@ -576,14 +576,14 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(gasCalls.some((c) => c.action === 'send_email' && c.to === 'admin@example.com')).toBe(true);
   });
 
-  it('28.4b sample button sends the four real booking emails without touching bookings', async () => {
+  it('28.4b send button sends the four real booking emails without touching bookings', async () => {
     // Works even with automatic email off
     await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('email_notify_enabled', '0', 0)").run();
     const res = await emailSettingsPOST(
       new NextRequest('http://localhost:3000/api/admin/email-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', cookie: `admin_session=${superadminToken}` },
-        body: JSON.stringify({ to: 'sample@example.com', sample: true }),
+        body: JSON.stringify({ to: 'sample@example.com' }),
       })
     );
     expect(res.status).toBe(200);
@@ -600,6 +600,9 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     ]) expect(received).toContain(text);
     expect(transfer).toContain('ช่องทางชำระเงิน: โอนเงิน');
     expect(transfer).toContain('อาหารกลางวัน: เฉพาะผู้เข้าร่วม (50 คน)');
+    for (const body of [mails[1].textBody, mails[1].htmlBody]) {
+      for (const text of ['บริษัท ตัวอย่าง จำกัด', 'สำนักงานใหญ่', '0000000000000', '123 ถนนตัวอย่าง']) expect(body).toContain(text);
+    }
     expect(cash).toContain('ช่องทางชำระเงิน: เงินสด');
     expect(free).not.toContain('ช่องทางชำระเงิน');
 
@@ -895,7 +898,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(gasCalls[0].folder).toBe('layouts');
     expect(gasCalls[0].filename).toContain('payment_qr_');
 
-    // Test email renders the uploaded QR Code
+    // The transfer sample renders the uploaded QR Code
     gasCalls = [];
     const testRes = await emailSettingsPOST(
       new NextRequest('http://localhost:3000/api/admin/email-settings', {
@@ -905,7 +908,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
       })
     );
     expect(testRes.status).toBe(200);
-    const testEmailCall = gasCalls.find((c) => c.action === 'send_email');
+    const testEmailCall = gasCalls.find((c) => c.action === 'send_email' && c.subject.includes('BK-SAMPLE-02'));
     expect(testEmailCall.htmlBody).toContain(qrUrl);
     expect(testEmailCall.htmlBody).toContain('เปิดดูภาพ QR Code');
     expect(testEmailCall.textBody).toContain(qrUrl);

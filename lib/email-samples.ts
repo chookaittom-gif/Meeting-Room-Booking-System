@@ -17,7 +17,7 @@ function meals(lunch: Audience, snack: Audience, extra: BookingExtraDetails = {}
   return { items, total_price_thb: total, group_food_total_thb: total, extra_details: JSON.stringify({ ...extra, food_audience: { lunch, snack } }) };
 }
 
-/** Made-up booking for the admin "send sample emails" button. Never written to the database. */
+/** Made-up booking for the admin "send test email" button. Never written to the database. */
 function sampleBooking(to: string, code: string, activity: string, over: Partial<EmailBookingRow>): EmailBookingRow {
   const starts = Math.floor(Date.now() / 86400_000 + 14) * 86400 + 2 * 3600; // 09:00 Bangkok, two weeks out
   return {
@@ -54,6 +54,7 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
     invoice_name: "บริษัท ตัวอย่าง จำกัด",
     invoice_address: "123 ถนนตัวอย่าง จังหวัดลำปาง",
     invoice_tax_id: "0000000000000",
+    invoice_branch: "สำนักงานใหญ่",
   };
   const results = [];
   // The first one fills every optional field, so each row of the template can be checked
@@ -64,7 +65,6 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
       online_meeting: { platform: "zoom", url: "https://zoom.us/j/0000000000" },
     }),
     ...invoice,
-    invoice_branch: "สำนักงานใหญ่",
     project_name: "โครงการตัวอย่าง",
     equipment_needed: JSON.stringify({ items: ["โปรเจกเตอร์", "ไมโครโฟน"], other: "ขาตั้งป้าย", notes: "ขอไมค์ไร้สาย 2 ตัว" }),
   });

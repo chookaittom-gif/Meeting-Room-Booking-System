@@ -614,7 +614,7 @@ export async function sendBookingApprovedEmail(
         ? `<div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;">
              <strong>ข้อมูลออกใบเสร็จรับเงินที่ระบุไว้:</strong><br/>
              ${escHtml(b.invoice_name)}${b.invoice_branch ? ` (${escHtml(b.invoice_branch)})` : ""}<br/>
-             เลขผู้เสียภาษี: ${escHtml(b.invoice_tax_id)}
+             เลขผู้เสียภาษี: ${escHtml(b.invoice_tax_id)}${b.invoice_address ? `<br/>ที่อยู่: ${escHtml(b.invoice_address)}` : ""}
            </div>`
         : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้${b.payment_method === "cash" ? "ที่ปุ่มด้านล่าง" : "ในหน้าแนบสลิป"}</div>`;
 
@@ -634,7 +634,10 @@ export async function sendBookingApprovedEmail(
           <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">${payCta}</a>
         </div>`;
       const bankTextLine = isCash ? `\nช่องทางชำระเงิน: เงินสด — ${CASH_PAYMENT_INFO}` : `\nช่องทางชำระเงิน: โอนเงิน${formatBankText(settings.bank_info)}`;
-      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}\n${payCta}ได้ที่: ${payUrl}`;
+      const invoiceText = b.invoice_requested
+        ? `\nข้อมูลออกใบเสร็จรับเงิน: ${b.invoice_name || ""}${b.invoice_branch ? ` (${b.invoice_branch})` : ""}\nเลขผู้เสียภาษี: ${b.invoice_tax_id || ""}${b.invoice_address ? `\nที่อยู่: ${b.invoice_address}` : ""}`
+        : "";
+      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}${invoiceText}\n${payCta}ได้ที่: ${payUrl}`;
     } else {
       payBlock = `
         <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">

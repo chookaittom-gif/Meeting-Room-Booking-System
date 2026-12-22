@@ -3,16 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
 import {
-  formatBankHtml,
-  formatBankText,
-  renderEmailShell,
-} from "@/lib/email-service";
-import {
   getActiveEmailProvider,
   getEmailAndPaymentSettings,
   getGasBridgeConfig,
   saveEmailAndPaymentSettings,
-  sendEmailViaGasBridge,
 } from "@/lib/gas-bridge";
 import { isValidEmail } from "@/lib/types";
 
@@ -131,53 +125,19 @@ export async function POST(req: NextRequest) {
     const auth = await authorize(req);
     if (!auth.ok) return auth.error;
 
-    const body = (await req.json().catch(() => null)) as { to?: unknown; sample?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { to?: unknown } | null;
     const to = typeof body?.to === "string" ? body.to.trim() : "";
     if (!to || !isValidEmail(to)) {
       return NextResponse.json({ error: "กรุณาระบุอีเมลปลายทางที่ถูกต้อง" }, { status: 400 });
     }
 
-    if (body?.sample === true) {
-      const results = await sendSampleEmails(auth.db, to, req.nextUrl.origin);
-      const sent = results.filter((r) => r.ok).length;
-      if (sent < results.length) {
-        const reason = results.find((r) => !r.ok)?.error || "ยังไม่ได้ตั้งค่าบริการส่งอีเมล";
-        return NextResponse.json({ success: false, error: `ส่งได้ ${sent}/${results.length} ฉบับ: ${reason}` }, { status: 400 });
-      }
-      return NextResponse.json({ success: true, message: `ส่งอีเมลตัวอย่าง ${sent} ฉบับไปยัง ${to} แล้ว` });
+    const results = await sendSampleEmails(auth.db, to, req.nextUrl.origin);
+    const sent = results.filter((r) => r.ok).length;
+    if (sent < results.length) {
+      const reason = results.find((r) => !r.ok)?.error || "ยังไม่ได้ตั้งค่าบริการส่งอีเมล";
+      return NextResponse.json({ success: false, error: `ส่งได้ ${sent}/${results.length} ฉบับ: ${reason}` }, { status: 400 });
     }
-
-    const settings = await getEmailAndPaymentSettings(auth.db);
-    const senderLabel = auth.session.displayName || auth.session.username;
-    const bankHtml = formatBankHtml(settings.bank_info);
-    const bankText = formatBankText(settings.bank_info);
-    const htmlBody = renderEmailShell(
-      "ทดสอบระบบส่งอีเมล",
-      "ทดสอบการแสดงผล",
-      `<p>สวัสดีครับ</p>
-      <p>นี่คืออีเมลทดสอบจาก <strong>ระบบจองห้องประชุม ม.สวนดุสิต ศูนย์การศึกษาลำปาง</strong> โดยผู้ดูแลระบบ (${senderLabel})</p>
-      ${bankHtml || `<p style="font-size:13px;color:#71717a;">(ยังไม่ได้ตั้งค่าข้อมูลบัญชีหรือ QR Code รับโอนเงิน)</p>`}`
-    );
-    const textBody = `ทดสอบส่งอีเมลสำเร็จโดย ${senderLabel}${bankText}`;
-
-    const res = await sendEmailViaGasBridge({
-      to,
-      subject: "[ทดสอบ] ระบบส่งอีเมล ระบบจองห้องประชุม ม.สวนดุสิต ศูนย์ลำปาง",
-      textBody,
-      htmlBody,
-    });
-
-    if (!res.ok) {
-      return NextResponse.json(
-        { success: false, error: res.error || "ไม่สามารถส่งอีเมลทดสอบได้" },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: `ส่งอีเมลทดสอบไปยัง ${to} สำเร็จแล้ว!`,
-    });
+    return NextResponse.json({ success: true, message: `ส่งอีเมลตัวอย่าง ${sent} ฉบับไปยัง ${to} แล้ว` });
   } catch (err) {
     console.error("POST /api/admin/email-settings error:", err);
     return NextResponse.json({ error: "เกิดข้อผิดพลาดในการส่งอีเมลทดสอบ" }, { status: 500 });
