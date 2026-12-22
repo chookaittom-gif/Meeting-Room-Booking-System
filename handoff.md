@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `67d975d4-47ab-4789-bf35-0ee2f9961d4e` (commit `9e0dc2c`; ไม่มี migration; rollback: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `18ac7060-8932-40df-8d39-7c24c9b6d2a6` (CI deploy, commit `9e0dc2c`; ไม่มี migration; rollback: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -19,7 +19,7 @@
 
 ## ✅ งานล่าสุด (22 ธันวาคม 2569) — Esc ที่กล่องยืนยันปิดหน้ารายละเอียดใบจองไปด้วย (แก้และ deploy แล้ว)
 
-- commit `9e0dc2c`; Worker `67d975d4-47ab-4789-bf35-0ee2f9961d4e` · ถอยกลับ: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f` (รุ่นก่อนงาน popup)
+- commit `9e0dc2c`; Worker `18ac7060-8932-40df-8d39-7c24c9b6d2a6` (CI หลัง push; deploy ในเครื่องก่อนหน้า `67d975d4-47ab-4789-bf35-0ee2f9961d4e` โค้ดเดียวกัน) · ถอยกลับ: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f` (รุ่นก่อนงาน popup)
 - สาเหตุ: release `014dc63` ย้าย listener ของ `AlertDialog` ไป capture phase ทำให้บางครั้งทำงานก่อน listener ของ popup รายละเอียด; แก้โดยให้ popup ข้าม Esc ที่ `defaultPrevented`
 - ไฟล์: `app/components/{BookingDetailModal,EventDetailModal,LayoutImagesManagementModal}.tsx`
 - ตรวจ: typecheck/lint ผ่าน, test 363/363, e2e 16/16 + ทดสอบชั่วคราว 1/1 (ล้มก่อนแก้ ผ่านหลังแก้), production smoke อ่านอย่างเดียวผ่าน
