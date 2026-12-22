@@ -22,10 +22,10 @@
 - commit `dff4088` (local, ยังไม่ push); production ยังเป็น `edd78676` จึง **ยังมีบั๊กนี้อยู่บนระบบจริง**
 - อาการ: การจองหลายวันที่อนุมัติแล้ว เปิด `/pay` ได้ 404 แนบสลิป/กรอกข้อมูลใบเสร็จไม่ได้ (แถววันแรกมี `booking_group_id` = id ตัวเอง แต่การค้นด้วย token กรอง `IS NULL`)
 - ไฟล์: `app/api/payments/[token]/route.ts`, `tests/phase28-gas-bridge-email-payments.test.ts`
-- ตรวจ: typecheck ผ่าน, lint ผ่าน (warning 16), test 363/363, e2e 16/16, probe API/สิทธิ์/flow ในเครื่อง 205/205 ไม่มี 5xx, UI 320/375/1280 ไม่พบ console error หรือ overflow แนวนอน
-- ค้าง: `npm run deploy`, production smoke, push `origin main`; rollback หลัง deploy: `npx wrangler rollback edd78676-d0f1-4621-b3e8-27828eca4d62`
+- ตรวจ: typecheck ผ่าน, lint ผ่าน (warning 16), test 363/363, e2e 16/16, probe API/สิทธิ์/flow ในเครื่อง 205/205 ไม่มี 5xx (แก้ไขใบที่รออนุมัติตรวจแค่การปฏิเสธข้อมูลไม่ครบ; การแก้สำเร็จครอบคลุมด้วย unit test เท่านั้น), UI 320/375/1280 ไม่พบ console error หรือ overflow แนวนอน
+- ค้าง: `npm run deploy`, ตรวจใบจองหลายวันที่อนุมัติแล้วแต่ยังไม่ชำระ (อาจเลยกำหนด 3 วันเพราะเปิดลิงก์ไม่ได้), production smoke, push `origin main`; rollback หลัง deploy: `npx wrangler rollback edd78676-d0f1-4621-b3e8-27828eca4d62`
 - ข้อสังเกต: `next build` ในเครื่องพังเป็นบางครั้ง (`fetch failed` / `bad port` จาก miniflare) รันซ้ำแล้วผ่าน; modal จัดการผู้ดูแลที่จอ 320px หัวเรื่องตัดเป็น 3 บรรทัด (ไม่ได้แก้)
-- ยังไม่ได้ทดสอบ: ส่งอีเมล/LINE/Telegram จริง, อัปโหลดสลิปจริงผ่าน Drive, มือถือเครื่องจริง
+- ยังไม่ได้ทดสอบ: กดส่งฟอร์ม `/book` ในเบราว์เซอร์ (สร้างการจองผ่าน API), ส่งอีเมล/LINE/Telegram จริง, อัปโหลดสลิปจริงผ่าน Drive, มือถือเครื่องจริง
 
 ## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — ใบเสร็จในอีเมลอนุมัติ และปุ่มส่งอีเมลตัวอย่างปุ่มเดียว
 
@@ -113,7 +113,7 @@
 - ฐานข้อมูลจริง: สำรองก่อนปล่อยที่ `C:\Users\ADMIN\Documents\meeting-db-backups\meeting_db-2026-12-22.sql` (นอก repo มีข้อมูลส่วนบุคคล); migration `0025` สำเร็จ ตรวจพบ `booking_audit`, trigger 2 ตัว, `bookings.payment_method` ครบ; ย้อนเก็บประวัติเดิมเข้า Audit 9 รายการ; การจอง 4 แถวเท่าเดิม
 - Verification: typecheck PASS, lint 0 errors, test 46 ไฟล์ / 353 เทสต์ PASS; production smoke `/`, `/status`, `/book`, `/admin/login` แสดงผลปกติ 0 console errors, `/api/admin/audit` ไม่ล็อกอินได้ 401, `/report` 200
 - ถอยกลับ: `npx wrangler rollback 7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05` (schema ใหม่เป็นการเพิ่มเท่านั้น โค้ดเก่าใช้ต่อได้); ถ้าต้องถอย schema ใช้ `migrations/rollback/0025_rollback_audit_and_payment_method.sql` (export `booking_audit` ก่อน)
-- ยังไม่ได้ทดสอบ: ส่งอีเมล/LINE/Telegram จริง; หน้าผู้ดูแลหลังล็อกอินบนระบบจริง
+- ยังไม่ได้ทดสอบ: กดส่งฟอร์ม `/book` ในเบราว์เซอร์ (สร้างการจองผ่าน API), ส่งอีเมล/LINE/Telegram จริง; หน้าผู้ดูแลหลังล็อกอินบนระบบจริง
 - ข้อจำกัด: "1 วันทำการ" ไม่หักวันหยุดนักขัตฤกษ์; กด "รับเงินสดแล้ว" ผิดย้อนจากหน้าจอไม่ได้
 - ข้อสังเกต: เทสต์ phase35 "self-cancel is refused on the day of use" ล้ม 1 ครั้ง รันซ้ำผ่าน 4 รอบ ยังไม่ทราบสาเหตุ
 
