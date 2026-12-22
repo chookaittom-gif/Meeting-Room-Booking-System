@@ -2,12 +2,13 @@
 
 /** Full booking view. Admin/superadmin manage from here; `readOnly` is for the /admin list. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { BookingStatus, lunchHeadcountForItem, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode } from "@/lib/types";
 import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
-import { CheckCircle, XCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Link2, Check, Pencil } from "lucide-react";
+import { CheckCircle, XCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Link2, Check, Pencil, ExternalLink } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500", pulse: true },
@@ -95,12 +96,15 @@ export default function BookingDetailModal({
   code,
   role,
   readOnly = false,
+  adminHref,
   onClose,
   onChanged,
 }: {
   code: string;
   role: string;
   readOnly?: boolean;
+  /** Shortcut to this booking in /admin; only popups opened outside /admin pass it. */
+  adminHref?: string;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -958,6 +962,12 @@ export default function BookingDetailModal({
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                     ลบรายการ
                   </button>
+                )}
+                {adminHref && (
+                  <Link href={adminHref} className={`${actionBtn} border border-[#d9d0e6] bg-white text-[#582c83] hover:bg-[#f5f0fa]`}>
+                    <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                    ไปหน้าผู้ดูแล
+                  </Link>
                 )}
                 <button type="button" disabled={isProcessingAction} onClick={close} className={`${actionBtn} bg-white border border-[#e6e2ea] text-[#1e1e24] hover:bg-gray-50`}>
                   ปิดหน้าต่าง

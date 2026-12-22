@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { X, MapPin, Tag, Clock, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { X, MapPin, Tag, Clock, Loader2, ExternalLink } from "lucide-react";
 import { baseBookingCode, getRoomName, type BookingStatus } from "@/lib/types";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { getRoomColor } from "@/lib/calendar-rooms";
@@ -73,8 +74,10 @@ export function EventDetailModal({
 
   const code = baseBookingCode(event.booking_code);
 
+  const adminHref = `/admin?code=${encodeURIComponent(code)}`;
+
   if (managing) {
-    return <BookingDetailModal key={code} code={code} role={role} onClose={onClose} onChanged={onChanged} />;
+    return <BookingDetailModal key={code} code={code} role={role} adminHref={adminHref} onClose={onClose} onChanged={onChanged} />;
   }
 
   const status = STATUS_BADGE[selfCancelled ? "cancelled" : event.status];
@@ -166,6 +169,13 @@ export function EventDetailModal({
                 busy.current = b;
               }}
             />
+          )}
+
+          {role === "staff" && (
+            <Link href={adminHref} className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white font-bold text-xs touch-target transition-colors">
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              ไปหน้าผู้ดูแล
+            </Link>
           )}
 
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-800 leading-relaxed">
