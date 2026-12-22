@@ -159,7 +159,7 @@ export default function BookingDetailModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy.current && !editingBooking && !isProcessingAction) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented && !busy.current && !editingBooking && !isProcessingAction) onClose();
     };
     document.addEventListener("keydown", onKey, true); // capture: runs before an open confirm box
     return () => document.removeEventListener("keydown", onKey, true);

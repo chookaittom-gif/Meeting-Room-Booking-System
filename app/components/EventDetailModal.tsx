@@ -66,7 +66,7 @@ export function EventDetailModal({
   useEffect(() => {
     if (managing) return; // the management view handles its own Escape
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy.current) onClose();
+      if (e.key === "Escape" && !e.defaultPrevented && !busy.current) onClose();
     };
     document.addEventListener("keydown", onKey, true); // capture: runs before an open confirm box
     return () => document.removeEventListener("keydown", onKey, true);

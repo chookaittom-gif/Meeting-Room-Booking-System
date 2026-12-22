@@ -61,7 +61,7 @@ export function LayoutImagesManagementModal({ isOpen, onClose }: LayoutImagesMan
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         if (preview) {
           setPreview(null);
         } else if (!busyLayout) {
