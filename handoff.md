@@ -17,14 +17,14 @@
 
 ---
 
-## ⏳ รอปล่อยขึ้นระบบ (22 ธันวาคม 2569) — commit `a4e6033` ยังไม่ deploy
+## ⏳ รอปล่อยขึ้นระบบ (22 ธันวาคม 2569) — commits `a4e6033` + `4092fd3` ยังไม่ deploy
 
 **ห้าม `npm run deploy` ก่อนรัน migration `0025` บนฐานข้อมูลจริง** (โค้ดใหม่ใช้ตาราง `booking_audit` และคอลัมน์ `bookings.payment_method`) ต้องได้รับอนุมัติแยกก่อน
 
 - งาน: แท็บ Audit, ผู้จองยกเลิกเอง (`/status`), superadmin แก้ใบที่อนุมัติแล้ว, ปุ่มแก้ไขในปฏิทินผู้ดูแล, อาหารจัดให้ใคร, Wi-Fi กรอกเอง, เลือกโอน/เงินสด พร้อมกำหนดชำระใหม่, Font รายงานตามมาตรฐานราชการ
-- ลำดับปล่อย: สำรอง `npx wrangler d1 export meeting_db --remote --output <ไฟล์นอก repo>` → `npm run d1:migrate:remote` → `npm run deploy` → smoke check `/`, `/status`, `/book`, `/admin/login`
+- ลำดับปล่อย: สำรอง `npx wrangler d1 export meeting_db --remote --output <ไฟล์นอก repo>` → `npm run d1:migrate:remote` → ตรวจว่า remote มี `booking_audit`, `trg_audit_history`, `trg_audit_payment`, `bookings.payment_method` (ถ้าไม่ครบ ห้าม deploy) → `npm run deploy` → smoke check `/`, `/status`, `/book`, `/admin/login`
 - ถอยกลับ: `npx wrangler rollback 7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05`; ถ้าต้องถอย schema ใช้ `migrations/rollback/0025_rollback_audit_and_payment_method.sql` (export `booking_audit` ก่อน)
-- Verification: typecheck PASS, lint 0 errors, test PASS 45 ไฟล์ / 351 เทสต์, migration local PASS, ตรวจหน้าจอในเครื่อง (admin, ปฏิทิน, pay, status 390px, book 390px) 0 page errors, PDF A4 3 หน้า
+- Verification: typecheck PASS, lint 0 errors, test PASS 46 ไฟล์ / 353 เทสต์, migration local PASS, ตรวจหน้าจอในเครื่อง (admin, ปฏิทิน, pay, status 390px, book 390px) 0 page errors, PDF A4 4 หน้า (มีตารางอาหาร)
 - ยังไม่ได้ทดสอบ: ส่งอีเมล/LINE/Telegram จริง (เครื่องทดสอบไม่มี token)
 - ข้อจำกัด: "1 วันทำการ" นับจันทร์–ศุกร์ ไม่รู้วันหยุดนักขัตฤกษ์
 
