@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `851ded30-cbe9-4f7b-8bf2-8bad29ba57f7` (commit `5a9b794`; ไม่มี migration; rollback: `npx wrangler rollback 6ea99ed1-2d6e-449d-8cdf-fea9240944ff`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `8ab9306b-f20d-45a3-9ee7-2cf3df549920` (commit `18be5ee`; ไม่มี migration; rollback: `npx wrangler rollback 851ded30-cbe9-4f7b-8bf2-8bad29ba57f7`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,16 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — คืนปุ่มทางลัด "ไปหน้าผู้ดูแล" ใน popup ปฏิทิน
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — จัดการจากแท็บรายการคำขอได้ในหน้าเดิม
+
+- commit `18be5ee`; Worker `8ab9306b-f20d-45a3-9ee7-2cf3df549920` · ถอยกลับ: `npx wrangler rollback 851ded30-cbe9-4f7b-8bf2-8bad29ba57f7`
+- การ์ดคำขอมีปุ่ม "จัดการ" (staff: "ดูรายละเอียด") เปิด popup ทับหน้าเดิม; "จัดการในปฏิทิน" เปลี่ยนเป็นลิงก์รอง "ดูในปฏิทิน"; ปุ่มใน popup ปฏิทินเปลี่ยนชื่อเป็น "ไปรายการคำขอ"
+- ลบ prop `readOnly` ของ `BookingDetailModal`; สิทธิ์ใช้กติกาเดิม ไม่แก้ API/ฐานข้อมูล
+- ไฟล์: `app/admin/page.tsx`, `app/components/AdminCalendarPanel.tsx`, `BookingDetailModal.tsx`, `EventDetailModal.tsx`, `tests/e2e/smoke.spec.ts`
+- ตรวจ: typecheck/lint ผ่าน, test 358/358, e2e 16/16; localhost superadmin/admin/staff ที่ 1280px และ 375px ผ่าน; production smoke ผ่าน (ไม่ได้ล็อกอินบน production)
+- ค้าง: ทดสอบอีเมลจริง **NOT RUN** (ผู้ใช้ขอข้ามไว้ก่อน)
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — คืนปุ่มทางลัด "ไปหน้าผู้ดูแล" ใน popup ปฏิทิน
 
 - commit `5a9b794`; Worker `851ded30-cbe9-4f7b-8bf2-8bad29ba57f7` · ถอยกลับ: `npx wrangler rollback 6ea99ed1-2d6e-449d-8cdf-fea9240944ff`
 - `f283784` ลบลิงก์เดิมใน popup ของ `/calendar` ออก; คืนใน popup หน้าแรกและ `/calendar` สำหรับ superadmin/admin/staff (`/admin?code=...`) ไม่แสดงแก่ผู้ที่ไม่ล็อกอินและใน popup ของ `/admin`
