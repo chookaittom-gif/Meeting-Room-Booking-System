@@ -593,7 +593,11 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
 
     const [received, transfer, cash, free] = mails.map((m) => `${m.textBody}\n${m.htmlBody}`);
     expect(received).toContain('อาหารกลางวัน: ทั้งหมด (55 คน), อาหารว่าง: เฉพาะผู้จัดงาน (5 คน)');
-    expect(received).toContain('ข้อมูลออกใบเสร็จรับเงิน');
+    for (const text of [
+      'ข้อมูลออกใบเสร็จรับเงิน', 'สำนักงานใหญ่', 'โครงการตัวอย่าง', 'เข้าจัดเตรียม/ซ้อม', 'ประชุมออนไลน์: Zoom',
+      'อาหารพิเศษ/แพ้อาหาร: ฮาลาล 3', 'เวลาเสิร์ฟอาหารว่าง: เช้า 10:30', 'อุปกรณ์: โปรเจกเตอร์', 'หมายเหตุ: ขอไมค์ไร้สาย',
+      'การอบรม/สัมมนาวิชาการ', 'แบบโต๊ะประชุมยาว/วงรี (Boardroom)', 'ช่องทางชำระเงินที่เลือก: โอนเงิน',
+    ]) expect(received).toContain(text);
     expect(transfer).toContain('ช่องทางชำระเงิน: โอนเงิน');
     expect(transfer).toContain('อาหารกลางวัน: เฉพาะผู้เข้าร่วม (50 คน)');
     expect(cash).toContain('ช่องทางชำระเงิน: เงินสด');
