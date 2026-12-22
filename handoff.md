@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05` (commit `10a8730`, deploy ด้วย `npm run deploy`; ไม่มี migration; rollback: `npx wrangler rollback 99c85151-aed5-4b2f-8d85-80b88b82fe0d`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `43e502a0-aeb8-4106-bffd-8c4e125fa712` (commit `803530b`, deploy ด้วย `npm run deploy`; migration `0025` รันบน remote แล้ว; rollback: `npx wrangler rollback 7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,17 +17,16 @@
 
 ---
 
-## ⏳ รอปล่อยขึ้นระบบ (22 ธันวาคม 2569) — commits `a4e6033` + `4092fd3` + `803530b` ยังไม่ deploy
-
-**ห้าม `npm run deploy` ก่อนรัน migration `0025` บนฐานข้อมูลจริง** (โค้ดใหม่ใช้ตาราง `booking_audit` และคอลัมน์ `bookings.payment_method`) ต้องได้รับอนุมัติแยกก่อน
+## ✅ ปล่อยขึ้นระบบแล้ว (22 ธันวาคม 2569) — แท็บ Audit, ยกเลิกเอง, ชำระเงินสด และอื่น ๆ
 
 - งาน: แท็บ Audit, ผู้จองยกเลิกเอง (`/status`), superadmin แก้ใบที่อนุมัติแล้ว, ปุ่มแก้ไขในปฏิทินผู้ดูแล, อาหารจัดให้ใคร, Wi-Fi กรอกเอง, เลือกโอน/เงินสด พร้อมกำหนดชำระใหม่, Font รายงานตามมาตรฐานราชการ
-- ลำดับปล่อย: สำรอง `npx wrangler d1 export meeting_db --remote --output <ไฟล์นอก repo>` → `npm run d1:migrate:remote` → ตรวจว่า remote มี `booking_audit`, `trg_audit_history`, `trg_audit_payment`, `bookings.payment_method` (ถ้าไม่ครบ ห้าม deploy) → `npm run deploy` → smoke check `/`, `/status`, `/book`, `/admin/login`
-- ถอยกลับ: `npx wrangler rollback 7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05`; ถ้าต้องถอย schema ใช้ `migrations/rollback/0025_rollback_audit_and_payment_method.sql` (export `booking_audit` ก่อน)
-- Verification: typecheck PASS, lint 0 errors, test PASS 46 ไฟล์ / 353 เทสต์, migration local PASS, ตรวจหน้าจอในเครื่อง (admin, ปฏิทิน, pay, status 390px, book 390px) 0 page errors, PDF A4 4 หน้า (มีตารางอาหาร)
-- ข้อสังเกต: เทสต์ phase35 "self-cancel is refused on the day of use" ล้ม 1 ครั้ง แล้วรันซ้ำผ่าน 4 รอบ ยังไม่ทราบสาเหตุ
-- ยังไม่ได้ทดสอบ: ส่งอีเมล/LINE/Telegram จริง (เครื่องทดสอบไม่มี token)
-- ข้อจำกัด: "1 วันทำการ" นับจันทร์–ศุกร์ ไม่รู้วันหยุดนักขัตฤกษ์
+- Commits: `a4e6033`, `4092fd3`, `803530b` · Worker Version `43e502a0-aeb8-4106-bffd-8c4e125fa712`
+- ฐานข้อมูลจริง: สำรองก่อนปล่อยที่ `C:\Users\ADMIN\Documents\meeting-db-backups\meeting_db-2026-12-22.sql` (นอก repo มีข้อมูลส่วนบุคคล); migration `0025` สำเร็จ ตรวจพบ `booking_audit`, trigger 2 ตัว, `bookings.payment_method` ครบ; ย้อนเก็บประวัติเดิมเข้า Audit 9 รายการ; การจอง 4 แถวเท่าเดิม
+- Verification: typecheck PASS, lint 0 errors, test 46 ไฟล์ / 353 เทสต์ PASS; production smoke `/`, `/status`, `/book`, `/admin/login` แสดงผลปกติ 0 console errors, `/api/admin/audit` ไม่ล็อกอินได้ 401, `/report` 200
+- ถอยกลับ: `npx wrangler rollback 7b7483d4-cfb0-4cda-8ae7-31ba5c2d9b05` (schema ใหม่เป็นการเพิ่มเท่านั้น โค้ดเก่าใช้ต่อได้); ถ้าต้องถอย schema ใช้ `migrations/rollback/0025_rollback_audit_and_payment_method.sql` (export `booking_audit` ก่อน)
+- ยังไม่ได้ทดสอบ: ส่งอีเมล/LINE/Telegram จริง; หน้าผู้ดูแลหลังล็อกอินบนระบบจริง
+- ข้อจำกัด: "1 วันทำการ" ไม่หักวันหยุดนักขัตฤกษ์; กด "รับเงินสดแล้ว" ผิดย้อนจากหน้าจอไม่ได้
+- ข้อสังเกต: เทสต์ phase35 "self-cancel is refused on the day of use" ล้ม 1 ครั้ง รันซ้ำผ่าน 4 รอบ ยังไม่ทราบสาเหตุ
 
 ---
 
