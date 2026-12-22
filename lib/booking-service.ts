@@ -858,7 +858,7 @@ export async function updateBookingStatus(
   toStatus: BookingStatus,
   changedByAdminId: string,
   reason?: string,
-  { requireUnpaid = false }: { requireUnpaid?: boolean } = {}
+  { requireUnpaid = false, allowRejectApproved = false }: { requireUnpaid?: boolean; allowRejectApproved?: boolean } = {}
 ): Promise<void> {
   // Validate allowed transitions
   if (fromStatus === 'pending') {
@@ -866,7 +866,10 @@ export async function updateBookingStatus(
       throw new StatusTransitionError(`ไม่อนุญาตให้เปลี่ยนสถานะจาก pending เป็น ${toStatus}`);
     }
   } else if (fromStatus === 'approved') {
-    if (toStatus !== 'cancelled') {
+    // Superadmin only (checked by the route). Money already received blocks it.
+    if (toStatus === 'rejected' && allowRejectApproved) {
+      requireUnpaid = true;
+    } else if (toStatus !== 'cancelled') {
       throw new StatusTransitionError(`ไม่อนุญาตให้เปลี่ยนสถานะจาก approved เป็น ${toStatus} (เปลี่ยนได้เฉพาะ cancelled)`);
     }
   } else {
@@ -918,6 +921,13 @@ export async function updateBookingStatus(
       .bind(toStatus, now, bookingId, fromStatus),
   ]);
   if (!results[results.length - 1].meta.changes) {
+    if (requireUnpaid) {
+      const paid = await db
+        .prepare("SELECT 1 FROM bookings WHERE id = ? AND status = ? AND (payment_slip_uploaded_at IS NOT NULL OR payment_status = 'verified')")
+        .bind(bookingId, fromStatus)
+        .first();
+      if (paid) throw new StatusTransitionError('เปลี่ยนสถานะไม่ได้ เนื่องจากมีการแนบสลิปหรือรับชำระเงินแล้ว');
+    }
     throw new StatusTransitionError('ไม่สามารถเปลี่ยนสถานะได้ เนื่องจากสถานะปัจจุบันของรายการเปลี่ยนไปแล้ว');
   }
 }

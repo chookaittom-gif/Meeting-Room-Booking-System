@@ -45,13 +45,19 @@ export async function PATCH(
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
+    const rejectApproved = from_status === "approved" && to_status === "rejected";
+    if (rejectApproved && session.role !== "superadmin") {
+      return NextResponse.json({ error: "เฉพาะ Superadmin เท่านั้นที่ไม่อนุมัติรายการที่อนุมัติแล้วได้" }, { status: 403 });
+    }
+
     await updateBookingStatus(
       db,
       bookingId,
       from_status as BookingStatus,
       to_status as BookingStatus,
       session.adminId,
-      reason
+      reason,
+      { allowRejectApproved: rejectApproved }
     );
 
     let lineNotification = null;

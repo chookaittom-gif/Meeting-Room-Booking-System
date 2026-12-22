@@ -1,23 +1,17 @@
 "use client";
 
+import BookingDetailModal from "@/app/components/BookingDetailModal";
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  CheckCircle,
-  XCircle,
-  Clock,
-  MapPin,
-  Phone,
-  Building2,
-  Users,
   X,
   Loader2,
   RefreshCw,
-  FileText,
 } from "lucide-react";
-import { BookingStatus, baseBookingCode, getRoomShortLabel, getRoomName } from "@/lib/types";
-import { addDaysToDateStr, formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
+import { BookingStatus, baseBookingCode, getRoomShortLabel } from "@/lib/types";
+import { addDaysToDateStr } from "@/lib/date-utils";
 import {
   BLOCKING_STATUSES,
   THAI_DAY_SHORT,
@@ -75,15 +69,7 @@ interface AdminCalendarPanelProps {
   viewMode: AdminCalendarViewMode;
   onAnchorChange: (dateStr: string) => void;
   onViewModeChange: (mode: AdminCalendarViewMode) => void;
-  canManage: boolean;
-  isProcessingAction: boolean;
-  onApprove: (booking: AdminCalendarBooking) => void;
-  onReject: (booking: AdminCalendarBooking) => void;
-  onCancel: (booking: AdminCalendarBooking) => void;
-  onOpenFullDetails: (booking: AdminCalendarBooking) => void;
-  canEdit: (booking: AdminCalendarBooking) => boolean;
-  onEdit: (booking: AdminCalendarBooking) => void;
-  hasParentModal?: boolean;
+  role: string;
 }
 
 const STATUS_BADGE: Record<BookingStatus, { label: string; cls: string }> = {
@@ -130,38 +116,19 @@ export function AdminCalendarPanel({
   viewMode,
   onAnchorChange,
   onViewModeChange,
-  canManage,
-  isProcessingAction,
-  onApprove,
-  onReject,
-  onCancel,
-  onOpenFullDetails,
-  canEdit,
-  onEdit,
-  hasParentModal = false,
+  role,
 }: AdminCalendarPanelProps) {
   const todayStr = getBangkokTodayStr();
   const [selected, setSelected] = useState<AdminCalendarBooking | null>(null);
   const [dayListDate, setDayListDate] = useState<string | null>(null);
 
-  // Sync selected modal when parent reloads bookings after approve/reject
-  useEffect(() => {
-    if (!selected) return;
-    const fresh = bookings.find((b) => b.id === selected.id);
-    if (fresh) setSelected(fresh);
-    else setSelected(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookings]);
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || hasParentModal) return;
-      if (selected) setSelected(null);
-      else if (dayListDate) setDayListDate(null);
+      if (e.key === "Escape" && !selected && dayListDate) setDayListDate(null);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [selected, dayListDate, hasParentModal]);
+  }, [selected, dayListDate]);
 
   const weekDates = useMemo(() => getWeekDateStrs(anchorDate), [anchorDate]);
   const anchorMonth = useMemo(() => getMonthParts(anchorDate), [anchorDate]);
@@ -583,156 +550,15 @@ export function AdminCalendarPanel({
         </div>
       )}
 
-      {/* Admin Action Modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-cal-modal-title"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-md w-full border border-[#e4e2ea] shadow-[0_25px_60px_rgba(0,0,0,0.2)] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="px-5 py-4 border-b border-[#e4e2ea] bg-[#faf9fd] flex items-center justify-between"
-              style={{ borderTop: `4px solid ${getRoomColor(selected.room_id).hex}` }}
-            >
-              <div>
-                <h3 id="admin-cal-modal-title" className="font-extrabold text-base text-[#18181b]">
-                  {selected.activity_name}
-                </h3>
-                <p className="text-xs font-mono font-bold text-[#582c83]">
-                  {baseBookingCode(selected.booking_code)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="ปิดรายละเอียด"
-                className="w-11 h-11 rounded-xl flex items-center justify-center text-[#52525b] hover:bg-white cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3 text-xs sm:text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_BADGE[selected.status].cls}`}>
-                  {STATUS_BADGE[selected.status].label}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#18181b]">
-                  <MapPin className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                  {getRoomName(selected.room_id)}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-xs text-[#52525b] font-medium tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-[#582c83] shrink-0" aria-hidden="true" />
-                <span>
-                  {formatThaiEpochDate(selected.starts_at, false)}
-                  {(selected.days_total ?? 1) > 1 ? ` (วันที่ ${selected.day_index}/${selected.days_total})` : ""} ·{" "}
-                  {formatThaiEpochTime(selected.starts_at)} – {formatThaiEpochTime(selected.ends_at)}
-                </span>
-              </div>
-
-              <div className="rounded-xl bg-[#faf9fd] border border-[#e4e2ea] p-3.5 space-y-1.5 text-xs">
-                <p className="font-bold text-[#18181b] flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#582c83] shrink-0" aria-hidden="true" />
-                  ผู้ประสานงาน: {selected.coordinator_name}
-                  <span className="text-[#71717a] font-medium">
-                    ({(selected.attendees_count || 0) + (selected.staff_count || 0)} คน)
-                  </span>
-                </p>
-                {selected.coordinator_phone && (
-                  <a
-                    href={`tel:${selected.coordinator_phone}`}
-                    className="inline-flex items-center gap-1.5 font-bold text-[#582c83] hover:underline"
-                  >
-                    <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    {selected.coordinator_phone}
-                  </a>
-                )}
-                {(selected.organization_name || selected.project_name) && (
-                  <p className="text-[#52525b] flex items-start gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-[#582c83] shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>
-                      {selected.organization_name && <span>หน่วยงาน: <strong className="text-[#18181b]">{selected.organization_name}</strong></span>}
-                      {selected.organization_name && selected.project_name && " · "}
-                      {selected.project_name && <span>โครงการ: {selected.project_name}</span>}
-                    </span>
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="px-5 py-4 bg-[#faf9fd] border-t border-[#e4e2ea] flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={isProcessingAction}
-                onClick={() => onOpenFullDetails(selected)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-xs font-bold text-[#18181b] touch-target cursor-pointer disabled:opacity-50"
-              >
-                <FileText className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                ดูรายละเอียดเต็ม
-              </button>
-
-              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-                {canEdit(selected) && (
-                  <button
-                    type="button"
-                    disabled={isProcessingAction}
-                    onClick={() => {
-                      setSelected(null);
-                      onEdit(selected);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
-                  >
-                    แก้ไขข้อมูล
-                  </button>
-                )}
-                {canManage && (selected.status === "pending" || selected.status === "approved") && (
-                  <button
-                    type="button"
-                    disabled={isProcessingAction}
-                    onClick={() => onCancel(selected)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
-                  >
-                    ยกเลิกการจอง
-                  </button>
-                )}
-                {!canManage ? (
-                  <span className="text-xs font-semibold text-gray-500 bg-gray-100 border border-gray-200 px-3 py-2 rounded-xl">
-                    สิทธิ์ดูข้อมูลอย่างเดียว
-                  </span>
-                ) : selected.status === "pending" ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={isProcessingAction}
-                      onClick={() => onReject(selected)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
-                    >
-                      <XCircle className="w-4 h-4" aria-hidden="true" />
-                      ไม่อนุมัติ
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isProcessingAction}
-                      onClick={() => onApprove(selected)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
-                    >
-                      <CheckCircle className="w-4 h-4" aria-hidden="true" />
-                      อนุมัติ
-                    </button>
-                  </>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </div>
+      {selected && role && (
+        <BookingDetailModal
+          key={selected.id}
+          code={baseBookingCode(selected.booking_code)}
+          role={role}
+          readOnly={role === "staff"}
+          onClose={() => setSelected(null)}
+          onChanged={onRetry}
+        />
       )}
     </div>
   );

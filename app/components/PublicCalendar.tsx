@@ -1,10 +1,12 @@
 "use client";
 
+import { EventDetailModal } from "@/app/components/EventDetailModal";
+
 import React, { useState, useEffect, useRef, useId, useMemo } from "react";
 import { PublicCalendarEvent, BookingStatus, baseBookingCode, getRoomShortLabel } from "@/lib/types";
 import { Pagination } from "@/app/components/Pagination";
 import { getRoomColor, BLOCKING_STATUSES, getBangkokTodayStr } from "@/lib/calendar-rooms";
-import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, MapPin, Tag, Loader2 } from "lucide-react";
+import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, Clock, Loader2 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500" },
@@ -603,94 +605,14 @@ export function PublicCalendar() {
         </div>
       )}
 
-      {/* =================== EVENT DETAIL MODAL (No PII) =================== */}
+      {/* =================== EVENT DETAIL / MANAGEMENT =================== */}
       {selectedEvent && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-title"
-        >
-          <div className="bg-white rounded-2xl max-w-md w-full border border-[#e4e2ea] shadow-[0_25px_60px_rgba(0,0,0,0.15)] overflow-hidden">
-            <div className="p-5 border-b border-[#e4e2ea] flex items-center justify-between bg-[#faf8fd]">
-              <h3 id="modal-title" className="font-extrabold text-base text-[#18181b]">รายละเอียดการจองห้องประชุม</h3>
-              <button
-                onClick={() => setSelectedEvent(null)}
-                aria-label="ปิด"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[#52525b] hover:text-[#18181b] hover:bg-white touch-target transition-colors"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[#52525b] font-medium">รหัสอ้างอิง:</span>
-                <span className="font-mono font-bold text-sm text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-3 py-1 rounded-lg">
-                  {baseBookingCode(selectedEvent.booking_code)}
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-xs text-[#52525b] font-medium">ชื่อกิจกรรม:</span>
-                <h4 className="font-bold text-base text-[#18181b]">{selectedEvent.activity_name}</h4>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#e4e2ea]">
-                <div className="space-y-1">
-                  <span className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
-                    <MapPin className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                    สถานที่
-                  </span>
-                  <p className="font-bold text-xs text-[#18181b]">{selectedEvent.room_name}</p>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
-                    <Tag className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                    สถานะ
-                  </span>
-                  <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                      STATUS_CONFIG[selectedEvent.status].bg
-                    } ${STATUS_CONFIG[selectedEvent.status].text} ${
-                      STATUS_CONFIG[selectedEvent.status].border
-                    }`}
-                  >
-                    {STATUS_CONFIG[selectedEvent.status].label}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1 pt-2 border-t border-[#e4e2ea]">
-                <span className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
-                  <Clock className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                  วันและเวลา
-                </span>
-                <p className="font-bold text-xs text-[#18181b]">
-                  วันที่ {formatThaiDate(selectedEvent.starts_at)}
-                  {(selectedEvent.days_total ?? 1) > 1 ? ` (วันที่ ${selectedEvent.day_index}/${selectedEvent.days_total})` : ""}
-                </p>
-                <p className="text-xs text-[#52525b] font-medium">
-                  เวลา {formatThaiTime(selectedEvent.starts_at)} – {formatThaiTime(selectedEvent.ends_at)}
-                </p>
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5 text-xs text-blue-700 leading-relaxed">
-                ข้อมูลผู้ประสานงานและรายละเอียดอาหารจะไม่แสดงในปฏิทินสาธารณะตามระเบียบรักษาความปลอดภัยข้อมูลส่วนบุคคล
-              </div>
-            </div>
-
-            <div className="p-4 bg-[#f8f8fc] border-t border-[#e4e2ea] flex justify-end">
-              <button
-                onClick={() => setSelectedEvent(null)}
-                className="px-5 py-2 rounded-xl bg-white border border-[#e4e2ea] hover:bg-[#f5f0fa] font-bold text-xs text-[#18181b] touch-target transition-colors"
-              >
-                ปิดหน้าต่าง
-              </button>
-            </div>
-          </div>
-        </div>
+        <EventDetailModal
+          key={selectedEvent.id}
+          event={selectedEvent}
+          onClose={() => setSelectedEvent(null)}
+          onChanged={() => void fetchEvents()}
+        />
       )}
     </div>
   );

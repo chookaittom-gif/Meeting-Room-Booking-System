@@ -2,20 +2,16 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
-import { CalendarEventActions } from "@/app/components/CalendarEventActions";
+import { EventDetailModal } from "@/app/components/EventDetailModal";
 import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
   X,
-  Clock,
-  MapPin,
-  Tag,
   Loader2,
   RefreshCw,
   AlertCircle,
   Check,
-  ExternalLink,
   CalendarDays,
   Plus,
 } from "lucide-react";
@@ -26,10 +22,8 @@ import {
   ROOM_LIST,
   baseBookingCode,
   getRoomShortLabel,
-  getRoomName,
 } from "@/lib/types";
 import { addDaysToDateStr } from "@/lib/date-utils";
-import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import {
   ROOM_COLOR_MAP,
   getRoomColor,
@@ -106,8 +100,6 @@ function buildBookingUrl(
 }
 
 export function CalendarWorkspace({ role }: { role: string | null }) {
-  const isAdmin = role !== null;
-  const eventActionBusy = useRef(false);
   const [todayStr, setTodayStr] = useState<string>(() => getBangkokTodayStr());
   const [nowMin, setNowMin] = useState<number>(() => getBangkokNowMinutes());
   const [anchorDate, setAnchorDate] = useState<string>(() => getBangkokTodayStr());
@@ -166,6 +158,20 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
     }
   }, [highlightedCode, isLoading, events, viewMode, showInactive]);
 
+  const closeEvent = useCallback(() => setSelectedEvent(null), []);
+
+  // `?open=1` (from the admin list) opens the highlighted booking once
+  const hasOpenedFromLink = useRef(false);
+  useEffect(() => {
+    if (!highlightedCode || isLoading || hasOpenedFromLink.current) return;
+    if (new URLSearchParams(window.location.search).get("open") !== "1") return;
+    const match = events.find((ev) => baseBookingCode(ev.booking_code).toUpperCase() === highlightedCode);
+    if (match) {
+      hasOpenedFromLink.current = true;
+      setSelectedEvent(match);
+    }
+  }, [highlightedCode, isLoading, events]);
+
   // Sync mobile default view once after mount without hydration mismatch
   useEffect(() => {
     const isNarrow = window.matchMedia("(max-width: 767px)").matches;
@@ -191,10 +197,8 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
   // Escape key closes top-most overlay
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || eventActionBusy.current) return;
-      if (selectedEvent) {
-        setSelectedEvent(null);
-      } else if (freeDrawer) {
+      if (e.key !== "Escape" || selectedEvent) return; // the event popup handles its own
+      if (freeDrawer) {
         setFreeDrawer(null);
       } else if (isFilterOpen) {
         setIsFilterOpen(false);
@@ -1597,135 +1601,15 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
         </div>
       )}
 
-      {/* =================== EVENT DETAIL MODAL (No PII) =================== */}
+      {/* =================== EVENT DETAIL / MANAGEMENT =================== */}
       {selectedEvent && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="workspace-event-title"
-          onClick={() => setSelectedEvent(null)}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-md w-full max-h-[92vh] border border-[#e4e2ea] shadow-[0_25px_60px_rgba(0,0,0,0.18)] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="p-5 border-b border-[#e4e2ea] flex items-center justify-between bg-[#faf9fd]"
-              style={{ borderTop: `4px solid ${getRoomColor(selectedEvent.room_id).hex}` }}
-            >
-              <h3 id="workspace-event-title" className="font-extrabold text-base text-[#18181b]">
-                รายละเอียดการจองห้องประชุม
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedEvent(null)}
-                aria-label="ปิดรายละเอียด"
-                className="w-11 h-11 rounded-xl flex items-center justify-center text-[#52525b] hover:text-[#18181b] hover:bg-white cursor-pointer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-[#52525b] font-medium">รหัสอ้างอิง</span>
-                <span className="font-mono font-bold text-sm text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-3 py-1 rounded-lg">
-                  {baseBookingCode(selectedEvent.booking_code)}
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-xs text-[#52525b] font-medium">ชื่อกิจกรรม</span>
-                <h4 className="font-bold text-base text-[#18181b]">{selectedEvent.activity_name}</h4>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#e4e2ea]">
-                <div className="space-y-1">
-                  <span className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
-                    <MapPin className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                    สถานที่
-                  </span>
-                  <p className="font-bold text-xs text-[#18181b] flex items-center gap-1.5">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: getRoomColor(selectedEvent.room_id).hex }}
-                      aria-hidden="true"
-                    />
-                    {getRoomName(selectedEvent.room_id)}
-                  </p>
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
-                    <Tag className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                    สถานะ
-                  </span>
-                  <span
-                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                      STATUS_BADGE[selectedEvent.status].bg
-                    } ${STATUS_BADGE[selectedEvent.status].text} ${
-                      STATUS_BADGE[selectedEvent.status].border
-                    }`}
-                  >
-                    {STATUS_BADGE[selectedEvent.status].label}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1 pt-2 border-t border-[#e4e2ea]">
-                <span className="text-xs text-[#52525b] flex items-center gap-1 font-medium">
-                  <Clock className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
-                  วันและเวลา
-                </span>
-                <p className="font-bold text-xs text-[#18181b]">
-                  วันที่ {formatThaiEpochDate(selectedEvent.starts_at, false)}
-                  {(selectedEvent.days_total ?? 1) > 1
-                    ? ` (วันที่ ${selectedEvent.day_index}/${selectedEvent.days_total})`
-                    : ""}
-                </p>
-                <p className="text-xs text-[#52525b] font-medium tabular-nums">
-                  เวลา {formatThaiEpochTime(selectedEvent.starts_at)} – {formatThaiEpochTime(selectedEvent.ends_at)}
-                </p>
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-800 leading-relaxed">
-                ข้อมูลผู้ประสานงานและรายละเอียดอาหารจะไม่แสดงในปฏิทินสาธารณะตามระเบียบคุ้มครองข้อมูลส่วนบุคคล
-              </div>
-            </div>
-
-            <div className="p-4 bg-[#faf9fd] border-t border-[#e4e2ea] flex flex-wrap items-center justify-end gap-2">
-              <CalendarEventActions
-                key={selectedEvent.id}
-                event={selectedEvent}
-                role={role}
-                onBusyChange={(busy) => {
-                  eventActionBusy.current = busy;
-                }}
-                onChanged={() => {
-                  setSelectedEvent(null);
-                  void fetchEvents();
-                }}
-              />
-              {isAdmin && (
-                <Link
-                  href={`/admin?code=${encodeURIComponent(baseBookingCode(selectedEvent.booking_code))}`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white font-bold text-xs touch-target transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                  เปิดจัดการในหน้าผู้ดูแล
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedEvent(null)}
-                className="px-5 py-2.5 rounded-xl bg-white border border-[#e4e2ea] hover:bg-[#f5f0fa] font-bold text-xs text-[#18181b] touch-target transition-colors cursor-pointer"
-              >
-                ปิดหน้าต่าง
-              </button>
-            </div>
-          </div>
-        </div>
+        <EventDetailModal
+          key={selectedEvent.id}
+          event={selectedEvent}
+          role={role}
+          onClose={closeEvent}
+          onChanged={() => void fetchEvents()}
+        />
       )}
     </div>
   );

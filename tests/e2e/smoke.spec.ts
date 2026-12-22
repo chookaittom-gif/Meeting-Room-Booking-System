@@ -132,6 +132,9 @@ test("admin: approving paid booking warns when bank account is missing", async (
   expect(clearBank.status()).toBe(200);
 
   await page.getByRole("button", { name: /รายการคำขอ/ }).click();
+  // Actions live in the calendar popup; the list only links to it
+  await page.getByRole("button", { name: /รอการอนุมัติ/ }).first().click();
+  await page.getByRole("link", { name: "จัดการในปฏิทิน" }).first().click();
   const approveBtn = page.getByRole("button", { name: "อนุมัติ", exact: true }).first();
   await expect(approveBtn).toBeVisible();
   await approveBtn.click();

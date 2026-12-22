@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
@@ -80,6 +81,15 @@ interface PublicStatus {
 }
 
 export default function BookingStatusPage() {
+  return (
+    <Suspense fallback={null}>
+      <BookingStatus />
+    </Suspense>
+  );
+}
+
+function BookingStatus() {
+  const cancelMode = useSearchParams().get("mode") === "cancel";
   const [code, setCode] = useState("");
   const [last4, setLast4] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -166,9 +176,10 @@ export default function BookingStatusPage() {
   return (
     <div className="w-full max-w-xl mx-auto py-6 space-y-6">
       <div className="space-y-1.5">
-        <h1 className="text-2xl sm:text-3xl font-black text-[#1e1e24] tracking-tight">เช็กสถานะการจอง</h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-[#1e1e24] tracking-tight">{cancelMode ? "ยกเลิกการจอง" : "เช็กสถานะการจอง"}</h1>
         <p className="text-sm text-[#595963] leading-relaxed">
           กรอกรหัสอ้างอิงการจองและเลข 4 ตัวท้ายของเบอร์โทรผู้ประสานงานที่ให้ไว้ตอนจอง
+          {cancelMode ? " เมื่อข้อมูลตรงกันจะมีปุ่มยกเลิก (ก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่แนบสลิปหรือชำระเงิน)" : ""}
         </p>
       </div>
 
@@ -226,7 +237,7 @@ export default function BookingStatusPage() {
           ) : (
             <>
               <Search className="w-4 h-4" aria-hidden="true" />
-              ตรวจสอบสถานะ
+              {cancelMode ? "ค้นหาการจอง" : "ตรวจสอบสถานะ"}
             </>
           )}
         </button>
@@ -276,6 +287,12 @@ export default function BookingStatusPage() {
                 </button>
               </div>
             ))}
+
+          {cancelMode && !result.can_cancel && (result.status === "pending" || result.status === "approved") && (
+            <p className="text-xs sm:text-sm font-semibold text-amber-800">
+              รายการนี้ยกเลิกเองไม่ได้ กรุณาติดต่อเจ้าหน้าที่
+            </p>
+          )}
 
           {result.status === "approved" ? (
             paymentView ? (

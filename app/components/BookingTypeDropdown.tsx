@@ -59,7 +59,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
         }
       >
         <span className="inline-flex items-center gap-1.5">
-          <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <CalendarDays className={`w-4 h-4 shrink-0 ${variant === "nav" ? "hidden min-[400px]:block" : ""}`} aria-hidden="true" />
           {variant === "cta" ? (
             <span>เริ่มจองห้องประชุมนี้</span>
           ) : (

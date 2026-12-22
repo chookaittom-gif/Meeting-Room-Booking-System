@@ -5,7 +5,7 @@ import { Footer } from "./components/Footer";
 import { verifySessionToken } from "../lib/auth";
 import Image from "next/image";
 import Link from "next/link";
-import { LogIn, BarChart3, ShieldCheck, Search, CalendarRange } from "lucide-react";
+import { LogIn, BarChart3, ShieldCheck, Search, CalendarRange, CalendarX } from "lucide-react";
 import { BookingTypeDropdown } from "./components/BookingTypeDropdown";
 
 export const metadata: Metadata = {
@@ -41,7 +41,7 @@ export default async function RootLayout({
 
         {/* Header Navigation */}
         <header className="w-full bg-white border-b border-[#e4e2ea] sticky top-0 z-40 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
-          <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-0 flex items-center justify-between gap-1.5 sm:gap-2" style={{ minHeight: "64px" }}>
+          <div className="max-w-7xl mx-auto px-1.5 min-[400px]:px-2.5 sm:px-6 py-0 flex items-center justify-between gap-1.5 sm:gap-2" style={{ minHeight: "64px" }}>
             <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 touch-target" aria-label="หน้าหลัก ระบบจองห้องประชุม">
               <div
                 className="relative w-10 h-10 shrink-0 rounded-[10px] bg-white border border-[#e4e2ea] shadow-2xs flex items-center justify-center overflow-hidden"
@@ -66,14 +66,14 @@ export default async function RootLayout({
               </div>
             </Link>
 
-            <nav className="flex items-center gap-1 sm:gap-2.5 shrink-0" aria-label="เมนูหลัก">
+            <nav className="flex items-center gap-0.5 min-[480px]:gap-1 sm:gap-2.5 shrink-0" aria-label="เมนูหลัก">
               <Link
                 href="/calendar"
                 aria-label="ปฏิทินการใช้ห้องประชุม"
                 className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
                 <CalendarRange className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="hidden min-[360px]:inline">ปฏิทิน</span>
+                <span className="hidden min-[480px]:inline">ปฏิทิน</span>
               </Link>
               <BookingTypeDropdown variant="nav" />
               <Link
@@ -82,15 +82,23 @@ export default async function RootLayout({
                 className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
                 <Search className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">เช็กสถานะ</span>
+                <span className="hidden md:inline">เช็กสถานะ</span>
+              </Link>
+              <Link
+                href="/status?mode=cancel"
+                aria-label="ยกเลิกการจอง"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 hover:border-rose-400 transition-colors touch-target whitespace-nowrap"
+              >
+                <CalendarX className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">ยกเลิกการจอง</span>
               </Link>
               <Link
                 href="/stats"
                 aria-label="สถิติการจอง"
-                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                className="hidden min-[360px]:inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
                 <BarChart3 className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">สถิติ</span>
+                <span className="hidden md:inline">สถิติ</span>
               </Link>
               {!isLoggedIn ? (
                 <Link
@@ -99,7 +107,7 @@ export default async function RootLayout({
                   className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
                 >
                   <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">เข้าสู่ระบบ</span>
+                  <span className="hidden md:inline">เข้าสู่ระบบ</span>
                 </Link>
               ) : (
                 <Link
@@ -108,7 +116,7 @@ export default async function RootLayout({
                   className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">ผู้ดูแล</span>
+                  <span className="hidden md:inline">ผู้ดูแล</span>
                 </Link>
               )}
             </nav>
