@@ -37,6 +37,7 @@ import {
   LayoutGrid,
   Download,
   Building2,
+  Pencil,
 } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -1013,13 +1014,23 @@ export default function AdminDashboardPage() {
                     ดูรายการอาหาร/ของว่าง ({b.items?.length || 0} รายการ) และประวัติ
                   </button>
 
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto sm:ml-auto">
                   <a
                     href={`/calendar?date=${new Date((b.starts_at + 7 * 3600) * 1000).toISOString().slice(0, 10)}&code=${encodeURIComponent(baseBookingCode(b.booking_code))}&open=1`}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full sm:w-auto sm:ml-auto px-4 py-2 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-[#d9d0e6] bg-white hover:bg-[#f5f0fa] text-[#582c83] text-xs font-bold touch-target transition-colors"
                   >
                     <Calendar className="w-4 h-4" aria-hidden="true" />
-                    {adminUser.role === "staff" ? "ดูในปฏิทิน" : "จัดการในปฏิทิน"}
+                    ดูในปฏิทิน
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBookingDetails(b)}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target transition-colors"
+                  >
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                    {adminUser.role === "staff" ? "ดูรายละเอียด" : "จัดการ"}
+                  </button>
+                  </div>
                 </div>
               </div>
             );
@@ -1043,7 +1054,6 @@ export default function AdminDashboardPage() {
           key={selectedBookingDetails.id}
           code={baseBookingCode(selectedBookingDetails.booking_code)}
           role={adminUser.role}
-          readOnly
           onClose={() => setSelectedBookingDetails(null)}
           onChanged={() => setReloadKey((k) => k + 1)}
         />

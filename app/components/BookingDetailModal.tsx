@@ -1,6 +1,6 @@
 "use client";
 
-/** Full booking view. Admin/superadmin manage from here; `readOnly` is for the /admin list. */
+/** Full booking view. Admin/superadmin manage from here. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BookingStatus, lunchHeadcountForItem, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode } from "@/lib/types";
@@ -95,14 +95,12 @@ const actionBtn = "min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold inline-
 export default function BookingDetailModal({
   code,
   role,
-  readOnly = false,
   adminHref,
   onClose,
   onChanged,
 }: {
   code: string;
   role: string;
-  readOnly?: boolean;
   /** Shortcut to this booking in /admin; only popups opened outside /admin pass it. */
   adminHref?: string;
   onClose: () => void;
@@ -134,7 +132,7 @@ export default function BookingDetailModal({
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
 
-  const canManage = !readOnly && (role === "admin" || role === "superadmin");
+  const canManage = (role === "admin" || role === "superadmin");
   const isSuper = role === "superadmin";
   const canEditBooking = (b: { status: string }) => b.status === "pending" || (b.status === "approved" && isSuper);
 
@@ -966,7 +964,7 @@ export default function BookingDetailModal({
                 {adminHref && (
                   <Link href={adminHref} className={`${actionBtn} border border-[#d9d0e6] bg-white text-[#582c83] hover:bg-[#f5f0fa]`}>
                     <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                    ไปหน้าผู้ดูแล
+                    ไปรายการคำขอ
                   </Link>
                 )}
                 <button type="button" disabled={isProcessingAction} onClick={close} className={`${actionBtn} bg-white border border-[#e6e2ea] text-[#1e1e24] hover:bg-gray-50`}>

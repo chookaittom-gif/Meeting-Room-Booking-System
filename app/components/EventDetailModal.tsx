@@ -174,7 +174,7 @@ export function EventDetailModal({
           {role === "staff" && (
             <Link href={adminHref} className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white font-bold text-xs touch-target transition-colors">
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-              ไปหน้าผู้ดูแล
+              ไปรายการคำขอ
             </Link>
           )}
 

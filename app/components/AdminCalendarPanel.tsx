@@ -555,7 +555,6 @@ export function AdminCalendarPanel({
           key={selected.id}
           code={baseBookingCode(selected.booking_code)}
           role={role}
-          readOnly={role === "staff"}
           onClose={() => setSelected(null)}
           onChanged={onRetry}
         />
