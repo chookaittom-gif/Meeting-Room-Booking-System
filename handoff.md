@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `cd6997cb-a7bc-4ca7-a53b-8285e2265048` (commit `cd03db4`; ไม่มี migration; rollback: `npx wrangler rollback 43e502a0-aeb8-4106-bffd-8c4e125fa712`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `6ea99ed1-2d6e-449d-8cdf-fea9240944ff` (commit `4165371`; ไม่มี migration; rollback: `npx wrangler rollback cd6997cb-a7bc-4ca7-a53b-8285e2265048`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — จัดการ/ยกเลิกการจองจากหน้าปฏิทิน และช่องทางชำระเงินในอีเมลฉบับแรก
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — จัดการการจองจากทุกปฏิทิน
+
+- commit `f283784`, `4165371`; Worker `6ea99ed1-2d6e-449d-8cdf-fea9240944ff`
+- popup เดียวกันใช้ที่หน้าแรก, `/calendar`, ปฏิทินใน `/admin` (`EventDetailModal`, `BookingDetailModal`, `BookerCancel`; ลบ `CalendarEventActions`)
+- การ์ดใน `/admin` ไม่มีปุ่มจัดการแล้ว ใช้ลิงก์ "จัดการในปฏิทิน" (`/calendar?...&open=1`)
+- กติกาใหม่: superadmin เปลี่ยน `approved` → `rejected` ได้ (ต้องมีเหตุผล; ห้ามถ้ามีสลิปหรือชำระแล้ว; ไม่ส่งอีเมลหาผู้จอง)
+- เมนู "ยกเลิกการจอง" → `/status?mode=cancel`; จอเล็กกว่า 360px ซ่อนไอคอนสถิติ
+- ตรวจ: typecheck/lint ผ่าน, test 358/358, e2e smoke 16/16 (รันก่อนแก้ Escape/ป้ายสถานะ), ทดสอบ superadmin/admin/staff/ผู้จองบน localhost, production smoke ผ่าน (ไม่ได้ล็อกอินบน production)
+- ค้าง: ทดสอบอีเมลจริงรอบ 1 และ 2 (รอผู้ใช้จองใบทดสอบโอนเงิน/เงินสด)
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — จัดการ/ยกเลิกการจองจากหน้าปฏิทิน และช่องทางชำระเงินในอีเมลฉบับแรก
 
 - `/calendar` popup: ผู้จองยกเลิกเองด้วยเบอร์ 4 ตัวท้าย; admin/superadmin อนุมัติ ไม่อนุมัติ ยกเลิก แก้ไข (admin แก้ใบที่อนุมัติแล้วไม่ได้); staff ดูอย่างเดียว
 - ปฏิทินผู้ดูแลเพิ่มปุ่มยกเลิก; อีเมลรับคำขอแสดงช่องทางชำระเงินเมื่อมีค่าใช้จ่าย
