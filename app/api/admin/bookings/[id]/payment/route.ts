@@ -78,7 +78,16 @@ export async function PATCH(
       )
       .run();
 
-    if (body.payment_status === "verified" && saved.meta?.changes) {
+    // Already confirmed earlier: answer with what is stored, not with what was just ignored
+    if (body.payment_status === "verified" && !saved.meta?.changes) {
+      const stored = await db
+        .prepare("SELECT payment_note, payment_verified_at FROM bookings WHERE id = ?")
+        .bind(leadId)
+        .first<{ payment_note: string | null; payment_verified_at: number | null }>();
+      return NextResponse.json({ success: true, payment_status: "verified", ...stored, message: "ยืนยันรับชำระเงินเรียบร้อยแล้ว" });
+    }
+
+    if (body.payment_status === "verified") {
       const lead = await db.prepare("SELECT status FROM bookings WHERE id = ?").bind(leadId).first<{ status: string }>();
       // A cancelled or pending booking must not be told it is confirmed
       if (lead?.status === "approved") {

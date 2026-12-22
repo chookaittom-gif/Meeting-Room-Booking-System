@@ -53,7 +53,7 @@ describe('Phase 37: notices when an admin confirms payment', () => {
   }
 
   it.each(['cash', 'transfer'] as const)('%s with deposit: email and LINE, only once', async (method) => {
-    const { sent, confirm } = await setup(method, 20000);
+    const { sent, confirm, db, id } = await setup(method, 20000);
     expect((await confirm()).status).toBe(200);
     const all = sent.join('\n');
     expect(sent.filter((b) => b.includes('send_email'))).toHaveLength(1);
@@ -62,7 +62,9 @@ describe('Phase 37: notices when an admin confirms payment', () => {
     expect(all).toContain('ยอดคงเหลือ: 15,000 บาท');
     expect(all).not.toContain('รอรับเงินสด');
     const count = sent.length;
-    expect((await confirm()).status).toBe(200);
+    await db.prepare("UPDATE bookings SET payment_note = 'ใบเสร็จ 1', payment_verified_at = 1 WHERE id = ?").bind(id).run();
+    const again = await confirm();
+    expect(await again.json()).toMatchObject({ payment_note: 'ใบเสร็จ 1', payment_verified_at: 1 });
     expect(sent).toHaveLength(count);
   });
 

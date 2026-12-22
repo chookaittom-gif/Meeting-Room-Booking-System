@@ -118,7 +118,8 @@ function PayPageContent() {
         if (stale) return;
         setBooking(data.booking);
         if (data.bank_info) setBankInfo(data.bank_info);
-        setPaymentNote(data.booking.payment_note || "");
+        // While rejected, payment_note holds the admin's reason; re-submitting it would make it the booker's own note
+        setPaymentNote(data.booking.payment_status === "rejected" ? "" : data.booking.payment_note || "");
         setWantsInvoice(data.booking.invoice_requested);
         setInvoiceName(data.booking.invoice_name || "");
         setInvoiceAddress(data.booking.invoice_address || "");
@@ -329,6 +330,9 @@ function PayPageContent() {
           </div>
         </div>
 
+        {booking.payment_status === "rejected" && booking.payment_note && (
+          <p className="text-xs sm:text-sm font-bold text-rose-800">เหตุผลที่ขอสลิปใหม่: {booking.payment_note}</p>
+        )}
         {booking.payment_status !== "verified" && booking.deadline_text && (
           <p className="text-xs sm:text-sm font-bold text-amber-900">กำหนดชำระ: {booking.deadline_text}</p>
         )}
