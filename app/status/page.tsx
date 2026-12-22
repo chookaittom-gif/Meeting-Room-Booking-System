@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
-import { formatSetupTime } from "@/lib/booking-extras";
+import { formatSetupTime, verifiedPaymentLabel } from "@/lib/booking-extras";
 import { getRoomName, CASH_PAYMENT_INFO } from "@/lib/types";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
 
@@ -169,6 +169,8 @@ function BookingStatus() {
     result && result.status === "approved" && hasPaymentDue
       ? result.payment_method === "cash" && (result.payment_status ?? "unpaid") === "unpaid"
         ? { label: "รอชำระเงินสด", hint: CASH_PAYMENT_INFO, cls: PAYMENT_STATUS_VIEW.unpaid.cls }
+        : result.payment_status === "verified"
+        ? { ...PAYMENT_STATUS_VIEW.verified, label: verifiedPaymentLabel(result.deposit_thb, PAYMENT_STATUS_VIEW.verified.label) }
         : PAYMENT_STATUS_VIEW[result.payment_status ?? "unpaid"] ?? PAYMENT_STATUS_VIEW.unpaid
       : null;
   const days = result?.days_total ?? 1;

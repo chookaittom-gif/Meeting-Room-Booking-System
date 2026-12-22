@@ -415,11 +415,13 @@ function typeChangedText(
 }
 
 /** Payment slip uploaded: notify admins to verify (no booker contact or invoice PII). */
-function paymentSubmittedText(b: BookingWithDetails): string {
+function paymentText(b: BookingWithDetails, verified: boolean): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const note = (b.payment_note ?? "").trim().slice(0, 200);
   return [
-    b.payment_method === "cash"
+    verified
+      ? `✅ <b>PAYMENT · ${b.deposit_thb ? "ได้รับมัดจำแล้ว" : "ยืนยันรับชำระเงินแล้ว"}</b>`
+      : b.payment_method === "cash"
       ? "💳 <b>PAYMENT · ข้อมูลใบเสร็จ (ชำระเงินสด)</b>"
       : "💳 <b>PAYMENT · แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)</b>",
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
@@ -432,8 +434,11 @@ function paymentSubmittedText(b: BookingWithDetails): string {
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     ...(b.deposit_thb ? [`💵 เงินมัดจำ: ${b.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
     ...(paymentMethodLabel(b) ? [`💳 ช่องทางชำระเงิน: ${paymentMethodLabel(b)}`] : []),
-    ...(note ? [`📝 หมายเหตุ: ${esc(note)}`] : []),
-    ...(b.payment_method === "cash" ? ["รอรับเงินสด แล้วกด “รับเงินสดแล้ว” (ไม่ต้องตรวจสลิป)"] : []),
+    ...(verified && b.deposit_thb && bookingGrandTotal(b) > b.deposit_thb
+      ? [`🧾 ยอดคงเหลือ: ${(bookingGrandTotal(b) - b.deposit_thb).toLocaleString("th-TH")} บาท`]
+      : []),
+    ...(note && !verified ? [`📝 หมายเหตุ: ${esc(note)}`] : []),
+    ...(b.payment_method === "cash" && !verified ? ["รอรับเงินสด แล้วกด “รับเงินสดแล้ว” (ไม่ต้องตรวจสลิป)"] : []),
   ].join("\n");
 }
 
@@ -441,7 +446,7 @@ function paymentSubmittedText(b: BookingWithDetails): string {
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
 
-async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | "payment_submitted" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
+async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | "payment_submitted" | "payment_verified" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
   try {
     const cfg = await getSendConfig(db);
     if (!cfg) return { success: true, skipped: true };
@@ -461,7 +466,9 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         : kind === "approved"
           ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
           : kind === "payment_submitted"
-            ? { text: paymentSubmittedText(booking), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
+            ? { text: paymentText(booking, false), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
+            : kind === "payment_verified"
+              ? { text: paymentText(booking, true), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
             : "status" in kind
               ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code, dateStr) }
               : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard(booking.booking_code, dateStr) };
@@ -475,6 +482,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
 export const sendTelegramPendingNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "pending");
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
 export const sendTelegramPaymentSlipNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_submitted");
+export const sendTelegramPaymentVerifiedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_verified");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
 /** A superadmin edited an already approved booking. */

@@ -1180,7 +1180,9 @@ export async function sendLineTestPing(
  */
 export async function sendLinePaymentSlipNotification(
   db: D1Database,
-  bookingId: string
+  bookingId: string,
+  /** true: the admin has confirmed the money; false: a slip or receipt request is waiting for one */
+  verified = false
 ): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
   try {
     const enabled = await isLineNotifyEnabled(db);
@@ -1204,7 +1206,9 @@ export async function sendLinePaymentSlipNotification(
     const grandTotal = bookingGrandTotal(booking);
     const note = (booking.payment_note ?? "").trim().slice(0, 200);
     const lines = [
-      booking.payment_method === "cash" ? "💳 ข้อมูลใบเสร็จ (ชำระเงินสด)" : "💳 แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)",
+      verified
+        ? booking.deposit_thb ? "✅ ได้รับมัดจำแล้ว" : "✅ ยืนยันรับชำระเงินแล้ว"
+        : booking.payment_method === "cash" ? "💳 ข้อมูลใบเสร็จ (ชำระเงินสด)" : "💳 แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)",
       `รหัสการจอง: ${booking.booking_code}`,
       `กิจกรรม: ${booking.activity_name}`,
       ...(booking.organization_name ? [`หน่วยงาน: ${booking.organization_name}`] : []),
@@ -1213,8 +1217,13 @@ export async function sendLinePaymentSlipNotification(
       `ยอดรวม: ${formatFeeDisplay(grandTotal, booking.meeting_type)}`,
       ...(booking.deposit_thb ? [`เงินมัดจำ: ${booking.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
       ...(paymentMethodLabel(booking) ? [`ช่องทางชำระเงิน: ${paymentMethodLabel(booking)}`] : []),
-      ...(note ? [`หมายเหตุ: ${note}`] : []),
-      booking.payment_method === "cash"
+      ...(verified && booking.deposit_thb && grandTotal > booking.deposit_thb
+        ? [`ยอดคงเหลือ: ${(grandTotal - booking.deposit_thb).toLocaleString("th-TH")} บาท`]
+        : []),
+      ...(note && !verified ? [`หมายเหตุ: ${note}`] : []),
+      verified
+        ? `ดูรายการ: ${adminBookingUrl(booking.booking_code, true)}`
+        : booking.payment_method === "cash"
         ? `รอรับเงินสด แล้วกด “รับเงินสดแล้ว”: ${adminBookingUrl(booking.booking_code, true)}`
         : `ตรวจสอบสลิป: ${adminBookingUrl(booking.booking_code, true)}`,
       `ดูปฏิทินวันงาน: ${calendarBookingUrl(epochToBangkokDateStr(booking.starts_at), booking.booking_code, true)}`,

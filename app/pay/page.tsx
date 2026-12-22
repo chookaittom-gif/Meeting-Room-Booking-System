@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
+import { verifiedPaymentLabel } from "@/lib/booking-extras";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -263,7 +264,7 @@ function PayPageContent() {
 
   const statusBadge =
     booking.payment_status === "verified"
-      ? { text: "ยืนยันรับชำระเงินแล้ว", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" }
+      ? { text: verifiedPaymentLabel(booking.deposit_thb, "ยืนยันรับชำระเงินแล้ว"), cls: "bg-emerald-50 text-emerald-800 border-emerald-200" }
       : booking.payment_status === "submitted"
         ? { text: "ส่งสลิปแล้ว • รอเจ้าหน้าที่ตรวจสอบ", cls: "bg-sky-50 text-sky-800 border-sky-200" }
         : booking.payment_status === "rejected"

@@ -39,6 +39,7 @@ import {
   Building2,
   Pencil,
 } from "lucide-react";
+import { verifiedPaymentLabel } from "@/lib/booking-extras";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500", pulse: true },
@@ -871,7 +872,7 @@ export default function AdminDashboardPage() {
                       const pCfg = PAYMENT_BADGE_CONFIG[b.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
                       return (
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${pCfg.cls}`}>
-                          {pCfg.label}
+                          {b.payment_status === "verified" ? verifiedPaymentLabel(b.deposit_thb, pCfg.label) : pCfg.label}
                         </span>
                       );
                     })()}

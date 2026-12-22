@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
-import { ensurePaymentToken } from "@/lib/email-service";
-import { SITE_URL } from "@/lib/line-service";
+import { ensurePaymentToken, sendPaymentVerifiedEmail } from "@/lib/email-service";
+import { sendLinePaymentSlipNotification, SITE_URL } from "@/lib/line-service";
+import { sendTelegramPaymentVerifiedNotification } from "@/lib/telegram-service";
 
 export async function PATCH(
   req: NextRequest,
@@ -53,7 +54,10 @@ export async function PATCH(
     const now = Math.floor(Date.now() / 1000);
     const verifiedAt = body.payment_status === "verified" ? now : null;
 
-    await db
+    // Only a real change into "verified" updates the row, so a repeated or concurrent confirm sends nothing twice
+    const onlyIfChanged = body.payment_status === "verified" ? " AND COALESCE(payment_status, '') != 'verified'" : "";
+
+    const saved = await db
       .prepare(
         `UPDATE bookings SET
            payment_status = ?,
@@ -61,7 +65,7 @@ export async function PATCH(
            payment_verified_at = ?,
            payment_verified_by = ?,
            updated_at = ?
-         WHERE id = ?`
+         WHERE id = ?${onlyIfChanged}`
       )
       .bind(
         body.payment_status,
@@ -73,6 +77,19 @@ export async function PATCH(
       )
       .run();
 
+    if (body.payment_status === "verified" && saved.meta?.changes) {
+      const lead = await db.prepare("SELECT status FROM bookings WHERE id = ?").bind(leadId).first<{ status: string }>();
+      // A cancelled or pending booking must not be told it is confirmed
+      if (lead?.status === "approved") {
+        // A failed notice never undoes the confirmation
+        await Promise.allSettled([
+          sendPaymentVerifiedEmail(db, leadId, req.nextUrl?.origin),
+          sendLinePaymentSlipNotification(db, leadId, true),
+          sendTelegramPaymentVerifiedNotification(db, leadId),
+        ]);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       payment_status: body.payment_status,
@@ -81,7 +98,7 @@ export async function PATCH(
       message:
         body.payment_status === "verified"
           ? "ยืนยันรับชำระเงินเรียบร้อยแล้ว"
-          : "แจ้งให้ผู้จองแนบสลิปใหม่เรียบร้อยแล้ว",
+          : "บันทึกคำขอสลิปใหม่แล้ว",
     });
   } catch (err) {
     console.error("PATCH /api/admin/bookings/[id]/payment error:", err);

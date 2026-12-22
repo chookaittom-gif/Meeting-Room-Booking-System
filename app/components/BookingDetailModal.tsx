@@ -8,7 +8,7 @@ import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
 import { actionLabel } from "@/app/components/AuditPanel";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
-import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
+import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown, verifiedPaymentLabel } from "@/lib/booking-extras";
 import { CheckCircle, XCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Link2, Check, Pencil, ExternalLink } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -525,7 +525,7 @@ export default function BookingDetailModal({
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${modalPayCfg.cls}`}
                         >
-                          {modalPayCfg.modalLabel}
+                          {selectedBookingDetails.payment_status === "verified" ? verifiedPaymentLabel(selectedBookingDetails.deposit_thb, modalPayCfg.modalLabel) : modalPayCfg.modalLabel}
                         </span>
                       </div>
 
@@ -717,6 +717,13 @@ export default function BookingDetailModal({
                                     );
                                     setPaymentActionNote("");
                                     onChanged();
+                                    await dialog.alert({
+                                      title: "บันทึกคำขอสลิปใหม่แล้ว",
+                                      message: "ระบบไม่ได้ส่งอีเมลแจ้ง กรุณาคัดลอกลิงก์แนบสลิปส่งให้ผู้จองเอง",
+                                      tone: "info",
+                                      confirmLabel: "รับทราบ",
+                                      cancelLabel: "",
+                                    });
                                   } catch (err) {
                                     await dialog.alert({
                                       title: "เกิดข้อผิดพลาด",

@@ -674,3 +674,53 @@ export async function sendBookingApprovedEmail(
     return { ok: false, error: "ส่งอีเมลรอบที่ 2 ไม่สำเร็จ" };
   }
 }
+
+/** Sent once when an admin confirms the money (transfer or cash). */
+export async function sendPaymentVerifiedEmail(
+  db: D1Database,
+  leadBookingId: string,
+  origin?: string
+): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  try {
+    if (!(await getActiveEmailProvider())) return { ok: false, skipped: true };
+    const settings = await getEmailAndPaymentSettings(db);
+    if (!settings.email_notify_enabled) return { ok: false, skipped: true };
+
+    const b = await fetchBookingForEmail(db, leadBookingId);
+    const to = b?.coordinator_email?.trim();
+    if (!b || !to) return { ok: false, skipped: true };
+
+    const total = bookingGrandTotal(b);
+    const deposit = b.deposit_thb ?? 0;
+    const balance = Math.max(total - deposit, 0); // the deposit is part of the total
+    const headline = deposit > 0 ? "ได้รับเงินมัดจำแล้ว การจองสมบูรณ์" : "ได้รับชำระเงินแล้ว การจองสมบูรณ์";
+    const rows: [string, string][] = [
+      ["กิจกรรม", b.activity_name],
+      ["ห้องประชุม", ROOM_NAMES[b.room_id] || b.room_id],
+      ["ยอดรวม", `${total.toLocaleString()} บาท`],
+      ...(deposit > 0 ? ([["เงินมัดจำที่ได้รับ", `${deposit.toLocaleString()} บาท`]] as [string, string][]) : []),
+      ...(deposit > 0 && balance > 0 ? ([["ยอดคงเหลือ", `${balance.toLocaleString()} บาท`]] as [string, string][]) : []),
+      ["ช่องทางชำระเงิน", b.payment_method === "cash" ? "เงินสด" : "โอนเงิน"],
+    ];
+    const baseUrl = origin && origin.startsWith("https://") ? origin : SITE_URL;
+    const statusUrl = `${baseUrl}/status?code=${encodeURIComponent(b.booking_code)}`;
+
+    const bodyHtml = `
+      <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
+      <p><strong style="color:#047857;">${escHtml(headline)}</strong> (รหัส ${escHtml(b.booking_code)})</p>
+      ${rows.map(([k, v]) => `<div>${escHtml(k)}: <strong>${escHtml(v)}</strong></div>`).join("")}
+      <div style="margin-top:20px;text-align:center;">
+        <a href="${escHtml(statusUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">ตรวจสอบสถานะการจอง</a>
+      </div>`;
+
+    return await sendEmailViaGasBridge({
+      to,
+      subject: `[ยืนยันรับเงินแล้ว] ${b.booking_code} - ${b.activity_name}`,
+      htmlBody: renderEmailShell("ยืนยันการรับชำระเงิน", `รหัส ${b.booking_code}`, bodyHtml),
+      textBody: [`เรียน คุณ${b.coordinator_name}`, `${headline} (รหัส ${b.booking_code})`, ...rows.map(([k, v]) => `${k}: ${v}`), `เช็กสถานะ: ${statusUrl}`].join("\n"),
+    });
+  } catch (err) {
+    console.error("Non-blocking payment verified email failed:", err);
+    return { ok: false, error: "ส่งอีเมลยืนยันรับเงินไม่สำเร็จ" };
+  }
+}
