@@ -35,6 +35,7 @@ describe('Phase 35: payment method in approval email and chat messages', () => {
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }));
 
+    await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('payment_bank_info', ?, 0)").bind(JSON.stringify({ bank_name: 'ธนาคารกรุงไทย', account_number: '000-1-23456-7' })).run();
     const { booking } = await createBookingAtomic(db, payload(method));
     await sendBookingApprovedEmail(db, booking.id);
     const mail = sent.find((c) => c.action === 'send_email');
@@ -45,9 +46,9 @@ describe('Phase 35: payment method in approval email and chat messages', () => {
     if (method === 'cash') {
       expect(mail.htmlBody).toContain(CASH_PAYMENT_INFO);
       expect(mail.textBody).toContain(CASH_PAYMENT_INFO);
-      expect(mail.htmlBody).not.toMatch(/เลขที่บัญชี|หน้าแนบสลิป|<img[^>]+qr/i);
+      expect(mail.htmlBody + mail.textBody).not.toMatch(/000-1-23456-7|ธนาคารกรุงไทย|หน้าแนบสลิป/);
     } else {
-      expect(mail.htmlBody).toContain('แนบสลิปโอนเงิน'); // bank block itself is covered by phase28
+      expect(mail.htmlBody).toContain('000-1-23456-7');
       expect(mail.htmlBody).not.toContain(CASH_PAYMENT_INFO);
     }
 

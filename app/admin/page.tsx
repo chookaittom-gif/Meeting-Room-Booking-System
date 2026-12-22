@@ -1867,7 +1867,7 @@ export default function AdminDashboardPage() {
                             >
                               {selectedBookingDetails.payment_method === "cash" ? "รับเงินสดแล้ว" : "ยืนยันรับชำระเงิน"}
                             </button>
-                            {(selectedBookingDetails.payment_slip_url ||
+                            {selectedBookingDetails.payment_method !== "cash" && (selectedBookingDetails.payment_slip_url ||
                               selectedBookingDetails.payment_status === "submitted" ||
                               selectedBookingDetails.payment_status === "verified") && (
                               <button
