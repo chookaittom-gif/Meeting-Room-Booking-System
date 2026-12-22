@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `30fede0b-5881-4087-8216-482de0d00e7b` (commit `6b77a7c`; ไม่มี migration; rollback: `npx wrangler rollback 235d824f-efdc-4dbe-a521-cc3135680eea`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `edd78676-d0f1-4621-b3e8-27828eca4d62` (commit `b666142`; ไม่มี migration; rollback: `npx wrangler rollback 30fede0b-5881-4087-8216-482de0d00e7b`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — ปุ่ม popup บนจอเตี้ย, แก้ตามผลรีวิว และปุ่มส่งอีเมลตัวอย่าง
+## ✅ งานล่าสุด (22 ธันวาคม 2569) — ใบเสร็จในอีเมลอนุมัติ และปุ่มส่งอีเมลตัวอย่างปุ่มเดียว
+
+- commit `b666142`; Worker `edd78676-d0f1-4621-b3e8-27828eca4d62` · ถอยกลับ: `npx wrangler rollback 30fede0b-5881-4087-8216-482de0d00e7b`
+- อีเมลอนุมัติ (HTML และข้อความล้วน) แสดงชื่อ สาขา เลขผู้เสียภาษี และที่อยู่ออกใบเสร็จครบ (เดิมไม่มีที่อยู่ และฉบับข้อความล้วนไม่มีข้อมูลใบเสร็จ)
+- เหลือปุ่มเดียว "ส่งอีเมลตัวอย่าง 4 ฉบับ"; ลบอีเมลทดสอบแบบฉบับเดียว — `POST /api/admin/email-settings` ส่ง 4 ฉบับเสมอ
+- ตรวจ: typecheck/lint ผ่าน, test 362/362, e2e 16/16, ปุ่มจำลองจอ 375 ในเครื่อง, production smoke อ่านอย่างเดียวผ่าน
+- ค้าง: ยังไม่ได้กดส่งอีเมลหลังแก้บนระบบจริง
+
+## ✅ งานก่อนหน้า (22 ธันวาคม 2569) — ปุ่ม popup บนจอเตี้ย, แก้ตามผลรีวิว และปุ่มส่งอีเมลตัวอย่าง
 
 - commits `11737b4`, `8eabb5f`, `99ac73a`, `6b77a7c` (อีเมลตัวอย่างฉบับแรกกรอกครบทุกช่องเสริม); Worker `30fede0b-5881-4087-8216-482de0d00e7b` · ถอยกลับ: `npx wrangler rollback 235d824f-efdc-4dbe-a521-cc3135680eea`
 - จอสูง ≤600px popup รายการจองเลื่อนทั้งกล่อง ปุ่มไม่ถูกตัด (เดิมมือถือแนวนอน + กล่องเหตุผลไม่อนุมัติ กดปุ่มท้ายไม่ได้)
