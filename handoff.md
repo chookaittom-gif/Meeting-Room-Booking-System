@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ad240cc2-74da-4763-9f86-3a9c190b95c7` (commit `014dc63`; ไม่มี migration; rollback: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
+- **Latest Deployed Version**: `0d0ed6dc-9041-4ede-ac19-91646e42a6ed` (CI deploy, commit `014dc63`; ไม่มี migration; rollback: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f`; รายละเอียดดูหัวข้อ "งานล่าสุด" ด้านล่าง)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -19,7 +19,7 @@
 
 ## ✅ งานล่าสุด (22 ธันวาคม 2569) — popup ฟอร์มไม่ปิดเมื่อคลิกข้างนอก (แก้และ deploy แล้ว)
 
-- commit `014dc63`; Worker `ad240cc2-74da-4763-9f86-3a9c190b95c7` · ถอยกลับ: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f`
+- commit `014dc63`; Worker `0d0ed6dc-9041-4ede-ac19-91646e42a6ed` (CI หลัง push; deploy ในเครื่องก่อนหน้า `ad240cc2-74da-4763-9f86-3a9c190b95c7` โค้ดเดียวกัน) · ถอยกลับ: `npx wrangler rollback dae9805b-8dc6-4f17-bef0-08ee8e31be5f`
 - พฤติกรรม: popup แก้ไขใบจอง / ราคาอาหาร / ค่าห้อง ปิดด้วยกากบาท, ยกเลิก หรือ Esc เท่านั้น; Esc ปิด dropdown, ปฏิทิน หรือกล่องยืนยันก่อน ไม่ปิด popup ข้างใต้
 - ไฟล์: `app/components/{AdminEditBookingModal,FoodPriceManagementModal,RoomFeeManagementModal,ThaiDatePicker,AlertDialog}.tsx`
 - ตรวจ: typecheck ผ่าน, lint ไม่มี error ใหม่ (มีแต่ warning), test 363/363, e2e 16/16 + ทดสอบ popup ชั่วคราว 6/6 (จอ 1280/375); ลบแถวทดสอบในเครื่องแล้ว, production smoke อ่านอย่างเดียวผ่าน (หน้าเว็บ/แคตตาล็อก 200, API ผู้ดูแล 401); ยังไม่ได้กดทดสอบ popup บน production หรือมือถือจริง
