@@ -1,8 +1,9 @@
-import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails } from "./types";
+import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails, FOOD_AUDIENCE_LABELS } from "./types";
 import { formatThaiEpochTime, formatThaiEpochDate } from "./date-utils";
 
 /** Fields of a stored booking used by the notification extras (all optional for old rows). */
 interface ExtraSource {
+  payment_method?: string | null;
   organization_name?: string | null;
   starts_at?: number | null;
   setup_starts_at?: number | null;
@@ -93,6 +94,18 @@ export function formatOnlineMeeting(b: ExtraSource): string | null {
  * Label/value pairs for group notifications (LINE / Telegram).
  * Deliberately excludes email, address and tax ID: group chats are seen by many people.
  */
+/** "อาหารกลางวัน: เฉพาะผู้เข้าร่วม" (null when everything is for everyone). */
+export function formatFoodAudience(b: ExtraSource): string | null {
+  const a = parseExtraDetails(b.extra_details)?.food_audience;
+  const parts = (
+    [
+      ["อาหารกลางวัน", a?.lunch],
+      ["อาหารว่าง", a?.snack],
+    ] as const
+  ).flatMap(([name, v]) => (v && v !== "all" && FOOD_AUDIENCE_LABELS[v] ? [`${name}: ${FOOD_AUDIENCE_LABELS[v]}`] : []));
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
 export function notificationExtras(b: ExtraSource): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   const setup = formatSetupTime(b);
@@ -104,5 +117,8 @@ export function notificationExtras(b: ExtraSource): { label: string; value: stri
   if (setup) rows.push({ label: "เข้าจัดเตรียม", value: setup });
   if (snack) rows.push({ label: "เสิร์ฟอาหารว่าง", value: snack });
   if (diet) rows.push({ label: "อาหารพิเศษ", value: diet });
+  const audience = formatFoodAudience(b);
+  if (audience) rows.push({ label: "จัดอาหารให้", value: audience });
+  if (b.payment_method === "cash") rows.push({ label: "ช่องทางชำระเงิน", value: "เงินสด" });
   return rows;
 }

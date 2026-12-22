@@ -19,7 +19,7 @@ import {
   formatFileSize,
 } from "@/lib/image-compress";
 import { formatThaiDateString } from "@/lib/date-utils";
-import { isValidThaiTaxId, PaymentStatus } from "@/lib/types";
+import { isValidThaiTaxId, PaymentStatus, CASH_PAYMENT_INFO } from "@/lib/types";
 
 interface PaymentBookingSummary {
   booking_code: string;
@@ -41,6 +41,8 @@ interface PaymentBookingSummary {
   invoice_tax_id: string;
   invoice_branch: string;
   payment_status: PaymentStatus;
+  payment_method?: "transfer" | "cash";
+  deadline_text?: string;
   payment_slip_url: string | null;
   payment_slip_uploaded_at: number | null;
   payment_note: string;
@@ -162,7 +164,8 @@ function PayPageContent() {
     if (!booking || !token) return;
     setFeedback(null);
 
-    if (!compressed) {
+    const isCash = booking.payment_method === "cash";
+    if (!isCash && !compressed) {
       setFeedback({ type: "error", text: "กรุณาเลือกรูปภาพสลิปโอนเงินก่อนกดส่ง" });
       return;
     }
@@ -185,9 +188,7 @@ function PayPageContent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          filename: compressed.fileName,
-          mimeType: compressed.mimeType,
-          base64: compressed.base64,
+          ...(isCash || !compressed ? {} : { filename: compressed.fileName, mimeType: compressed.mimeType, base64: compressed.base64 }),
           payment_note: paymentNote.trim(),
           wants_invoice: wantsInvoice,
           invoice_name: invoiceName.trim(),
@@ -267,7 +268,7 @@ function PayPageContent() {
         ? { text: "ส่งสลิปแล้ว • รอเจ้าหน้าที่ตรวจสอบ", cls: "bg-sky-50 text-sky-800 border-sky-200" }
         : booking.payment_status === "rejected"
           ? { text: "กรุณาส่งสลิปใหม่", cls: "bg-rose-50 text-rose-800 border-rose-200" }
-          : { text: "รอแนบสลิปโอนเงิน", cls: "bg-amber-50 text-amber-800 border-amber-200" };
+          : { text: booking.payment_method === "cash" ? "รอชำระเงินสด" : "รอแนบสลิปโอนเงิน", cls: "bg-amber-50 text-amber-800 border-amber-200" };
 
   return (
     <div className="w-full max-w-3xl mx-auto space-y-6 pb-12">
@@ -276,7 +277,7 @@ function PayPageContent() {
           <div>
             <p className="text-xs font-bold text-[#582c83]">รหัสการจอง {booking.booking_code}</p>
             <h1 className="text-xl sm:text-2xl font-black text-[#1e1e24] mt-0.5">
-              แนบสลิปโอนเงินและข้อมูลใบเสร็จ
+              {booking.payment_method === "cash" ? "ชำระเงินสดและข้อมูลใบเสร็จ" : "แนบสลิปโอนเงินและข้อมูลใบเสร็จ"}
             </h1>
           </div>
           <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border self-start sm:self-auto ${statusBadge.cls}`}>
@@ -327,8 +328,18 @@ function PayPageContent() {
           </div>
         </div>
 
+        {booking.payment_status !== "verified" && booking.deadline_text && (
+          <p className="text-xs sm:text-sm font-bold text-amber-900">กำหนดชำระ: {booking.deadline_text}</p>
+        )}
+        {booking.payment_method === "cash" && (
+          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-sm text-amber-950">
+            <p className="font-bold">ช่องทางชำระเงิน: เงินสด</p>
+            <p>{CASH_PAYMENT_INFO}</p>
+          </div>
+        )}
+
         {/* Bank Info & Payment QR */}
-        {(bankInfo.bank_name || bankInfo.account_number || bankInfo.account_name || bankInfo.qr_code_url) && (
+        {booking.payment_method !== "cash" && (bankInfo.bank_name || bankInfo.account_number || bankInfo.account_name || bankInfo.qr_code_url) && (
           <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-amber-950">
             <div className="space-y-1 flex-1 min-w-0">
               <p className="font-bold flex items-center gap-1.5">
@@ -411,7 +422,7 @@ function PayPageContent() {
         {booking.payment_status !== "verified" && (
           <form onSubmit={handleSubmit} className="space-y-5 pt-2 border-t border-[#e6e2ea]">
             {/* File picker + crisp preview */}
-            <div className="space-y-2">
+            <div className={booking.payment_method === "cash" ? "hidden" : "space-y-2"}>
               <label htmlFor="slip-file-input" className="text-xs sm:text-sm font-bold text-[#1e1e24] block">
                 อัปโหลดรูปภาพสลิปการโอนเงิน <span className="text-red-500">*</span>
               </label>
@@ -463,13 +474,13 @@ function PayPageContent() {
 
             <div className="space-y-1.5">
               <label htmlFor="payment-note" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                หมายเหตุการโอนเงิน (ถ้ามี)
+                {booking.payment_method === "cash" ? "หมายเหตุ (ถ้ามี)" : "หมายเหตุการโอนเงิน (ถ้ามี)"}
               </label>
               <input
                 id="payment-note"
                 type="text"
                 maxLength={500}
-                placeholder="เช่น โอนจากบัญชี xxx เวลา 10:15 น. (เงินมัดจำ)"
+                placeholder={booking.payment_method === "cash" ? "" : "เช่น โอนจากบัญชี xxx เวลา 10:15 น. (เงินมัดจำ)"}
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
                 className={INPUT_CLS}
@@ -594,7 +605,7 @@ function PayPageContent() {
               ) : (
                 <>
                   <Upload className="w-5 h-5" />
-                  <span>ส่งสลิปยืนยันการชำระเงิน</span>
+                  <span>{booking.payment_method === "cash" ? "บันทึกข้อมูลใบเสร็จ" : "ส่งสลิปยืนยันการชำระเงิน"}</span>
                 </>
               )}
             </button>

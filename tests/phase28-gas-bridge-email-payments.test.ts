@@ -687,23 +687,23 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
 
     expect(
       computePaymentDeadline(bkkEpoch('2026-12-25T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
-    ).toEqual({ dateText: '20 ธันวาคม 2569', timeText: '23:59 น.', capped: false });
+    ).toMatchObject({ dateText: '20 ธันวาคม 2569', timeText: '23:59 น.', capped: false });
 
     expect(
       computePaymentDeadline(bkkEpoch('2026-12-20T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
-    ).toEqual({ dateText: '19 ธันวาคม 2569', timeText: '23:59 น.', capped: true });
+    ).toMatchObject({ dateText: '19 ธันวาคม 2569', timeText: '23:59 น.', capped: true });
 
     expect(
       computePaymentDeadline(bkkEpoch('2026-12-18T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
-    ).toEqual({ dateText: '17 ธันวาคม 2569', timeText: '23:59 น.', capped: true });
+    ).toMatchObject({ dateText: '17 ธันวาคม 2569', timeText: '23:59 น.', capped: true });
 
     expect(
       computePaymentDeadline(bkkEpoch('2026-12-17T13:30:00+07:00'), bkkMs('2026-12-17T08:00:00+07:00'))
-    ).toEqual({ dateText: '17 ธันวาคม 2569', timeText: '13:30 น.', capped: true });
+    ).toMatchObject({ dateText: '17 ธันวาคม 2569', timeText: '13:30 น.', capped: true });
 
     expect(
       computePaymentDeadline(bkkEpoch('2027-01-10T09:00:00+07:00'), bkkMs('2026-12-30T10:00:00+07:00'))
-    ).toEqual({ dateText: '2 มกราคม 2570', timeText: '23:59 น.', capped: false });
+    ).toMatchObject({ dateText: '2 มกราคม 2570', timeText: '23:59 น.', capped: false });
   });
 
   it('28.7 Round 1 email includes full Step 5 summary (project, phone, setup, seats, equipment, online, diet, snacks, cost breakdown, itemized table, invoice)', async () => {

@@ -67,7 +67,7 @@ export async function PATCH(
         body.payment_status,
         note,
         verifiedAt,
-        body.payment_status === "verified" ? session.adminId : null,
+        session.adminId, // also records who rejected (payment_verified_at stays null)
         now,
         leadId
       )

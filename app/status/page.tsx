@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { formatSetupTime } from "@/lib/booking-extras";
-import { getRoomName } from "@/lib/types";
+import { getRoomName, CASH_PAYMENT_INFO } from "@/lib/types";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
 
 import type { PaymentStatus } from "@/lib/types";
@@ -75,6 +75,8 @@ interface PublicStatus {
   payment_status?: PaymentStatus;
   payment_note?: string | null;
   payment_verified_at?: number | null;
+  can_cancel?: boolean;
+  payment_method?: "transfer" | "cash";
 }
 
 export default function BookingStatusPage() {
@@ -84,6 +86,10 @@ export default function BookingStatusPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PublicStatus | null>(null);
   const requestSeq = useRef(0);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   // Prefill the reference code from ?code=
   useEffect(() => {
@@ -98,6 +104,8 @@ export default function BookingStatusPage() {
     setIsLoading(true);
     setError(null);
     setResult(null);
+    setCancelOpen(false);
+    setCancelError(null);
 
     try {
       const res = await fetch("/api/bookings/status-lookup", {
@@ -119,11 +127,39 @@ export default function BookingStatusPage() {
     }
   };
 
+  const handleCancel = async () => {
+    if (!result || isCancelling) return;
+    const seq = requestSeq.current;
+    setIsCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await fetch("/api/bookings/self-cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: result.booking_code, phone_last4: last4.trim(), reason: cancelReason }),
+      });
+      const data = (await res.json().catch(() => null)) as any;
+      if (seq !== requestSeq.current) return;
+      if (!res.ok) {
+        setCancelError(data?.error || "ยกเลิกไม่สำเร็จ");
+        return;
+      }
+      setResult({ ...result, status: "cancelled", can_cancel: false });
+      setCancelOpen(false);
+    } catch {
+      setCancelError("ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบสถานะอีกครั้งก่อนลองใหม่");
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   const view = result ? STATUS_VIEW[result.status] ?? { label: result.status, hint: "", cls: "bg-gray-100 text-gray-700 border-gray-300" } : null;
   const hasPaymentDue = result ? result.grand_total_thb > 0 || result.deposit_thb > 0 : false;
   const paymentView =
     result && result.status === "approved" && hasPaymentDue
-      ? PAYMENT_STATUS_VIEW[result.payment_status ?? "unpaid"] ?? PAYMENT_STATUS_VIEW.unpaid
+      ? result.payment_method === "cash" && (result.payment_status ?? "unpaid") === "unpaid"
+        ? { label: "รอชำระเงินสด", hint: CASH_PAYMENT_INFO, cls: PAYMENT_STATUS_VIEW.unpaid.cls }
+        : PAYMENT_STATUS_VIEW[result.payment_status ?? "unpaid"] ?? PAYMENT_STATUS_VIEW.unpaid
       : null;
   const days = result?.days_total ?? 1;
 
@@ -210,6 +246,37 @@ export default function BookingStatusPage() {
             </div>
           </div>
 
+          {result.can_cancel &&
+            (cancelOpen ? (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 space-y-2">
+                <label htmlFor="cancel-reason" className="block text-xs sm:text-sm font-bold text-rose-900">
+                  ยืนยันยกเลิกการจองนี้{days > 1 ? `ทั้ง ${days} วัน` : ""}? (ย้อนกลับไม่ได้) ระบุเหตุผลได้
+                </label>
+                <input
+                  id="cancel-reason"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  maxLength={300}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-rose-200 bg-white text-sm"
+                />
+                <div className="flex justify-end gap-2">
+                  <button type="button" disabled={isCancelling} onClick={() => setCancelOpen(false)} className="min-h-[44px] px-4 rounded-xl border border-[#e6e2ea] bg-white text-sm font-bold disabled:opacity-50">
+                    ไม่ยกเลิก
+                  </button>
+                  <button type="button" disabled={isCancelling} onClick={handleCancel} className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold disabled:opacity-50">
+                    {isCancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิก"}
+                  </button>
+                </div>
+                {cancelError && <p role="alert" className="text-xs font-bold text-rose-800">{cancelError}</p>}
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <button type="button" onClick={() => setCancelOpen(true)} className="min-h-[44px] px-4 rounded-xl border border-rose-300 bg-white text-rose-700 text-sm font-bold hover:bg-rose-50">
+                  ยกเลิกการจอง
+                </button>
+              </div>
+            ))}
+
           {result.status === "approved" ? (
             paymentView ? (
               <p className="text-xs sm:text-sm text-[#595963]">
@@ -282,7 +349,7 @@ export default function BookingStatusPage() {
       <CoordinatorContactCard variant="compact" />
 
       <p className="text-xs text-[#595963] text-center">
-        หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิง ·{" "}
+        หากต้องการแก้ไข หรือยกเลิกเองไม่ได้ กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิง ·{" "}
         <Link href="/" className="underline text-[#582c83] font-semibold relative before:absolute before:-inset-3.5 before:content-['']">กลับหน้าหลัก</Link>
       </p>
     </div>

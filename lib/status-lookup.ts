@@ -32,6 +32,22 @@ export interface PublicBookingStatus {
   payment_status: PaymentStatus;
   payment_note: string | null;
   payment_verified_at: number | null;
+  can_cancel: boolean;
+  payment_method: 'transfer' | 'cash';
+}
+
+/** Booker may cancel until the day before (Bangkok date), while no slip was sent and nothing is paid. */
+export function canSelfCancel(
+  b: { status: string; starts_at: number; payment_status?: string | null; payment_slip_uploaded_at?: number | null },
+  nowSec = Math.floor(Date.now() / 1000)
+): boolean {
+  const bkkDay = (sec: number) => Math.floor((sec + 7 * 3600) / 86400);
+  return (
+    (b.status === 'pending' || b.status === 'approved') &&
+    !b.payment_slip_uploaded_at &&
+    b.payment_status !== 'verified' &&
+    bkkDay(nowSec) < bkkDay(b.starts_at)
+  );
 }
 
 export type LookupResult =
@@ -135,6 +151,8 @@ export async function lookupBookingStatus(
       payment_status: paymentStatus,
       payment_note: showPaymentNote ? (row.payment_note ?? null) : null,
       payment_verified_at: paymentStatus === 'verified' ? (row.payment_verified_at ?? null) : null,
+      can_cancel: canSelfCancel(row),
+      payment_method: row.payment_method === 'cash' ? 'cash' : 'transfer',
     },
   };
 }

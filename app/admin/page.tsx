@@ -13,12 +13,13 @@ import { FoodPriceManagementModal } from "@/app/components/FoodPriceManagementMo
 import { RoomFeeManagementModal } from "@/app/components/RoomFeeManagementModal";
 import { LayoutImagesManagementModal } from "@/app/components/LayoutImagesManagementModal";
 import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
+import { AuditPanel } from "@/app/components/AuditPanel";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
-import { formatSetupTime, formatDietSummary, formatSnackTimes, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
+import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
 import {
   ShieldCheck,
   LogOut,
@@ -152,7 +153,7 @@ export default function AdminDashboardPage() {
   const [loadError, setLoadError] = useState(false);
 
   // Admin calendar view state (default straight to Calendar on fresh login)
-  const [displayMode, setDisplayMode] = useState<"list" | "calendar">("calendar");
+  const [displayMode, setDisplayMode] = useState<"list" | "calendar" | "audit">("calendar");
   const [calViewMode, setCalViewMode] = useState<AdminCalendarViewMode>("month");
   const [calAnchorDate, setCalAnchorDate] = useState<string>(() => getBangkokTodayStr());
   const [calBookings, setCalBookings] = useState<AdminCalendarBooking[]>([]);
@@ -285,7 +286,10 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleSelectDisplayMode = (mode: "list" | "calendar") => {
+  const canEditBooking = (b: { status: string }) =>
+    adminUser?.role !== "staff" && (b.status === "pending" || (b.status === "approved" && adminUser?.role === "superadmin"));
+
+  const handleSelectDisplayMode = (mode: "list" | "calendar" | "audit") => {
     setDisplayMode(mode);
     try {
       localStorage.setItem("mrb_admin_display_mode", mode);
@@ -560,7 +564,10 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleOpenFullDetailsFromCalendar = async (calBooking: AdminCalendarBooking) => {
+  const handleOpenFullDetailsFromCalendar = async (
+    calBooking: AdminCalendarBooking,
+    open: (booking: any) => void = setSelectedBookingDetails
+  ) => {
     setIsProcessingAction(true);
     try {
       const code = baseBookingCode(calBooking.booking_code);
@@ -569,7 +576,7 @@ export default function AdminDashboardPage() {
       const data = (await res.json()) as { bookings?: any[] };
       const match = (data.bookings ?? []).find((x) => x.id === calBooking.lead_id) ?? data.bookings?.[0];
       if (match) {
-        setSelectedBookingDetails(match);
+        open(match);
       } else {
         throw new Error("Not found");
       }
@@ -939,6 +946,18 @@ export default function AdminDashboardPage() {
               </span>
             )}
           </button>
+          {adminUser.role !== "staff" && (
+            <button
+              type="button"
+              onClick={() => handleSelectDisplayMode("audit")}
+              aria-pressed={displayMode === "audit"}
+              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold touch-target transition-colors cursor-pointer whitespace-nowrap ${
+                displayMode === "audit" ? "bg-[#582c83] text-white shadow-xs" : "text-[#582c83] hover:bg-white"
+              }`}
+            >
+              ประวัติ (Audit)
+            </button>
+          )}
         </div>
 
         {/* Compact Single-Row Room Filter when in Calendar Tab */}
@@ -963,7 +982,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Stats Counter Bar (shown in both Calendar and List modes) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+      <div className={displayMode === "audit" ? "hidden" : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3"}>
         {[
           { id: "all", label: "ทั้งหมด", count: stats.all, color: "text-[#582c83]", dot: "bg-[#582c83]", pulse: false },
           { id: "pending", label: "รอการอนุมัติ", count: stats.pending, color: "text-amber-600", dot: "bg-amber-500", pulse: stats.pending > 0 },
@@ -1090,7 +1109,9 @@ export default function AdminDashboardPage() {
       )}
 
       {/* Bookings List or Calendar Mode */}
-      {displayMode === "calendar" ? (
+      {displayMode === "audit" ? (
+        <AuditPanel />
+      ) : displayMode === "calendar" ? (
         <AdminCalendarPanel
           bookings={calBookings}
           isLoading={isCalLoading}
@@ -1107,7 +1128,9 @@ export default function AdminDashboardPage() {
             setRejectingBooking({ ...b, id: b.lead_id });
             setRejectReason("");
           }}
-          onOpenFullDetails={handleOpenFullDetailsFromCalendar}
+          onOpenFullDetails={(b) => handleOpenFullDetailsFromCalendar(b)}
+          canEdit={canEditBooking}
+          onEdit={(b) => handleOpenFullDetailsFromCalendar(b, setEditingBooking)}
           hasParentModal={Boolean(selectedBookingDetails || editingBooking || rejectingBooking || isProcessingAction)}
         />
       ) : isLoading ? (
@@ -1302,8 +1325,7 @@ export default function AdminDashboardPage() {
                       </span>
                     ) : (
                       <>
-                    {b.status === "pending" && (
-                      <>
+                    {canEditBooking(b) && (
                         <button
                           type="button"
                           disabled={isProcessingAction}
@@ -1313,6 +1335,9 @@ export default function AdminDashboardPage() {
                           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           แก้ไขข้อมูล
                         </button>
+                    )}
+                    {b.status === "pending" && (
+                      <>
                         <button
                           disabled={isProcessingAction}
                           onClick={() => handleConfirmApprove(b)}
@@ -1618,7 +1643,7 @@ export default function AdminDashboardPage() {
                     const snack = formatSnackTimes(d);
                     const onlineName = onlineMeetingPlatformName(d);
                     const onlineLink = onlineMeetingUrl(d);
-                    if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack && !onlineName) return null;
+                    if (!d.organization_name && !d.coordinator_email && !d.invoice_requested && !setup && !diet && !snack && !onlineName && !formatFoodAudience(d)) return null;
                     return (
                       <div className="space-y-2 p-4 rounded-2xl border border-[#e6e2ea] bg-[#faf8fd] text-sm break-words">
                         <h4 className="font-bold text-[#582c83]">หน่วยงานและความต้องการเพิ่มเติม</h4>
@@ -1638,6 +1663,7 @@ export default function AdminDashboardPage() {
                         {setup && <p><span className="text-[#595963]">เข้าจัดเตรียม/ซ้อม:</span> {setup}</p>}
                         {snack && <p><span className="text-[#595963]">เสิร์ฟอาหารว่าง:</span> {snack}</p>}
                         {diet && <p><span className="text-[#595963]">อาหารพิเศษ:</span> {diet}</p>}
+                        {formatFoodAudience(d) && <p><span className="text-[#595963]">จัดอาหารให้:</span> {formatFoodAudience(d)}</p>}
                         {!menusDiffer(d.day_menus) && (() => {
                           const dietObj = parseExtraDetails(d.extra_details)?.diet;
                           const lunchHeadcount = Array.isArray(d.items)
@@ -1839,7 +1865,7 @@ export default function AdminDashboardPage() {
                               }}
                               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer"
                             >
-                              ยืนยันรับชำระเงิน
+                              {selectedBookingDetails.payment_method === "cash" ? "รับเงินสดแล้ว" : "ยืนยันรับชำระเงิน"}
                             </button>
                             {(selectedBookingDetails.payment_slip_url ||
                               selectedBookingDetails.payment_status === "submitted" ||
@@ -2067,7 +2093,7 @@ export default function AdminDashboardPage() {
 
             {/* Sticky Footer */}
             <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-[#e6e2ea] bg-[#faf7fd] flex flex-wrap items-center justify-end gap-2.5">
-              {adminUser?.role !== "staff" && selectedBookingDetails.status === "pending" && (
+              {canEditBooking(selectedBookingDetails) && (
                 <button
                   type="button"
                   disabled={isProcessingAction}

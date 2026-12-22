@@ -325,6 +325,7 @@ export interface CreateBookingPayload {
   /** Setup / rehearsal start (UTC epoch seconds, same day, before starts_at). Holds the room from this time. */
   setup_starts_at?: number | null;
   extra_details?: BookingExtraDetails | null;
+  payment_method?: PaymentMethod | null; // NULL = transfer
   /** Sent by the public form: must be `true` (terms + PDPA accepted). Checked by POST /api/bookings. */
   accept_terms?: boolean;
   /** Set by the server (never trusted from the client): when / which terms version was accepted. */
@@ -339,6 +340,8 @@ export interface BookingInvoiceInput {
   branch?: string | null; // "สำนักงานใหญ่" or branch number; empty/null = organization has no branch
 }
 
+export type PaymentMethod = 'transfer' | 'cash';
+export const CASH_PAYMENT_INFO = 'ชำระเงินสดด้วยตนเองที่สำนักงานการบิน ชั้น 1 กับคุณนาถลดา ศรียะพันธ์';
 export type PaymentStatus = 'unpaid' | 'submitted' | 'verified' | 'rejected';
 
 export interface LayoutImageAttachment {
@@ -350,7 +353,16 @@ export interface LayoutImageAttachment {
 export const MAX_LAYOUT_IMAGES = 3;
 
 /** Stored as JSON in bookings.extra_details */
+/** Who the lunch / snack order is for; absent = everyone (participants + organizers). */
+export type FoodAudience = 'all' | 'participants' | 'organizers';
+export const FOOD_AUDIENCE_LABELS: Record<FoodAudience, string> = {
+  all: 'ทั้งหมด',
+  participants: 'เฉพาะผู้เข้าร่วม',
+  organizers: 'เฉพาะผู้จัดงาน',
+};
+
 export interface BookingExtraDetails {
+  food_audience?: { lunch?: FoodAudience; snack?: FoodAudience };
   diet?: { halal?: number; vegetarian?: number; jay?: number; allergy?: number; allergy_note?: string };
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
   online_meeting?: OnlineMeetingDetails;
@@ -452,6 +464,7 @@ export interface BookingRecord {
   payment_note?: string | null;
   payment_verified_at?: number | null;
   payment_verified_by?: string | null;
+  payment_method?: PaymentMethod | null;
   created_at: number;
   updated_at: number;
 }

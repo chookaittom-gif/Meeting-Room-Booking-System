@@ -4,6 +4,7 @@ import { getEmailAndPaymentSettings, uploadImageViaGasBridge } from "@/lib/gas-b
 import { attachGroupMenus, bookingGrandTotal, ROOM_NAMES, sendLinePaymentSlipNotification } from "@/lib/line-service";
 import { sendTelegramPaymentSlipNotification } from "@/lib/telegram-service";
 import { isValidThaiTaxId, PaymentStatus } from "@/lib/types";
+import { paymentDeadlineText } from "@/lib/email-service";
 import { clientIdOf, hashClientKey, takeAttempt } from "@/lib/rate-limit";
 
 const TOKEN_RE = /^[0-9a-f]{32,128}$/i;
@@ -36,6 +37,7 @@ interface LeadBookingRow {
   payment_slip_uploaded_at: number | null;
   payment_note: string | null;
   payment_verified_at: number | null;
+  payment_method: string | null;
   group_food_total_thb?: number;
 }
 
@@ -70,6 +72,10 @@ export async function GET(
     }
 
     const { bank_info } = await getEmailAndPaymentSettings(db);
+    const approved = await db
+      .prepare("SELECT changed_at FROM booking_status_history WHERE booking_id = ? AND to_status = 'approved' ORDER BY rowid LIMIT 1")
+      .bind(b.id)
+      .first<{ changed_at: number }>();
     const days = b.days_total || 1;
     const foodTotal = b.group_food_total_thb ?? b.total_price_thb * days;
     const roomTotal = (b.room_fee_thb || 0) * days;
@@ -101,6 +107,8 @@ export async function GET(
           payment_slip_uploaded_at: b.payment_slip_uploaded_at,
           payment_note: b.payment_note || "",
           payment_verified_at: b.payment_verified_at,
+          payment_method: b.payment_method === "cash" ? "cash" : "transfer",
+          deadline_text: paymentDeadlineText(b.starts_at, b.meeting_type, approved ? approved.changed_at * 1000 : undefined),
         },
         bank_info,
       },
@@ -162,11 +170,10 @@ export async function POST(
       invoice_branch?: unknown;
     } | null;
 
+    const isCash = b.payment_method === "cash"; // cash: receipt details only, no slip
     if (
       !body ||
-      typeof body.filename !== "string" ||
-      typeof body.mimeType !== "string" ||
-      typeof body.base64 !== "string"
+      (!isCash && (typeof body.filename !== "string" || typeof body.mimeType !== "string" || typeof body.base64 !== "string"))
     ) {
       return NextResponse.json({ error: "กรุณาแนบรูปภาพสลิปการโอนเงิน" }, { status: 400 });
     }
@@ -213,11 +220,21 @@ export async function POST(
       }
     }
 
+    if (isCash) {
+      await db
+        .prepare(
+          "UPDATE bookings SET invoice_requested = ?, invoice_name = ?, invoice_address = ?, invoice_tax_id = ?, invoice_branch = ?, updated_at = ? WHERE id = ?"
+        )
+        .bind(invoiceRequested, invoiceName, invoiceAddress, invoiceTaxId, invoiceBranch, Math.floor(Date.now() / 1000), b.id)
+        .run();
+      return NextResponse.json({ success: true, message: "บันทึกข้อมูลใบเสร็จเรียบร้อยแล้ว" });
+    }
+
     const uploaded = await uploadImageViaGasBridge({
       folder: "slips",
       filename: `${b.booking_code}_slip_${Date.now()}_${body.filename}`,
-      mimeType: body.mimeType,
-      base64: body.base64,
+      mimeType: body.mimeType as string,
+      base64: body.base64 as string,
     });
 
     if (!uploaded.ok) {

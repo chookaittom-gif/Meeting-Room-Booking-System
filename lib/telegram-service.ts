@@ -18,6 +18,7 @@ import {
   notificationExtras,
   formatDietSummary,
   formatSnackTimes,
+  formatFoodAudience,
   formatOnlineMeeting,
   onlineMeetingUrl,
 } from "./booking-extras";
@@ -469,6 +470,17 @@ export const sendTelegramApprovedNotification = (db: D1Database, bookingId: stri
 export const sendTelegramPaymentSlipNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_submitted");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
+/** A superadmin edited an already approved booking. */
+export async function sendTelegramEditedNotification(db: D1Database, bookingCode: string, byAdmin: string, summary: string): Promise<SendResult> {
+  const cfg = await getSendConfig(db);
+  if (!cfg) return { success: true, skipped: true };
+  const text = fitTelegramLimit(
+    `✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>\n🔖 รหัสการจอง: ${esc(bookingCode)}\n${esc(summary)}\n👤 ผู้ดำเนินการ: ${esc(byAdmin)}`
+  );
+  const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text });
+  return sent.ok ? { success: true } : { success: false, error: sent.error };
+}
+
 export const sendTelegramTypeChangedNotification = (db: D1Database, bookingId: string, info: TypeChangeInfo) => sendBookingMessage(db, bookingId, info);
 
 export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Promise<SendResult> {
@@ -559,6 +571,8 @@ function formatDailySummaryBlock(
   const snackLine = snack ? [`   ☕ เสิร์ฟอาหารว่าง: ${esc(snack)}`] : [];
   const diet = !isAdvanceSetup ? formatDietSummary(b) : null;
   const dietLine = diet ? [`   🥗 อาหารพิเศษ: ${esc(diet)}`] : [];
+  const audience = !isAdvanceSetup ? formatFoodAudience(b) : null;
+  const audienceLine = audience ? [`   👥 จัดอาหารให้: ${esc(audience)}`] : [];
 
   return [
     headerLine,
@@ -574,6 +588,7 @@ function formatDailySummaryBlock(
     ...cateringLine,
     ...snackLine,
     ...dietLine,
+    ...audienceLine,
     `   🔖 รหัส: <a href="${esc(adminBookingUrl(b.booking_code))}">${esc(b.booking_code)}</a>`,
   ].join("\n");
 }

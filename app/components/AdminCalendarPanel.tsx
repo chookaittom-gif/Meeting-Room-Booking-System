@@ -80,6 +80,8 @@ interface AdminCalendarPanelProps {
   onApprove: (booking: AdminCalendarBooking) => void;
   onReject: (booking: AdminCalendarBooking) => void;
   onOpenFullDetails: (booking: AdminCalendarBooking) => void;
+  canEdit: (booking: AdminCalendarBooking) => boolean;
+  onEdit: (booking: AdminCalendarBooking) => void;
   hasParentModal?: boolean;
 }
 
@@ -132,6 +134,8 @@ export function AdminCalendarPanel({
   onApprove,
   onReject,
   onOpenFullDetails,
+  canEdit,
+  onEdit,
   hasParentModal = false,
 }: AdminCalendarPanelProps) {
   const todayStr = getBangkokTodayStr();
@@ -673,7 +677,20 @@ export function AdminCalendarPanel({
                 ดูรายละเอียดเต็ม
               </button>
 
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                {canEdit(selected) && (
+                  <button
+                    type="button"
+                    disabled={isProcessingAction}
+                    onClick={() => {
+                      setSelected(null);
+                      onEdit(selected);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target cursor-pointer disabled:opacity-50"
+                  >
+                    แก้ไขข้อมูล
+                  </button>
+                )}
                 {!canManage ? (
                   <span className="text-xs font-semibold text-gray-500 bg-gray-100 border border-gray-200 px-3 py-2 rounded-xl">
                     สิทธิ์ดูข้อมูลอย่างเดียว

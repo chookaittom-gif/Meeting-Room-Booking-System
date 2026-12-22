@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName } from './types';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName, FOOD_AUDIENCE_LABELS } from './types';
 import { formatThaiEpochDate, formatThaiEpochTime } from './date-utils';
 import { getEffectiveFoodCatalog } from './food-catalog';
 import { getEffectiveRoomFeeCatalog } from './room-fees';
@@ -296,6 +296,15 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
     }
   }
 
+  if (payload.payment_method != null && payload.payment_method !== 'transfer' && payload.payment_method !== 'cash') {
+    throw new ValidationError('ช่องทางชำระเงินไม่ถูกต้อง');
+  }
+
+  const audience = payload.extra_details?.food_audience;
+  if (audience && Object.values(audience).some((v) => v !== undefined && !has(FOOD_AUDIENCE_LABELS, v))) {
+    throw new ValidationError('ข้อมูลกลุ่มผู้รับอาหารไม่ถูกต้อง');
+  }
+
   const diet = payload.extra_details?.diet;
   if (diet) {
     for (const k of ['halal', 'vegetarian', 'jay', 'allergy'] as const) {
@@ -357,8 +366,8 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
 
 /** Column names + values for the organization / invoice / setup / extra fields (same order). */
 const EXTRA_COLUMNS = `organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
-      invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version`;
-const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
+      invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version, payment_method`;
+const EXTRA_PLACEHOLDERS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
 
 function extraColumnValues(payload: CreateBookingPayload): (string | number | null)[] {
   const inv = payload.invoice;
@@ -373,6 +382,7 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
         ...(om.url?.trim() ? { url: om.url.trim() } : {}),
       }
     : null;
+  const audience = payload.extra_details?.food_audience;
   const layoutImages = payload.extra_details?.layout_images;
   const cleanLayoutImages =
     layoutImages && layoutImages.length > 0
@@ -387,8 +397,9 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
     ...(snacks ? { snack_times: { morning: snacks.morning, afternoon: snacks.afternoon } } : {}),
     ...(online ? { online_meeting: online } : {}),
     ...(cleanLayoutImages ? { layout_images: cleanLayoutImages } : {}),
+    ...(audience ? { food_audience: { lunch: audience.lunch, snack: audience.snack } } : {}),
   };
-  const hasExtra = !!diet || !!snacks || !!online || !!cleanLayoutImages;
+  const hasExtra = !!audience || !!diet || !!snacks || !!online || !!cleanLayoutImages;
   return [
     payload.organization_name?.trim() || null,
     payload.coordinator_email?.trim() || null,
@@ -401,6 +412,7 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
     hasExtra ? JSON.stringify(extra) : null,
     payload.terms_accepted_at ?? null,
     payload.terms_version ?? null,
+    payload.payment_method ?? null,
   ];
 }
 
@@ -706,7 +718,7 @@ async function createMultiDayBooking(
   const now = Math.floor(Date.now() / 1000);
 
   const extraVals = extraColumnValues(payload);
-  // Index 7 in extraColumnValues is setup_starts_at (per-day: day 1 only); keep the other 10 shared columns.
+  // Index 7 in extraColumnValues is setup_starts_at (per-day: day 1 only); keep the other 11 shared columns.
   const sharedExtraVals = [...extraVals.slice(0, 7), ...extraVals.slice(8)];
   const DAYS_PER_BOOKING_INSERT = 7;
 
@@ -716,9 +728,9 @@ async function createMultiDayBooking(
       meeting_type, attendees_count, staff_count, table_layout, vvip_seats, vip_seats,
       equipment_needed, room_fee_thb, created_at, updated_at, booking_group_id, days_total,
       organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
-      invoice_tax_id, invoice_branch, extra_details, terms_accepted_at, terms_version
+      invoice_tax_id, invoice_branch, extra_details, terms_accepted_at, terms_version, payment_method
     ) AS (
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     ),
     day_rows(id, request_key, booking_code, starts_at, ends_at, total_price_thb, deposit_thb, day_index, setup_starts_at) AS (
       VALUES ${Array.from({ length: chunkLen }, () => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
@@ -731,7 +743,7 @@ async function createMultiDayBooking(
       starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
       booking_group_id, day_index, days_total,
       organization_name, coordinator_email, invoice_requested, invoice_name, invoice_address,
-      invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version
+      invoice_tax_id, invoice_branch, setup_starts_at, extra_details, terms_accepted_at, terms_version, payment_method
     )
     SELECT
       d.id, d.request_key, d.booking_code, s.room_id,
@@ -741,7 +753,7 @@ async function createMultiDayBooking(
       d.starts_at, d.ends_at, 'pending', d.total_price_thb, s.room_fee_thb, d.deposit_thb, s.created_at, s.updated_at,
       s.booking_group_id, d.day_index, s.days_total,
       s.organization_name, s.coordinator_email, s.invoice_requested, s.invoice_name, s.invoice_address,
-      s.invoice_tax_id, s.invoice_branch, d.setup_starts_at, s.extra_details, s.terms_accepted_at, s.terms_version
+      s.invoice_tax_id, s.invoice_branch, d.setup_starts_at, s.extra_details, s.terms_accepted_at, s.terms_version, s.payment_method
     FROM day_rows d
     CROSS JOIN shared s
     WHERE NOT EXISTS (
@@ -845,7 +857,8 @@ export async function updateBookingStatus(
   fromStatus: BookingStatus,
   toStatus: BookingStatus,
   changedByAdminId: string,
-  reason?: string
+  reason?: string,
+  { requireUnpaid = false }: { requireUnpaid?: boolean } = {}
 ): Promise<void> {
   // Validate allowed transitions
   if (fromStatus === 'pending') {
@@ -875,7 +888,11 @@ export async function updateBookingStatus(
 
   // One transaction. Every statement is guarded by the lead still being in `fromStatus`,
   // so the lead is updated last.
-  const stillThere = 'EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = ?)';
+  // Checked inside the transaction so a slip uploaded at the same moment blocks the self-cancel.
+  const unpaid = requireUnpaid
+    ? " AND payment_slip_uploaded_at IS NULL AND IFNULL(payment_status, 'unpaid') != 'verified'"
+    : '';
+  const stillThere = `EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = ?${unpaid})`;
   const guard = [bookingId, fromStatus];
   const historyId = crypto.randomUUID();
   const results = await db.batch([
@@ -897,7 +914,7 @@ export async function updateBookingStatus(
     // Other days of the same group follow the lead's status
     db.prepare(`UPDATE bookings SET status = ?, updated_at = ? WHERE booking_group_id = ? AND id != ? AND status = ? AND ${stillThere}`)
       .bind(toStatus, now, bookingId, bookingId, fromStatus, ...guard),
-    db.prepare('UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status = ?')
+    db.prepare(`UPDATE bookings SET status = ?, updated_at = ? WHERE id = ? AND status = ?${unpaid}`)
       .bind(toStatus, now, bookingId, fromStatus),
   ]);
   if (!results[results.length - 1].meta.changes) {
@@ -1020,8 +1037,9 @@ export async function updatePendingBooking(
   db: D1Database,
   bookingId: string,
   payload: UpdatePendingBookingPayload,
-  changedByAdminId: string
-): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number }> {
+  changedByAdminId: string,
+  { allowApproved = false }: { allowApproved?: boolean } = {}
+): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string }> {
   if (!payload || typeof payload !== 'object') {
     throw new ValidationError('ข้อมูลการแก้ไขไม่ถูกต้อง');
   }
@@ -1038,8 +1056,9 @@ export async function updatePendingBooking(
     .all<BookingRecord>();
   const lead = groupRows?.find((r) => r.id === leadId) ?? groupRows?.[0];
   if (!lead) throw new BookingNotFoundError('ไม่พบรายการจอง');
-  if (lead.status !== 'pending') {
-    throw new StatusTransitionError('แก้ไขข้อมูลได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น');
+  const fromStatus = lead.status;
+  if (fromStatus !== 'pending' && !(allowApproved && fromStatus === 'approved')) {
+    throw new StatusTransitionError('แก้ไขข้อมูลได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น (รายการที่อนุมัติแล้วแก้ได้เฉพาะ Superadmin)');
   }
 
   // Validate string fields before trimming/replacing so non-string JSON returns 400, not 500
@@ -1248,6 +1267,8 @@ export async function updatePendingBooking(
   }
   if ((lead.organization_name ?? '') !== orgName) changes.push(`หน่วยงาน: ${lead.organization_name || '-'} → ${orgName || '-'}`);
   if (lead.activity_name !== activityName) changes.push(`ชื่อกิจกรรม: ${lead.activity_name} → ${activityName}`);
+  if (lead.coordinator_name !== coordinatorName) changes.push(`ผู้ประสานงาน: ${lead.coordinator_name} → ${coordinatorName}`);
+  if (lead.coordinator_phone !== phoneClean) changes.push(`เบอร์โทร: ${lead.coordinator_phone} → ${phoneClean}`);
   if (updateItems && (lead.total_price_thb ?? 0) !== foodTotal) {
     changes.push(`ค่าอาหาร/วัน: ${(lead.total_price_thb ?? 0).toLocaleString('en-US')} → ${foodTotal.toLocaleString('en-US')} บาท`);
   }
@@ -1261,7 +1282,7 @@ export async function updatePendingBooking(
 
   // Single O(1) guard (10 bound params regardless of days_total)
   const guard =
-    "EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = 'pending') AND NOT EXISTS (" +
+    `EXISTS (SELECT 1 FROM bookings WHERE id = ? AND status = '${fromStatus}') AND NOT EXISTS (` +
     "SELECT 1 FROM bookings g JOIN bookings other " +
     "ON other.room_id = ? AND other.status IN ('pending', 'approved') " +
     "AND other.id != ? AND COALESCE(other.booking_group_id, '') != ? " +
@@ -1319,8 +1340,8 @@ export async function updatePendingBooking(
       {
         id: crypto.randomUUID(),
         booking_id: leadId,
-        from_status: 'pending',
-        to_status: 'pending',
+        from_status: fromStatus,
+        to_status: fromStatus,
         changed_by: changedByAdminId,
         reason,
         changed_at: now,
@@ -1348,7 +1369,7 @@ export async function updatePendingBooking(
           room_fee_thb = ?,
           deposit_thb = CASE WHEN id = ? THEN ? ELSE 0 END,
           updated_at = ?
-        WHERE (id = ? OR booking_group_id = ?) AND status = 'pending' AND ${guard}
+        WHERE (id = ? OR booking_group_id = ?) AND status = '${fromStatus}' AND ${guard}
       `)
       .bind(
         payload.room_id, payload.meeting_type,
@@ -1372,7 +1393,7 @@ export async function updatePendingBooking(
   const updateRes = batchRes[batchRes.length - 1];
   if (!updateRes?.meta?.changes) {
     const current = await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(leadId).first<{ status: BookingStatus }>();
-    if (!current || current.status !== 'pending') {
+    if (!current || current.status !== fromStatus) {
       throw new StatusTransitionError('ไม่สามารถแก้ไขได้ เนื่องจากสถานะของรายการเปลี่ยนไปแล้ว');
     }
     const latestConflicts = await findConflicts();
@@ -1382,7 +1403,7 @@ export async function updatePendingBooking(
     throw new StatusTransitionError('ไม่สามารถแก้ไขข้อมูลใบจองได้ กรุณาลองใหม่อีกครั้ง');
   }
 
-  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal };
+  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason };
 }
 
 export class BookingNotFoundError extends Error {
@@ -1402,7 +1423,8 @@ const DELETABLE_STATUSES: BookingStatus[] = ['cancelled', 'rejected'];
  */
 export async function deleteBooking(
   db: D1Database,
-  bookingId: string
+  bookingId: string,
+  actorName = 'ผู้ดูแล'
 ): Promise<{ booking_code: string; activity_name: string; status: BookingStatus }> {
   const booking = await db
     .prepare('SELECT id, booking_code, activity_name, status, booking_group_id FROM bookings WHERE id = ?')
@@ -1422,6 +1444,10 @@ export async function deleteBooking(
   // Multi-day: delete every day of the group (id = lead OR booking_group_id = lead)
   const deletable = `SELECT id FROM bookings WHERE (id = ? OR booking_group_id = ?) AND status IN ('cancelled', 'rejected')`;
   const results = await db.batch([
+    db.prepare(
+      `INSERT INTO booking_audit (booking_id, booking_code, from_status, to_status, actor, detail, at)
+       SELECT id, booking_code, status, 'deleted', ?, activity_name, ? FROM bookings WHERE id = ? AND status IN ('cancelled', 'rejected')`
+    ).bind(actorName, Math.floor(Date.now() / 1000), bookingId),
     db.prepare(`DELETE FROM line_notifications WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),
     db.prepare(`DELETE FROM notifications WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),
     db.prepare(`DELETE FROM booking_status_history WHERE booking_id IN (${deletable})`).bind(bookingId, bookingId),

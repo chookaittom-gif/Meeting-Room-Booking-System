@@ -295,7 +295,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
         <div className="shrink-0 px-4 sm:px-6 py-3.5 border-b border-[#e6e2ea] bg-[#faf7fd] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 id="admin-edit-booking-title" className="font-black text-base sm:text-lg text-[#1e1e24]">
-              แก้ไขข้อมูลใบจอง (รออนุมัติ)
+              แก้ไขข้อมูลใบจอง ({booking.status === "approved" ? "อนุมัติแล้ว" : "รออนุมัติ"})
             </h3>
             <p className="text-xs text-[#595963] mt-0.5 font-mono font-semibold truncate">
               {booking.booking_code} • ระบบตรวจห้องชนและคำนวณราคาใหม่อัตโนมัติเมื่อบันทึก
@@ -708,7 +708,12 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
         </div>
 
         {/* Sticky Footer */}
-        <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[#e6e2ea] bg-[#faf7fd] flex items-center justify-end gap-2.5">
+        <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[#e6e2ea] bg-[#faf7fd] flex flex-wrap items-center justify-end gap-2.5">
+          {(booking.payment_status === "submitted" || booking.payment_status === "verified") && (
+            <p role="alert" className="w-full text-xs font-bold text-amber-800">
+              ใบจองนี้แนบสลิปหรือชำระเงินแล้ว การแก้ไขอาจทำให้ยอดเงินไม่ตรงกับที่ชำระ กรุณาตรวจสอบก่อนบันทึก
+            </p>
+          )}
           <button
             type="button"
             disabled={isSaving}

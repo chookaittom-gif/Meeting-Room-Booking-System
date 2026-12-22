@@ -11,7 +11,7 @@ import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, B
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FOOD_AUDIENCE_LABELS, CASH_PAYMENT_INFO } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -337,9 +337,16 @@ function BookingWizardContent() {
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
   const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
-  const effectiveWifiAccounts = formData.wifi_accounts_custom
-    ? Math.max(0, Math.floor(Number(formData.equipment_quantities?.wifi ?? 0)))
-    : totalPeople;
+  // Wi-Fi is opt-in: only what the booker typed (not every event uses it).
+  const effectiveWifiAccounts = Math.max(0, Math.floor(Number(formData.equipment_quantities?.wifi ?? 0)));
+  const lunchAudience: FoodAudience = formData.lunch_audience ?? "all";
+  const snackAudience: FoodAudience = formData.snack_audience ?? "all";
+  const audienceCount = (a: FoodAudience) =>
+    a === "participants"
+      ? Number(formData.attendees_count) || 0
+      : a === "organizers"
+        ? Number(formData.staff_count) || 0
+        : totalPeople;
   const activeEquipmentIds = (formData.equipment_items || []).filter((val) =>
     EQUIPMENT_OPTIONS.some((o) => o.id === val || o.label === val || o.name === val || val.startsWith(o.name))
   );
@@ -452,6 +459,49 @@ function BookingWizardContent() {
     updateFormData({ day_menus: next });
   };
 
+  // Changing who eats resets the per-person quantities on every day (tables, booths and drinks keep theirs).
+  const setAudience = (kind: "lunch" | "snack", value: FoodAudience) => {
+    const n = Math.max(1, audienceCount(value));
+    const codes: readonly string[] =
+      kind === "lunch"
+        ? LUNCH_ITEM_CODES.filter((c) => c !== "chinese_table" && c !== "food_booth")
+        : SNACK_SET_CODES.filter((c) => c !== "afternoon_tea");
+    const key = kind === "lunch" ? "lunch_items" : "snack_items";
+    const apply = (m: DayMenuForm): DayMenuForm => ({
+      ...m,
+      [key]: Object.fromEntries(Object.entries(m[key]).map(([c, q]) => [c, q > 0 && codes.includes(c) ? n : q])),
+    });
+    updateFormData({
+      [kind === "lunch" ? "lunch_audience" : "snack_audience"]: value,
+      ...(perDayStore ? { day_menus: formData.day_menus.map(apply) } : { [key]: apply(sharedMenu)[key] }),
+    });
+  };
+
+  const audiencePicker = (kind: "lunch" | "snack", value: FoodAudience) => (
+    <fieldset className="space-y-1.5">
+      <legend className="text-xs font-bold text-[#582c83]">จัดให้ใคร</legend>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(FOOD_AUDIENCE_LABELS) as FoodAudience[]).map((a) => (
+          <label
+            key={a}
+            className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border text-xs sm:text-sm font-semibold ${
+              value === a ? "border-[#582c83] bg-[#f5f0fa]" : "border-[#e6e2ea] bg-white"
+            } ${audienceCount(a) < 1 ? "opacity-50" : "cursor-pointer"}`}
+          >
+            <input
+              type="radio"
+              name={`${kind}-audience`}
+              checked={value === a}
+              disabled={audienceCount(a) < 1}
+              onChange={() => setAudience(kind, a)}
+            />
+            {FOOD_AUDIENCE_LABELS[a]} ({audienceCount(a).toLocaleString()} คน)
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+
   const itemsOfMenu = (m: DayMenuForm) => {
     const items: { item: FoodItemCatalog; qty: number; subtotal: number }[] = [];
     const push = (map: Record<string, number>) => {
@@ -496,6 +546,11 @@ function BookingWizardContent() {
         ...(formData.snack_time_afternoon ? { afternoon: formData.snack_time_afternoon } : {}),
       };
     }
+    const audience = {
+      ...(anyLunch && lunchAudience !== "all" ? { lunch: lunchAudience } : {}),
+      ...(anySnacks && snackAudience !== "all" ? { snack: snackAudience } : {}),
+    };
+    if (audience.lunch || audience.snack) extra.food_audience = audience;
     if (formData.online_platform) {
       extra.online_meeting = {
         platform: formData.online_platform,
@@ -503,7 +558,7 @@ function BookingWizardContent() {
         ...(onlineUrl ? { url: onlineUrl } : {}),
       };
     }
-    return extra.diet || extra.snack_times || extra.online_meeting ? extra : null;
+    return extra.diet || extra.snack_times || extra.online_meeting || extra.food_audience ? extra : null;
   };
 
   // Validate current step before advancing
@@ -883,6 +938,7 @@ function BookingWizardContent() {
         : null,
       setup_starts_at: formData.setup_time ? holdStartEpoch(formData.booking_date) : null,
       extra_details: buildExtraDetails(),
+      payment_method: formData.payment_method ?? "transfer",
       accept_terms: formData.accept_terms && formData.accept_pdpa,
     };
 
@@ -1805,13 +1861,7 @@ function BookingWizardContent() {
 
               {/* Separate Wi-Fi Account Count Section */}
               {(() => {
-                const displayWifiValue = formData.wifi_accounts_custom
-                  ? typeof formData.equipment_quantities?.wifi === "number"
-                    ? formData.equipment_quantities.wifi
-                    : ""
-                  : totalPeople > 0
-                    ? totalPeople
-                    : "";
+                const displayWifiValue = formData.equipment_quantities?.wifi ?? "";
                 const isWifiOverPeople = totalPeople > 0 && effectiveWifiAccounts > totalPeople;
                 return (
                   <div className="p-4 rounded-2xl border border-[#d8c7eb] border-l-4 border-l-[#582c83] bg-[#faf7fd] space-y-2.5">
@@ -1819,9 +1869,7 @@ function BookingWizardContent() {
                       <label htmlFor="wifi-account-count" className="block text-xs sm:text-sm font-bold text-[#1e1e24]">
                         Wi-Fi อินเทอร์เน็ต (จำนวนบัญชี/รหัสที่ต้องการ)
                       </label>
-                      <p className="text-xs text-[#595963]">
-                        ระบบระบุให้อัตโนมัติเท่ากับจำนวนคนทั้งหมด (ผู้เข้าร่วม + เจ้าหน้าที่ = {totalPeople} คน) สามารถพิมพ์แก้ไข หรือเว้นว่าง/ใส่ 0 หากไม่ต้องการ
-                      </p>
+                      <p className="text-xs text-[#595963]">กรอกเฉพาะเมื่อต้องการใช้ Wi-Fi (เว้นว่างหรือ 0 = ไม่ใช้)</p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
@@ -1841,7 +1889,6 @@ function BookingWizardContent() {
                               delete nextQuantities.wifi;
                               updateFormData({
                                 equipment_quantities: nextQuantities,
-                                wifi_accounts_custom: true,
                               });
                               return;
                             }
@@ -1850,7 +1897,6 @@ function BookingWizardContent() {
                               nextQuantities.wifi = parsed;
                               updateFormData({
                                 equipment_quantities: nextQuantities,
-                                wifi_accounts_custom: true,
                               });
                             }
                           }}
@@ -1859,22 +1905,6 @@ function BookingWizardContent() {
                         <span className="text-xs sm:text-sm font-semibold text-[#595963] shrink-0">บัญชี</span>
                       </div>
 
-                      {formData.wifi_accounts_custom && effectiveWifiAccounts !== totalPeople && totalPeople > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextQuantities = { ...(formData.equipment_quantities || {}) };
-                            delete nextQuantities.wifi;
-                            updateFormData({
-                              equipment_quantities: nextQuantities,
-                              wifi_accounts_custom: false,
-                            });
-                          }}
-                          className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-[#d8c7eb] bg-white text-[#582c83] hover:bg-[#f5f0fa] text-xs sm:text-sm font-semibold transition-colors cursor-pointer touch-target shrink-0"
-                        >
-                          ใช้เท่าจำนวนคนทั้งหมด ({totalPeople} คน)
-                        </button>
-                      )}
                     </div>
 
                     {isWifiOverPeople && (
@@ -1941,7 +1971,8 @@ function BookingWizardContent() {
             </div>
 
             {menu.wants_lunch && (() => {
-              const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+              const headcount = audienceCount(lunchAudience);
+              const totalPeople = headcount; // people this lunch is for
               const selectedLunchCode =
                 LUNCH_ITEM_CODES.find((c) => (menu.lunch_items[c] || 0) > 0) ??
                 LUNCH_ITEM_CODES.find((c) => Object.prototype.hasOwnProperty.call(menu.lunch_items, c)) ??
@@ -1968,10 +1999,8 @@ function BookingWizardContent() {
                   <p className="text-xs font-bold text-[#582c83]">
                     เลือกประเภทอาหารกลางวัน (เลือกได้ 1 ประเภทต่อวัน เพื่อป้องกันการสั่งซ้ำซ้อน)
                   </p>
-                  <p className="text-xs text-[#595963] mt-0.5">
-                    รวมผู้เข้าร่วมและเจ้าหน้าที่ {totalPeople.toLocaleString()} คน
-                  </p>
                 </div>
+                {audiencePicker("lunch", lunchAudience)}
 
                 <div role="radiogroup" aria-label="ประเภทอาหารกลางวัน" className="grid grid-cols-1 gap-3">
                   {LUNCH_ITEM_CODES.map((code) => {
@@ -2172,7 +2201,7 @@ function BookingWizardContent() {
             </div>
 
             {menu.wants_snacks && (() => {
-              const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+              const totalPeople = audienceCount(snackAudience); // people these snacks are for
               const selectedSnackSetCode =
                 SNACK_SET_CODES.find((c) => (menu.snack_items[c] || 0) > 0) ??
                 SNACK_SET_CODES.find((c) => Object.prototype.hasOwnProperty.call(menu.snack_items, c)) ??
@@ -2194,9 +2223,7 @@ function BookingWizardContent() {
 
               return (
               <div className="space-y-5 pt-4 border-t border-[#e6e2ea]">
-                <p className="text-xs text-[#595963]">
-                  รวมผู้เข้าร่วมและเจ้าหน้าที่ {totalPeople.toLocaleString()} คน
-                </p>
+                {audiencePicker("snack", snackAudience)}
 
                 {/* Group 1: Snack Set (mutually exclusive) */}
                 <div className="space-y-3">
@@ -2427,6 +2454,17 @@ function BookingWizardContent() {
                   const om = extra?.online_meeting;
                   return (
                     <>
+                      {extra?.food_audience && (
+                        <p className="text-xs text-[#595963]">
+                          จัดอาหารให้:{" "}
+                          <span className="font-semibold text-[#1e1e24]">
+                            {[
+                              extra.food_audience.lunch ? `อาหารกลางวัน ${FOOD_AUDIENCE_LABELS[extra.food_audience.lunch]}` : "",
+                              extra.food_audience.snack ? `อาหารว่าง ${FOOD_AUDIENCE_LABELS[extra.food_audience.snack]}` : "",
+                            ].filter(Boolean).join(", ")}
+                          </span>
+                        </p>
+                      )}
                       {om && (
                         <p className="text-xs text-[#595963] break-all">
                           ประชุมออนไลน์: <span className="font-semibold text-[#1e1e24]">
@@ -2486,6 +2524,27 @@ function BookingWizardContent() {
                     <span className="text-[#582c83] text-lg">{grandTotalPrice.toLocaleString()} บาท</span>
                   </div>
                 </div>
+
+                {(grandTotalPrice > 0 || roomDeposit > 0) && (
+                  <fieldset className="p-4 border-t border-[#e6e2ea] space-y-2">
+                    <legend className="sr-only">ช่องทางชำระเงิน</legend>
+                    <p className="text-xs sm:text-sm font-bold text-[#582c83]" aria-hidden="true">ช่องทางชำระเงิน</p>
+                    <div className="flex flex-wrap gap-2">
+                      {([["transfer", "โอนเงิน"], ["cash", "เงินสด (ชำระด้วยตนเอง)"]] as const).map(([value, label]) => (
+                        <label key={value} className="min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border border-[#e6e2ea] bg-white text-sm font-semibold cursor-pointer">
+                          <input
+                            type="radio"
+                            name="payment-method"
+                            checked={(formData.payment_method ?? "transfer") === value}
+                            onChange={() => updateFormData({ payment_method: value })}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                    {formData.payment_method === "cash" && <p className="text-xs text-[#595963]">{CASH_PAYMENT_INFO}</p>}
+                  </fieldset>
+                )}
 
                 {formData.meeting_type === "internal" ? (
                   <div className="p-4 bg-emerald-50/80 border-t border-emerald-200/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

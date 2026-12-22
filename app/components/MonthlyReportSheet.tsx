@@ -25,14 +25,14 @@ function fmtMoney(n: number): string {
 
 // ขนาดตัวอักษรชุดเดียว ใช้ร่วมกันทั้งหน้าเว็บและงานพิมพ์ (TH Sarabun New)
 const SZ = {
-  body: "12.5pt",
-  title: "16pt",
-  subtitle: "13.5pt",
-  h2: "13pt",
-  table: "11.5pt",
-  annex: "10.5pt",
-  small: "11.5pt",
-  meta: "11.5pt",
+  body: "16pt",
+  title: "20pt",
+  subtitle: "18pt",
+  h2: "18pt",
+  table: "14pt",
+  annex: "14pt",
+  small: "14pt",
+  meta: "14pt",
 };
 
 const SHEET_FONT = "'TH Sarabun New','TH SarabunPSK','TH Sarabun',sans-serif";
@@ -48,16 +48,16 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
   const sheetStyle: React.CSSProperties = {
     fontFamily: SHEET_FONT,
     fontSize: SZ.body,
-    lineHeight: 1.38,
+    lineHeight: 1.25,
     color: "#000",
     maxWidth: "210mm",
     padding: "clamp(14px, 3.5vw, 12mm)",
   };
-  const h2Style: React.CSSProperties = { fontSize: SZ.h2, marginBottom: "3px", lineHeight: 1.35 };
+  const h2Style: React.CSSProperties = { fontSize: SZ.h2, marginBottom: "1px", lineHeight: 1.25 };
   const tableStyle: React.CSSProperties = {
     borderCollapse: "collapse",
     fontSize: SZ.table,
-    lineHeight: 1.3,
+    lineHeight: 1.25,
     marginTop: "3px",
   };
 
@@ -70,7 +70,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           @top-right {
             content: "หน้า " counter(page) " / " counter(pages);
             font-family: 'TH Sarabun New', 'TH SarabunPSK', 'TH Sarabun', sans-serif;
-            font-size: 10.5pt;
+            font-size: 14pt;
             color: #333;
             vertical-align: bottom;
             padding-bottom: 2.5mm;
@@ -78,7 +78,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         }
         .report-sheet th { overflow-wrap: normal; word-break: keep-all; text-align: center; vertical-align: middle; line-height: 1.4; }
         .report-sheet h2 { break-after: avoid; page-break-after: avoid; }
-        .report-sheet section h2 { padding-top: 5px; }
+        .report-sheet section h2 { padding-top: 1px; }
         .report-page-break > header { padding-top: 4px; }
         @media screen and (max-width: 640px) {
           .report-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -122,7 +122,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </header>
 
         {/* 1. สรุปภาพรวม */}
-        <section className="report-section mb-2.5">
+        <section className="report-section mb-1">
           <h2 className="font-bold" style={h2Style}>
             1. สรุปภาพรวมการให้บริการ
           </h2>
@@ -151,18 +151,18 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 2. ตารางรายห้อง */}
-        <section className="report-section mb-2.5">
+        <section className="mb-2.5">
           <h2 className="font-bold" style={h2Style}>
             2. ตารางสถิติการใช้งานห้องประชุม
           </h2>
           <div className="report-scroll"><table className="w-full table-fixed" style={tableStyle}>
             <thead>
               <tr style={{ backgroundColor: "#f0eaf6" }}>
-                <th style={{ ...tdStyle, width: "40%" }}>ชื่อห้องประชุม</th>
+                <th style={{ ...tdStyle, width: "34%" }}>ชื่อห้องประชุม</th>
                 <th style={{ ...tdStyle, width: "14%" }}>จำนวนครั้ง<br />(ครั้ง)</th>
                 <th style={{ ...tdStyle, width: "13%" }}>ชั่วโมงรวม<br />(ชม.)</th>
-                <th style={{ ...tdStyle, width: "13%", whiteSpace: "nowrap" }}>อัตราการใช้<br />(%)</th>
-                <th style={{ ...tdStyle, width: "20%" }}>กิจกรรมที่จองหลัก</th>
+                <th style={{ ...tdStyle, width: "15%" }}>อัตรา<br />การใช้<br />(%)</th>
+                <th style={{ ...tdStyle, width: "24%" }}>กิจกรรมที่<br />จองหลัก</th>
               </tr>
             </thead>
             <tbody>
@@ -187,7 +187,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 3. จำแนกตามประเภทการใช้งาน */}
-        <section className="report-section mb-2.5">
+        <section className="report-section mb-1">
           <h2 className="font-bold" style={h2Style}>
             3. จำแนกสถิติตามประเภทการใช้งาน
           </h2>
@@ -205,7 +205,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 4. สรุปประมาณการรายรับและค่าใช้จ่าย */}
-        <section className="report-section mb-2.5">
+        <section className="mb-2.5">
           <h2 className="font-bold" style={h2Style}>
             4. สรุปประมาณการรายรับและค่าใช้จ่าย (คำขอที่อนุมัติ)
           </h2>
@@ -260,7 +260,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 5. สรุปรายการอาหารและเครื่องดื่มที่ให้บริการ */}
-        <section className={report.catering.length === 0 ? "report-section mb-2.5" : "mb-2.5"}>
+        <section className={report.catering.length === 0 ? "report-section mb-1" : "mb-2.5"}>
           <h2 className="font-bold" style={h2Style}>
             5. สรุปรายการอาหารและเครื่องดื่มที่ให้บริการ (คำขอที่อนุมัติ)
           </h2>
@@ -302,7 +302,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 6. สรุปสถานะคำขอจองอื่น ๆ */}
-        <section className="report-section mb-2.5">
+        <section className="report-section mb-1">
           <h2 className="font-bold" style={h2Style}>
             6. สรุปสถานะคำขอจองอื่น ๆ (ไม่นับรวมในสถิติการใช้งานและรายรับ)
           </h2>
@@ -314,7 +314,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
         </section>
 
         {/* 7. สรุปรายการคำขอที่ได้รับการอนุมัติ */}
-        <section className="report-section mb-2.5">
+        <section className="report-section mb-1">
           <h2 className="font-bold" style={h2Style}>
             7. สรุปรายการคำขอที่ได้รับการอนุมัติ
           </h2>
@@ -362,13 +362,13 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           >
             <thead>
               <tr style={{ backgroundColor: "#f0eaf6" }}>
-                <th style={{ ...annexTdStyle, width: "7%", whiteSpace: "nowrap" }}>ลำดับ</th>
-                <th style={{ ...annexTdStyle, width: "21%" }}>วันที่-เวลา</th>
-                <th style={{ ...annexTdStyle, width: "14%" }}>ห้องประชุม</th>
+                <th style={{ ...annexTdStyle, width: "9%", whiteSpace: "nowrap" }}>ลำดับ</th>
+                <th style={{ ...annexTdStyle, width: "19%" }}>วันที่-เวลา</th>
+                <th style={{ ...annexTdStyle, width: "15%" }}>ห้องประชุม</th>
                 <th style={annexTdStyle}>ชื่อกิจกรรม / โครงการ</th>
-                <th style={{ ...annexTdStyle, width: "15%" }}>ผู้ขอจอง /<br />โทรศัพท์</th>
-                <th style={{ ...annexTdStyle, width: "9%" }}>ผู้เข้าร่วม<br />(คน)</th>
-                <th style={{ ...annexTdStyle, width: "13%" }}>ยอดรวม<br />(บาท)</th>
+                <th style={{ ...annexTdStyle, width: "18%" }}>ผู้ขอจอง /<br />โทรศัพท์</th>
+                <th style={{ ...annexTdStyle, width: "8%" }}>ผู้เข้า<br />ร่วม<br />(คน)</th>
+                <th style={{ ...annexTdStyle, width: "14%" }}>ยอดรวม<br />(บาท)</th>
               </tr>
             </thead>
             <tbody>
@@ -405,7 +405,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   <td style={annexTdStyle}>
                     <div>{b.coordinator_name}</div>
                     {b.coordinator_phone && (
-                      <div style={{ color: "#555" }}>{b.coordinator_phone}</div>
+                      <div style={{ color: "#555", whiteSpace: "nowrap" }}>{b.coordinator_phone}</div>
                     )}
                   </td>
                   <td style={{ ...annexTdStyle, textAlign: "center" }}>
@@ -414,7 +414,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   <td style={{ ...annexTdStyle, textAlign: "right", fontWeight: "600" }}>
                     <div>{fmtMoney(b.total_amount_thb)}</div>
                     {(b.deposit_thb || 0) > 0 && (
-                      <div style={{ color: "#582c83", fontSize: "0.88em", fontWeight: "normal", whiteSpace: "nowrap" }}>
+                      <div style={{ color: "#582c83", fontSize: "0.88em", fontWeight: "normal" }}>
                         มัดจำ {fmtMoney(b.deposit_thb)}
                       </div>
                     )}
@@ -445,7 +445,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           <footer className="report-section mt-1.5 pt-1" style={{ borderTop: "1px dashed #ccc", fontSize: SZ.annex, color: "#555" }}>
             <div className="flex justify-between items-center gap-2">
               <span>จัดทำโดย: ระบบจองห้องประชุมอัตโนมัติ มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง</span>
-              <span>ข้อมูล ณ {printedAt}</span>
+              <span className="whitespace-nowrap shrink-0">ข้อมูล ณ {printedAt}</span>
             </div>
           </footer>
         </div>

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { createMemoryD1Database, applyAllMigrations } from "./sqlite-d1-adapter";
 import { setTestDatabase } from "../lib/db";
@@ -248,6 +248,8 @@ describe("Phase 33: Calendar Workspace API & Helper Tests", () => {
 
     // 3. Seed booking with coordinator + organization
     const d = bangkokDateToStartEpoch("2026-12-22");
+    // Fixed dates below: create the booking "before" them so the past-date check never expires this test.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T00:00:00+07:00") });
     await createBookingAtomic(db, {
       request_key: "p33-admin-cal-1",
       room_id: "floor7",
@@ -265,6 +267,8 @@ describe("Phase 33: Calendar Workspace API & Helper Tests", () => {
       ends_at: d + 12 * 3600,
       items: [],
     });
+
+    vi.useRealTimers();
 
     const okRes = await GET_ADMIN_BOOKINGS(
       new NextRequest("http://localhost:3000/api/admin/bookings?view=calendar&from=2026-12-20&to=2026-12-26&room_id=floor7", { headers })

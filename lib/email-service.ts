@@ -16,10 +16,11 @@ import {
   formatOnlineMeeting,
   formatSetupTime,
   formatSnackTimes,
+  formatFoodAudience,
   onlineMeetingUrl,
   parseExtraDetails,
 } from "./booking-extras";
-import { isValidMeetingUrl, lunchHeadcountForItem, type BookingExtraDetails } from "./types";
+import { isValidMeetingUrl, lunchHeadcountForItem, CASH_PAYMENT_INFO, type BookingExtraDetails } from "./types";
 import { getActiveEmailProvider, getEmailAndPaymentSettings, PaymentBankInfo, sendEmailViaGasBridge } from "./gas-bridge";
 
 function escHtml(v: string | null | undefined): string {
@@ -74,6 +75,7 @@ interface EmailBookingRow extends Omit<BookingWithDetails, "items"> {
   invoice_tax_id?: string | null;
   invoice_branch?: string | null;
   payment_token?: string | null;
+  payment_method?: string | null;
   items?: EmailBookingItem[];
 }
 
@@ -123,8 +125,9 @@ const THAI_FULL_MONTHS = [
 /** Computes payment deadline in Asia/Bangkok (+3 calendar days at 23:59, capped before event start). */
 export function computePaymentDeadline(
   startsAtEpoch: number,
-  approvedAtMs = Date.now()
-): { dateText: string; timeText: string; capped: boolean } {
+  approvedAtMs = Date.now(),
+  meetingType?: string
+): { dateText: string; timeText: string; capped: boolean; overdue: boolean } {
   const appBkk = new Date(approvedAtMs + BKK_OFFSET_MS);
   const startBkkMs = startsAtEpoch * 1000 + BKK_OFFSET_MS;
   const startBkk = new Date(startBkkMs);
@@ -134,7 +137,16 @@ export function computePaymentDeadline(
 
   let deadlineMs: number;
   let capped = false;
-  if (Date.UTC(sy, sm, sd) <= Date.UTC(ay, am, ad)) {
+  let overdue = false; // approved too late for the normal deadline: pay before the event starts
+  // Internal units: the end of the last working day (Mon–Fri; public holidays unknown) before the event.
+  let workDay = Date.UTC(sy, sm, sd - 1, 23, 59);
+  while ([0, 6].includes(new Date(workDay).getUTCDay())) workDay -= 86400000;
+  if (meetingType === "internal") {
+    overdue = workDay < approvedAtMs + BKK_OFFSET_MS;
+    deadlineMs = overdue ? startBkkMs : workDay;
+    capped = true;
+  } else if (Date.UTC(sy, sm, sd) <= Date.UTC(ay, am, ad)) {
+    overdue = true;
     deadlineMs = startBkkMs;
     capped = true;
   } else {
@@ -151,19 +163,29 @@ export function computePaymentDeadline(
   const d = new Date(deadlineMs);
   const dateText = `${d.getUTCDate()} ${THAI_FULL_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
   const timeText = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} น.`;
-  return { dateText, timeText, capped };
+  return { dateText, timeText, capped, overdue };
+}
+
+/** One sentence shared by the email and the pay page. */
+export function paymentDeadlineText(startsAtEpoch: number, meetingType: string, approvedAtMs = Date.now()): string {
+  const { dateText, timeText, capped, overdue } = computePaymentDeadline(startsAtEpoch, approvedAtMs, meetingType);
+  if (overdue) return `ชำระก่อนเริ่มใช้งาน (${dateText} เวลา ${timeText})`;
+  const rule = meetingType === "internal" ? "ก่อนใช้ห้อง 1 วันทำการ" : capped ? "ก่อนวันใช้งาน" : "ภายใน 3 วันหลังการอนุมัติ";
+  return `${rule} (ครบกำหนดวันที่ ${dateText} เวลา ${timeText})`;
 }
 
 function formatPaymentTerms(
   startsAtEpoch: number,
   hasDeposit: boolean,
-  approvedAtMs?: number
+  meetingType: string,
+  isCash: boolean
 ): { html: string; text: string } {
-  const { dateText, timeText, capped } = computePaymentDeadline(startsAtEpoch, approvedAtMs);
   const title = hasDeposit ? "เงื่อนไขการชำระเงินมัดจำ" : "เงื่อนไขการชำระเงิน";
   const bullets = [
-    `กำหนดชำระ: ${capped ? "ก่อนวัน/เวลาใช้งาน" : "ภายใน 3 วันหลังการอนุมัติ"} (ครบกำหนดวันที่ ${dateText} เวลา ${timeText})`,
-    "การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง เพื่อยืนยันสิทธิ์การใช้ห้อง",
+    `กำหนดชำระ: ${paymentDeadlineText(startsAtEpoch, meetingType)}`,
+    isCash
+      ? `ช่องทาง: ${CASH_PAYMENT_INFO}`
+      : "การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง เพื่อยืนยันสิทธิ์การใช้ห้อง",
     "กรณียกเลิก: หากไม่ชำระตามกำหนด ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น",
   ];
   const html = `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font-size:13px;color:#7c2d12;">
@@ -332,6 +354,7 @@ export async function sendBookingReceivedEmail(
     const setupTime = formatSetupTime(b);
     const dietSummary = formatDietSummary(b);
     const snackTimes = formatSnackTimes(b);
+    const audienceText = formatFoodAudience(b);
     const onlineMeetingText = formatOnlineMeeting(b);
     const onlineUrl = onlineMeetingUrl(b);
     const eq = parseEquipmentSummary(b.equipment_needed);
@@ -369,6 +392,7 @@ export async function sendBookingReceivedEmail(
       ...(onlineValueHtml ? [renderDetailRow("ประชุมออนไลน์", onlineValueHtml)] : []),
       ...(dietSummary ? [renderDetailRow("อาหารพิเศษ/แพ้อาหาร", escHtml(dietSummary))] : []),
       ...(snackTimes ? [renderDetailRow("เวลาเสิร์ฟอาหารว่าง", escHtml(snackTimes))] : []),
+      ...(audienceText ? [renderDetailRow("จัดอาหารให้", escHtml(audienceText))] : []),
       renderDetailRow(
         "จำนวนผู้เข้าร่วม",
         `ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${totalPeople} คน`
@@ -504,6 +528,7 @@ export async function sendBookingReceivedEmail(
       ...(onlineMeetingText ? [`ประชุมออนไลน์: ${onlineMeetingText}`] : []),
       ...(dietSummary ? [`อาหารพิเศษ/แพ้อาหาร: ${dietSummary}`] : []),
       ...(snackTimes ? [`เวลาเสิร์ฟอาหารว่าง: ${snackTimes}`] : []),
+      ...(audienceText ? [`จัดอาหารให้: ${audienceText}`] : []),
       `จำนวนผู้เข้าร่วม: ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${totalPeople} คน`,
       `ผังโต๊ะ: ${layoutName} | VVIP: ${b.vvip_seats ?? 0} | VIP: ${b.vip_seats ?? 0}`,
       ...(eq.summary ? [`อุปกรณ์: ${eq.summary}${eq.notes ? ` (หมายเหตุ: ${eq.notes})` : ""}`] : []),
@@ -585,21 +610,23 @@ export async function sendBookingApprovedEmail(
            </div>`
         : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้ในหน้าแนบสลิป</div>`;
 
-      const terms = formatPaymentTerms(b.starts_at, deposit > 0);
+      const isCash = b.payment_method === "cash";
+      const terms = formatPaymentTerms(b.starts_at, deposit > 0, b.meeting_type, isCash);
+      const payCta = isCash ? "แจ้งข้อมูลใบเสร็จ" : "แนบสลิปโอนเงิน / แจ้งข้อมูลใบเสร็จ";
       payBlock = `
         <div style="margin:16px 0;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;">
           <div style="font-weight:bold;color:#92400e;margin-bottom:6px;">ขั้นตอนยืนยันการชำระเงิน</div>
           <div>ยอดค่าห้องและอาหารรวม: <strong>${totalDue.toLocaleString()} บาท</strong></div>
           ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
         </div>
-        ${formatBankHtml(settings.bank_info)}
+        ${isCash ? `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;"><div style="font-weight:bold;color:#582c83;">ช่องทางชำระเงิน: เงินสด</div><div>${escHtml(CASH_PAYMENT_INFO)}</div></div>` : formatBankHtml(settings.bank_info)}
         ${terms.html}
         ${invoiceInfo}
         <div style="margin-top:20px;text-align:center;">
-          <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">แนบสลิปโอนเงิน / แจ้งข้อมูลใบเสร็จ</a>
+          <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">${payCta}</a>
         </div>`;
-      const bankTextLine = formatBankText(settings.bank_info);
-      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}\nแนบสลิปและกรอกข้อมูลใบเสร็จได้ที่: ${payUrl}`;
+      const bankTextLine = isCash ? `\nช่องทางชำระเงิน: เงินสด — ${CASH_PAYMENT_INFO}` : formatBankText(settings.bank_info);
+      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}\n${payCta}ได้ที่: ${payUrl}`;
     } else {
       payBlock = `
         <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">
@@ -618,7 +645,7 @@ export async function sendBookingApprovedEmail(
       ${payBlock}`;
 
     const subject = hasPaymentDue
-      ? `[อนุมัติแล้ว] แจ้งชำระเงินและแนบสลิป ${b.booking_code} - ${b.activity_name}`
+      ? `[อนุมัติแล้ว] ${b.payment_method === "cash" ? "แจ้งชำระเงินสด" : "แจ้งชำระเงินและแนบสลิป"} ${b.booking_code} - ${b.activity_name}`
       : `[อนุมัติแล้ว] ยืนยันการจองห้องประชุม ${b.booking_code} - ${b.activity_name}`;
 
     const textBody = `เรียน คุณ${b.coordinator_name}\nคำขอจองห้องประชุม ${b.booking_code} (${b.activity_name}) ได้รับการอนุมัติแล้ว\nห้อง: ${roomName}\nวันเวลา: ${schedule}${payTextLine}`;

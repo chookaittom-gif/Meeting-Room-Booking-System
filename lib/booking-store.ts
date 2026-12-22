@@ -57,7 +57,6 @@ export interface BookingFormData {
   vip_seats: number;
   equipment_items: string[];
   equipment_quantities?: Record<string, number>;
-  wifi_accounts_custom?: boolean;
   equipment_other: string;
   equipment_notes: string;
   layout_images: LayoutImageAttachment[];
@@ -65,6 +64,9 @@ export interface BookingFormData {
   // Step 3 (Lunch)
   wants_lunch: boolean;
   lunch_items: Record<string, number>;
+  payment_method?: 'transfer' | 'cash';
+  lunch_audience?: 'all' | 'participants' | 'organizers';
+  snack_audience?: 'all' | 'participants' | 'organizers';
   diet_halal: number;
   diet_vegetarian: number;
   diet_jay: number;
@@ -140,7 +142,6 @@ export function getDefaultFormData(): BookingFormData {
     vip_seats: 0,
     equipment_items: [],
     equipment_quantities: {},
-    wifi_accounts_custom: false,
     equipment_other: "",
     equipment_notes: "",
     layout_images: [],

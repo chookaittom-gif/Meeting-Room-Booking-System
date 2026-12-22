@@ -11,6 +11,7 @@ import {
   ValidationError,
   type UpdatePendingBookingPayload,
 } from "@/lib/booking-service";
+import { sendTelegramEditedNotification } from "@/lib/telegram-service";
 
 export async function PATCH(
   req: NextRequest,
@@ -49,8 +50,15 @@ export async function PATCH(
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
-    const result = await updatePendingBooking(db, bookingId, body, session.adminId);
+    const result = await updatePendingBooking(db, bookingId, body, session.adminId, {
+      allowApproved: session.role === "superadmin",
+    });
     const updatedBooking = await getAdminBookingById(db, result.leadId);
+    if (result.status === "approved") {
+      await sendTelegramEditedNotification(db, updatedBooking?.booking_code ?? result.leadId, session.username, result.summary).catch((e) =>
+        console.error("Telegram edit notification error:", e)
+      );
+    }
 
     return NextResponse.json({
       success: true,
@@ -109,7 +117,7 @@ export async function DELETE(
       return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
-    const deleted = await deleteBooking(db, bookingId);
+    const deleted = await deleteBooking(db, bookingId, session.username);
 
     // Audit trail (Worker log only — no schema change): who deleted which booking.
     console.info(
