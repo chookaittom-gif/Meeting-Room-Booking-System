@@ -57,11 +57,12 @@ export async function PATCH(
     // Only a real change into "verified" updates the row, so a repeated or concurrent confirm sends nothing twice
     const onlyIfChanged = body.payment_status === "verified" ? " AND COALESCE(payment_status, '') != 'verified'" : "";
 
+    // A slip-rejection reason must not outlive the rejection: the booker sees this note
     const saved = await db
       .prepare(
         `UPDATE bookings SET
            payment_status = ?,
-           payment_note = COALESCE(?, payment_note),
+           payment_note = COALESCE(?, CASE WHEN payment_status = 'rejected' THEN NULL ELSE payment_note END),
            payment_verified_at = ?,
            payment_verified_by = ?,
            updated_at = ?

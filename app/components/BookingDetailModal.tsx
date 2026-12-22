@@ -655,7 +655,7 @@ export default function BookingDetailModal({
                                       ? {
                                           ...prev,
                                           payment_status: "verified",
-                                          payment_note: data.payment_note ?? prev.payment_note,
+                                          payment_note: data.payment_note ?? (prev.payment_status === "rejected" ? null : prev.payment_note),
                                           payment_verified_at: data.payment_verified_at ?? prev.payment_verified_at,
                                         }
                                       : prev

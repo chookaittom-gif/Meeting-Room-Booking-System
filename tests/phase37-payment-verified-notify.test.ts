@@ -49,7 +49,7 @@ describe('Phase 37: notices when an admin confirms payment', () => {
       }),
       { params: Promise.resolve({ id: booking.id }) }
     );
-    return { sent, confirm, cookie };
+    return { sent, confirm, cookie, db, id: booking.id };
   }
 
   it.each(['cash', 'transfer'] as const)('%s with deposit: email and LINE, only once', async (method) => {
@@ -87,6 +87,17 @@ describe('Phase 37: notices when an admin confirms payment', () => {
     const res = await confirm();
     expect(res.status).toBe(200);
     expect(((await res.json()) as any).payment_status).toBe('verified');
+  });
+
+  it.each([
+    ['rejected', null],
+    ['submitted', 'โอนจากบัญชีผู้จอง'],
+  ])('confirming from %s leaves note %s', async (before, after) => {
+    const { confirm, db, id } = await setup('transfer', 20000);
+    await db.prepare('UPDATE bookings SET payment_status = ?, payment_note = ? WHERE id = ?').bind(before, after ?? 'สลิปไม่ชัด', id).run();
+    await confirm();
+    const row = await db.prepare('SELECT payment_note FROM bookings WHERE id = ?').bind(id).first<{ payment_note: string | null }>();
+    expect(row?.payment_note ?? null).toBe(after);
   });
 
   it('Telegram: one message saying the deposit arrived', async () => {
