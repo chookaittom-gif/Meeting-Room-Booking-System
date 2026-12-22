@@ -170,7 +170,7 @@ function BookingStatus() {
       ? result.payment_method === "cash" && (result.payment_status ?? "unpaid") === "unpaid"
         ? { label: "รอชำระเงินสด", hint: CASH_PAYMENT_INFO, cls: PAYMENT_STATUS_VIEW.unpaid.cls }
         : result.payment_status === "verified"
-        ? { ...PAYMENT_STATUS_VIEW.verified, label: verifiedPaymentLabel(result.deposit_thb, PAYMENT_STATUS_VIEW.verified.label) }
+        ? { ...PAYMENT_STATUS_VIEW.verified, label: verifiedPaymentLabel(result.deposit_thb, PAYMENT_STATUS_VIEW.verified.label), ...(result.deposit_thb > 0 && { hint: "ได้รับเงินมัดจำแล้ว การจองสมบูรณ์" }) }
         : PAYMENT_STATUS_VIEW[result.payment_status ?? "unpaid"] ?? PAYMENT_STATUS_VIEW.unpaid
       : null;
   const days = result?.days_total ?? 1;
