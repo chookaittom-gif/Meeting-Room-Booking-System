@@ -103,7 +103,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSaving) {
+      if (e.key === "Escape" && !e.defaultPrevented && !isSaving) {
         onClose();
       }
     };
@@ -240,13 +240,9 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-fee-modal-title"
-      onClick={() => {
-        if (!isSaving) onClose();
-      }}
     >
       <div
         className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-[#e6e2ea] shadow-[0_25px_60px_rgba(88,44,131,0.28)] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 border-b border-[#e6e2ea] bg-[#faf7fd] flex items-center justify-between gap-3 shrink-0">

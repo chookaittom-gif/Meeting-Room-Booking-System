@@ -54,10 +54,13 @@ function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (conf
   useEffect(() => {
     cancelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose(false);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      onClose(false);
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // Capture phase: runs before the listener of the modal underneath
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
   return (

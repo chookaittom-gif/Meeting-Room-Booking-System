@@ -131,7 +131,8 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSaving) onClose();
+      // An open dropdown or date picker claims Escape via preventDefault()
+      if (e.key === "Escape" && !e.defaultPrevented && !isSaving) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -284,11 +285,9 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-edit-booking-title"
-      onClick={() => !isSaving && onClose()}
     >
       <form
         onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
         className="bg-white rounded-2xl sm:rounded-3xl w-[96vw] max-w-4xl max-h-[92dvh] border border-[#e6e2ea] shadow-[0_25px_60px_rgba(88,44,131,0.28)] flex flex-col overflow-hidden"
       >
         {/* Header */}
