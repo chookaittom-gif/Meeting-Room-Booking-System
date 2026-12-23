@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `6df82f74-0bed-42e4-8880-87071b3082e5` (commit `ce5fc09`; ไม่มี migration; rollback: `npx wrangler rollback 8829ad10-6d34-4211-96f6-59bcd6b99412`; รายละเอียดใน งานล่าสุด)
+- **Latest Deployed Version**: `fcfb7541-711d-4b28-b8ce-f8670c81fc33` (โค้ดเท่ากับ commit `ce5fc09`, deploy ซ้ำตามคำสั่งผู้ใช้; ไม่มี migration; rollback: `npx wrangler rollback 6df82f74-0bed-42e4-8880-87071b3082e5`; รายละเอียดใน งานล่าสุด)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -21,7 +21,9 @@
 - **ผลตรวจ**: ไม่พบบั๊กที่ขวางการใช้งาน แต่ยังไม่เคยพิสูจน์การส่งจริง LINE/Telegram/อีเมล หลังเปิดอนุมัติทันที (รายการจองจริงทั้งหมดสร้างก่อนหน้านั้น); `/book` ตรวจเฉพาะหน้าจอแรก
 - **ตกลงแล้ว**: (1) `BK-202612-HAE3`, `BK-202612-8W77` คงค่าห้อง 0 บาท — เลี่ยงการแก้ไขโดยผู้ดูแล เพราะจะคิดค่าห้องใหม่ตามอัตราปัจจุบัน (2) ผู้ใช้จะกดปุ่มทดสอบ 3 ปุ่ม + จองจริงแล้วยกเลิก ก่อนสรุปรายวันตี 5 วันที่ 24 ธ.ค. (3) ป้ายสถานะเก่าในโค้ดปล่อยไว้ก่อน
 - **ผลทดสอบ (ภาพจากผู้ใช้)**: ปุ่มทดสอบอีเมล **PASS**, LINE **PASS**; Telegram ยังไม่มีหลักฐาน; การจองจริงหลังอนุมัติทันที **NOT RUN** (D1 ไม่มีรายการใหม่)
-- **รอผล**: Telegram 4 ข้อความ, จองจริงแล้วยกเลิก; สรุปรายเดือนรอบแรก 25 ธ.ค. ตี 5
+- **ผลทดสอบเพิ่ม**: ปุ่มทดสอบ Telegram **PASS** ครบ 4 ข้อความ; ตัวอย่างอาหาร/อุปกรณ์ต่างกันระหว่างช่องทาง ตกลงปล่อยไว้
+- **Deploy `fcfb7541`**: typecheck/lint/test (47 files) ผ่าน; smoke หน้าสาธารณะ 200, API admin 401
+- **รอผล**: จองจริงแล้วยกเลิก 1 รายการ (ผู้ใช้); สรุปอัตโนมัติรายวัน 24 ธ.ค. และรายเดือน 25 ธ.ค. ตี 5
 
 ## ✅ ก่อนหน้า (23 ธันวาคม 2569) — ปุ่มทดสอบส่งตัวอย่างรูปแบบจริง (deploy แล้ว)
 
