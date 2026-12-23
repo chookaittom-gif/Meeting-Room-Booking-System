@@ -528,10 +528,10 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
       "สรุปรายเดือน",
       monthlyText(reportCurrentMonth(new Date()), new Date(), {
         total_bookings: 3,
-        total_hours: 14,
+        total_hours: 9,
         cancelled_count: 1,
         financial: { grand_total_thb: booking.room_fee_thb! * 3 },
-        rooms: [{ room_id: booking.room_id, room_name: booking.room_id, count: 3, hours: 14 }],
+        rooms: [{ room_id: booking.room_id, room_name: booking.room_id, count: 3, hours: 9 }],
       }),
     ],
   ];

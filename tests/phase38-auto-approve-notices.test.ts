@@ -8,6 +8,7 @@ import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { sendLineTestPing } from '../lib/line-service';
 import { saveRoomFeeOverrides } from '../lib/room-fees';
+import { sendSampleEmails } from '../lib/email-samples';
 import { TERMS_VERSION } from '../lib/terms';
 import { POST as bookingPOST } from '../app/api/bookings/route';
 import { PATCH as editPATCH } from '../app/api/admin/bookings/[id]/route';
@@ -114,6 +115,25 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     }
   });
 
+  it('the sample email uses the current food prices', async () => {
+    const { db } = await setup();
+    await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('food_catalog_overrides', ?, 0)")
+      .bind(JSON.stringify({ boxed: { unitPrice: 777 } })).run();
+    const env = { GAS_BRIDGE_URL: 'https://script.google.com/macros/s/fake/exec', GAS_BRIDGE_SECRET: 'gas-secret' };
+    Object.assign(process.env, env);
+    const mails: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      mails.push(String(init?.body));
+      return new Response(JSON.stringify({ ok: true, success: true }), { status: 200 });
+    }));
+    try {
+      await sendSampleEmails(db, 'a@example.com');
+    } finally {
+      for (const k of Object.keys(env)) delete process.env[k];
+    }
+    expect(mails.join()).toContain((777 * 55).toLocaleString('th-TH'));
+  });
+
   it('send-sample buttons use current prices, are marked as samples and record nothing', async () => {
     const { db, texts } = await setup();
     await saveRoomFeeOverrides(db, { aviation4: { seminar: { dailyRate: 8000, halfDayRate: 4321, deposit: 1234 } } });
@@ -140,6 +160,14 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       delete process.env.LINE_GROUP_ID;
     }
     expect(pushed).toHaveLength(1);
+    // LINE rejects a card with an empty or missing text node
+    const walk = (node: any): void => {
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'text' && !node.contents) expect(node.text).toEqual(expect.stringMatching(/\S/));
+      Object.values(node).forEach(walk);
+    };
+    walk(JSON.parse(pushed[0]));
+    expect(pushed[0]).not.toMatch(/undefined|NaN/);
     expect(pushed[0]).toContain('[ทดสอบ]');
     expect(pushed[0]).toContain('BK-SAMPLE-01');
     expect([await count('bookings'), await count('line_notifications')]).toEqual(before);

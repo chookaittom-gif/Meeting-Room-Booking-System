@@ -1,17 +1,18 @@
 import { sendBookingReceivedEmail, type EmailBookingRow } from "./email-service";
 import { buildSampleBooking } from "./sample-data";
-import { FOOD_CATALOG, FOOD_AUDIENCE_LABELS, type BookingExtraDetails } from "./types";
+import { getEffectiveFoodCatalog } from "./food-catalog";
+import { FOOD_AUDIENCE_LABELS, type BookingExtraDetails, type FoodItemCatalog } from "./types";
 
 type Audience = keyof typeof FOOD_AUDIENCE_LABELS;
 
 const HEADCOUNT: Record<Audience, number> = { all: 55, participants: 50, organizers: 5 };
 
-function meals(lunch: Audience, snack: Audience, extra: BookingExtraDetails = {}) {
+function meals(catalog: Record<string, FoodItemCatalog>, lunch: Audience, snack: Audience, extra: BookingExtraDetails = {}) {
   const items = [
     { code: "boxed", quantity: HEADCOUNT[lunch] },
     { code: "tea1", quantity: HEADCOUNT[snack] },
   ].map(({ code, quantity }) => {
-    const { name, unitPrice } = FOOD_CATALOG[code];
+    const { name, unitPrice } = catalog[code];
     return { item_code: code, item_name: name, quantity, unit_price: unitPrice, subtotal: unitPrice * quantity };
   });
   const total = items.reduce((sum, it) => sum + it.subtotal, 0);
@@ -30,7 +31,7 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
   // Fills every optional field, so each row of the template can be checked
   const sample = (await buildSampleBooking(db, {
     coordinator_email: to,
-    ...meals("all", "organizers", {
+    ...meals(await getEffectiveFoodCatalog(db), "all", "organizers", {
       diet: { halal: 3, vegetarian: 2, allergy: 1, allergy_note: "แพ้กุ้ง 1 คน" },
       snack_times: { morning: "10:30", afternoon: "14:30" },
       online_meeting: { platform: "zoom", url: "https://zoom.us/j/0000000000" },
