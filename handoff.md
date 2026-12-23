@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `4d02925f-dd8a-4aca-aa03-6a1a8e6f4ba3` (commit `6ed8376`)
+- **Latest Deployed Version**: `5dcc839e-d169-449d-bd5e-c075a81cda35` (commit `2a1e74e`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,13 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — ลดขนาดตัวอักษรรายงาน และเพิ่มผังโต๊ะ/ที่นั่งในหน้ารายละเอียดคำขอ (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — ลดขนาดรายงานบนจอ และสรุปการ์ดคำขอหน้าผู้ดูแล (deploy แล้ว)
+- **Deploy**: Version `5dcc839e-d169-449d-bd5e-c075a81cda35` (commit `2a1e74e`), rollback `4d02925f-dd8a-4aca-aa03-6a1a8e6f4ba3`
+- `MonthlyReportSheet.tsx`: บนจอใช้ 14/16/18px และตาราง 12px; PDF คงเดิม 14/16/18/12pt (ตัวแปร CSS `--rs-*`)
+- `admin/page.tsx`: การ์ดเหลือข้อมูลสรุปและยอดรวม รายละเอียดอื่นดูในหน้าต่าง "จัดการ"; ลบปุ่ม "ดูรายการอาหาร/ของว่าง และประวัติ" ที่เปิดหน้าต่างเดียวกัน
+- **ตรวจ**: typecheck, lint, 351 unit, 15 e2e ผ่าน; local ดูรายงาน/การ์ดที่จอกว้างและ 375px; production smoke `/`, `/admin`, `/admin/login`, `/report` 200, API admin 401 (ไม่ได้ login production, ไม่ได้เทียบ PDF หน้าต่อหน้า)
+
+## ก่อนหน้า (23 ธันวาคม 2569) — ลดขนาดตัวอักษรรายงาน และเพิ่มผังโต๊ะ/ที่นั่งในหน้ารายละเอียดคำขอ (deploy แล้ว)
 - **Deploy**: Version `4d02925f-dd8a-4aca-aa03-6a1a8e6f4ba3` (commit `6ed8376`), rollback `56fe9c26-a0fa-4689-9c44-b7d8ab12be87`
 - `MonthlyReportSheet.tsx`: เนื้อความ 14pt, ชื่อรายงาน 18pt, หัวข้อ 16pt, ตาราง/หมายเหตุ 12pt (บนจอและ PDF; ผู้ใช้เลือกให้เล็กกว่า 16pt ของหนังสือราชการ)
 - `BookingDetailModal.tsx`: แสดงผังโต๊ะ (ชื่อไทย) และ VVIP/VIP; กล่องสรุปยอดแสดงแม้ค่าห้องเป็น 0. `admin/page.tsx` ใช้ชื่อผังโต๊ะแทนรหัส (`tableLayoutName` ใน `lib/types.ts`)
