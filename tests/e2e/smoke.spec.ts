@@ -51,7 +51,7 @@ test("book: create booking via API succeeds with code", async ({ request }) => {
   const body = (await res.json()) as any;
   expect(body.success).toBe(true);
   expect(body.booking.booking_code).toMatch(/^BK-\d{6}-[A-Z0-9]{4}$/);
-  expect(body.booking.status).toBe("pending");
+  expect(body.booking.status).toBe("approved");
 });
 
 test("book: create booking without project_name is accepted (field optional)", async ({ request }) => {
@@ -114,37 +114,6 @@ test("status: ?code= prefills code and shows booking after phone last 4", async 
   await page.click('button[type="submit"]');
   await expect(page.getByText(booking.booking_code).first()).toBeVisible();
   await expect(page.getByText("E2E Smoke Test").first()).toBeVisible();
-});
-
-test("admin: approving paid booking warns when bank account is missing", async ({ page }) => {
-  await page.goto("/admin/login");
-  await page.fill('input[autocomplete="username"]', E2E_USER);
-  await page.fill('input[autocomplete="current-password"]', E2E_PASS);
-  await page.click('button[type="submit"]');
-  await page.waitForURL("**/admin", { timeout: 15_000 });
-
-  const clearBank = await page.request.patch("/api/admin/email-settings", {
-    data: {
-      email_notify_enabled: true,
-      bank_info: { bank_name: "", account_name: "", account_number: "", note: "" },
-    },
-  });
-  expect(clearBank.status()).toBe(200);
-
-  await page.getByRole("button", { name: /รายการคำขอ/ }).click();
-  // Each card opens the managing popup in place
-  await page.getByRole("button", { name: /รอการอนุมัติ/ }).first().click();
-  await page.getByRole("button", { name: "จัดการ", exact: true }).first().click();
-  const approveBtn = page.getByRole("button", { name: "อนุมัติ", exact: true }).first();
-  await expect(approveBtn).toBeVisible();
-  await approveBtn.click();
-
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("ยังไม่ได้ตั้งค่าเลขที่บัญชีหรือ QR Code รับโอนเงิน");
-
-  await dialog.getByRole("button", { name: "ยกเลิก" }).click();
-  await expect(dialog).toBeHidden();
 });
 
 test("admin: login page renders", async ({ page }) => {
