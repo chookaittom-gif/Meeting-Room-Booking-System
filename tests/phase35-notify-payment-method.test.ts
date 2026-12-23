@@ -88,6 +88,10 @@ describe('Phase 35: who the food is for', () => {
       .toBe('อาหารกลางวัน: ทั้งหมด (55 คน)');
   });
 
+  it('can leave the headcounts out', () => {
+    expect(formatFoodAudience({ ...base, items: meals }, false)).toBe('อาหารกลางวัน: ทั้งหมด, อาหารว่าง: ทั้งหมด');
+  });
+
   it('says nothing when no food is ordered', () => {
     expect(formatFoodAudience({ ...base, items: [] })).toBeNull();
     // A stored choice for a meal not served that day (multi-day copies extra_details) stays hidden

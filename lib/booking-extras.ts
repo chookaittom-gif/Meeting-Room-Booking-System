@@ -99,7 +99,7 @@ export function formatOnlineMeeting(b: ExtraSource): string | null {
 }
 
 /** "อาหารกลางวัน: ทั้งหมด (55 คน)" per ordered meal; a meal with no stored choice means everyone. */
-export function formatFoodAudience(b: ExtraSource): string | null {
+export function formatFoodAudience(b: ExtraSource, withCount = true): string | null {
   const stored = parseExtraDetails(b.extra_details)?.food_audience;
   const items = [...(b.items ?? []), ...(b.day_menus ?? []).flatMap((m) => m.items)];
   const served = new Set(items.map((i) => FOOD_CATALOG[i.item_code ?? ""]?.category));
@@ -114,7 +114,7 @@ export function formatFoodAudience(b: ExtraSource): string | null {
   ).flatMap(([meal, name]) => {
     const audience = served.has(meal) ? (stored?.[meal] ?? "all") : undefined;
     if (!audience || !FOOD_AUDIENCE_LABELS[audience]) return [];
-    const count = headcount[audience] ? ` (${headcount[audience].toLocaleString("th-TH")} คน)` : "";
+    const count = withCount && headcount[audience] ? ` (${headcount[audience].toLocaleString("th-TH")} คน)` : "";
     return [`${name}: ${FOOD_AUDIENCE_LABELS[audience]}${count}`];
   });
   return parts.length > 0 ? parts.join(", ") : null;

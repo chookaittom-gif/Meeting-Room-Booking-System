@@ -603,14 +603,15 @@ function formatDailySummaryBlock(
   const snackLine = snack ? [`   ☕ เสิร์ฟ: ${esc(snack)}`] : [];
   const diet = !isAdvanceSetup ? formatDietSummary(b) : null;
   const dietLine = diet ? [`   🥗 พิเศษ: ${esc(diet)}`] : [];
-  const audience = !isAdvanceSetup ? formatFoodAudience(b) : null;
+  // No headcounts here: the food line counts sets (ชุด), and two sets of numbers confuse the kitchen.
+  const audience = !isAdvanceSetup ? formatFoodAudience(b, false) : null;
   const audienceLine = audience ? [`   👥 จัดอาหารให้: ${esc(audience)}`] : [];
 
   return [
     headerLine,
     `   📌 <b>${esc(b.activity_name)}</b>${org}`,
     `   👤 ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
-    `   👥 ${totalPeople} คน${payment ? ` | 💰 ${payment}` : ""}`,
+    `   👥 ${totalPeople} คน (ผู้เข้าร่วม ${b.attendees_count ?? 0} + ผู้จัดงาน ${b.staff_count ?? 0})${payment ? ` | 💰 ${payment}` : ""}`,
     ...setupLine,
     ...layoutLine,
     ...equipmentLine,
