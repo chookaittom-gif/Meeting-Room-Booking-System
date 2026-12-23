@@ -17,7 +17,13 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — ทดสอบทั้งระบบบน localhost (ไม่แก้โค้ดแอป ไม่ deploy)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — Lighthouse/trace บน localhost ด้วย chrome-devtools-mcp (รายงานอย่างเดียว)
+- **Lighthouse mobile** (A11y / Best Practices / SEO): `/` 96/100/91, `/book` 100/100/90, `/status` 100/100/90
+- **Performance trace** (ไม่ throttle, localhost): LCP `/` 238ms, `/book` 134ms, `/status` 159ms; CLS 0.00 / 0.03 / 0.00
+- **ข้อปรับปรุง (ยังไม่แก้)**: ไม่มี meta description (ทั้ง 3 หน้า); หัวคอลัมน์ "อา" บน `/` contrast 4.27 (ต้อง 4.5); `#room-select` บน `/` ชื่อ accessible ไม่ตรงข้อความที่เห็น; trace ประเมินรูปเกินจำเป็น ~380kB (`/`), ~123kB (`/book`, `/status`)
+- **NOT RUN**: `/book/success`, หน้า admin, throttling, production
+
+## ก่อนหน้า (23 ธันวาคม 2569) — ทดสอบทั้งระบบบน localhost (ไม่แก้โค้ดแอป ไม่ deploy)
 - **ผล**: ไม่พบบั๊กในแอป; typecheck ผ่าน, lint มีเฉพาะ warning เดิม, test 351/351, e2e 15/15
 - แก้เฉพาะ `tests/e2e/smoke.spec.ts` ที่ล้าสมัย: จองใหม่เป็น `approved` และลบเคสที่คาดหวังคำเตือนบัญชีธนาคารซึ่งไม่มีแล้ว (กล่องยืนยันอนุมัติของรายการ pending ยังเปิด/ยกเลิกได้)
 - **PASS (playwright-cli บน local worker)**: หน้าสาธารณะ 1280/375px; ฟอร์มภายใน/ภายนอก, จอง 3 วัน (ยกเลิกเองยกเลิกครบทุกวัน, มัดจำคิดครั้งเดียว), อาหาร/อุปกรณ์/ประชุมออนไลน์, กดซ้ำส่งครั้งเดียว, ช่วงซ้ำ 409; เช็กสถานะรวมเบอร์ผิด; บันทึกราคาห้อง/อาหารแล้วการจองใหม่ใช้ค่าใหม่; สิทธิ์อ่าน/เขียน anon/staff/admin/superadmin; admin ค้นหา/แก้ไข/ยกเลิก/ลบ/export/logout
