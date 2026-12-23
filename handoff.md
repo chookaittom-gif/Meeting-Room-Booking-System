@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `124e0aac-0434-47d3-b92f-2ed0ce1a41f3` (commit `3d9e2ca`)
+- **Latest Deployed Version**: `56fe9c26-a0fa-4689-9c44-b7d8ab12be87` (commit `a8693b8`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,13 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — a11y ปุ่มวันในปฏิทินมือถือ (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — แก้ 3 ข้อ Lighthouse บน `/calendar` (deploy แล้ว)
+- **Deploy**: Version `56fe9c26-a0fa-4689-9c44-b7d8ab12be87` (commit `a8693b8`), rollback `124e0aac-0434-47d3-b92f-2ed0ce1a41f3`
+- `CalendarWorkspace.tsx`: "อา" ใช้ `text-rose-700`; ปุ่ม "กรอง" ตั้งชื่อจากเนื้อหา (`sr-only`); render แถบ 7 วันไว้ก่อนรู้ขนาดจอ เพื่อไม่ให้หน้าขยับตอนสลับเป็นมุมมองวันบนมือถือ
+- **ตรวจ**: typecheck/lint/351 unit/15 e2e ผ่าน; Lighthouse mobile `/calendar` local และ production 100 ทุกหมวด 0 ข้อตก
+- หมายเหตุเครื่องมือ: รัน `wrangler dev` ซ้อนด้วย `&` ทำให้ port 8900 ค้างและ e2e แขวน ให้เปิดผ่าน background task ตัวเดียว
+
+## ก่อนหน้า (23 ธันวาคม 2569) — a11y ปุ่มวันในปฏิทินมือถือ (deploy แล้ว)
 - **Deploy**: Version `124e0aac-0434-47d3-b92f-2ed0ce1a41f3` (commit `3d9e2ca`), rollback `4010554c-e41c-4849-9fc3-a742b6dde300`
 - `PublicCalendar.tsx`: เลิกใช้ `aria-label` บนปุ่มวัน ให้ชื่อมาจากเนื้อหา (`sr-only`) ชื่อยังอ่านว่า "วันที่ N มี M รายการ" (ลองใช้ `aria-hidden` ก่อนใน `8b31a80` แต่ audit ยังไม่ผ่าน)
 - **ตรวจ**: typecheck/lint/351 unit/15 e2e ผ่าน; Lighthouse mobile `/` local และ production 0 ข้อตก ขณะมีปุ่มวันให้ตรวจ
