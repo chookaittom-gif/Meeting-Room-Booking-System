@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `4010554c-e41c-4849-9fc3-a742b6dde300` (commit `d2b14d1`)
+- **Latest Deployed Version**: `124e0aac-0434-47d3-b92f-2ed0ce1a41f3` (commit `3d9e2ca`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,13 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — แก้ 4 ข้อจาก Lighthouse และ deploy
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — a11y ปุ่มวันในปฏิทินมือถือ (deploy แล้ว)
+- **Deploy**: Version `124e0aac-0434-47d3-b92f-2ed0ce1a41f3` (commit `3d9e2ca`), rollback `4010554c-e41c-4849-9fc3-a742b6dde300`
+- `PublicCalendar.tsx`: เลิกใช้ `aria-label` บนปุ่มวัน ให้ชื่อมาจากเนื้อหา (`sr-only`) ชื่อยังอ่านว่า "วันที่ N มี M รายการ" (ลองใช้ `aria-hidden` ก่อนใน `8b31a80` แต่ audit ยังไม่ผ่าน)
+- **ตรวจ**: typecheck/lint/351 unit/15 e2e ผ่าน; Lighthouse mobile `/` local และ production 0 ข้อตก ขณะมีปุ่มวันให้ตรวจ
+- **ยังเหลือ (`/calendar`, ยังไม่แก้)**: contrast "อา" (`text-rose-500`, 3.75), ปุ่ม "กรอง" ชื่อไม่ตรงข้อความ, CLS 0.091 (วัดบน local)
+
+## ก่อนหน้า (23 ธันวาคม 2569) — แก้ 4 ข้อจาก Lighthouse และ deploy
 - **Deploy**: Version `4010554c-e41c-4849-9fc3-a742b6dde300` (commit `d2b14d1`), rollback `02bac8ee-fb14-494e-bd3c-2e84cd35f087` (`npx wrangler rollback 02bac8ee-fb14-494e-bd3c-2e84cd35f087`)
 - meta description: มีอยู่แล้วแต่ Next ส่งไว้ใน `<body>` (บันทึกเดิมที่ว่า "ไม่มี" คลาดเคลื่อน); ตั้ง `htmlLimitedBots: /.*/` ใน `next.config.ts`
 - หัวคอลัมน์ "อา" ใช้ `text-rose-700` (3 ปฏิทิน); `RoomSelect.tsx` ชื่อ accessible รวมข้อความที่เห็น
