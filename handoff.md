@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `aaafcc0c-5c5b-4b8b-8720-cb14cf115904` (commit `e793dc4`; ไม่มี migration; rollback: `npx wrangler rollback 15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `bffd30c8-2a7e-42a9-bce5-5bf0f8619514` (commit `a238ddf`; ไม่มี migration; rollback: `npx wrangler rollback aaafcc0c-5c5b-4b8b-8720-cb14cf115904`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -19,6 +19,7 @@
 
 ## ✅ งานล่าสุด (23 ธันวาคม 2569) — ไอคอนช่องทางชำระเงินในหน้าสรุปการจอง (deploy แล้ว)
 
+- ขยายไอคอนเป็น 48px: commit `a238ddf`; Worker `bffd30c8-2a7e-42a9-bce5-5bf0f8619514` · ถอยกลับ: `npx wrangler rollback aaafcc0c-5c5b-4b8b-8720-cb14cf115904`; typecheck/lint ผ่าน, test 372/372, localhost 375px ไม่ล้น, production หน้า 5 ปุ่มสูง 57px รูปโหลดครบ
 - commit `e793dc4`; Worker `aaafcc0c-5c5b-4b8b-8720-cb14cf115904` · ถอยกลับ: `npx wrangler rollback 15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0`
 - ใส่ไอคอนหน้าตัวเลือก "โอนเงิน" และ "เงินสด" (ข้อความเดิมอยู่ครบ, ไม่แตะ logic)
 - ไฟล์: `app/book/page.tsx`, `public/images/pay-transfer.webp`, `public/images/pay-cash.webp`
