@@ -8,7 +8,7 @@ import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
 import { actionLabel } from "@/app/components/AuditPanel";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
-import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown, verifiedPaymentLabel } from "@/lib/booking-extras";
+import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
 import { CheckCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Pencil, ExternalLink } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
