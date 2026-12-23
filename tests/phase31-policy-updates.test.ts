@@ -332,6 +332,11 @@ describe('Phase 31: 7 policy & feature updates', () => {
     ]);
     expect(clipped).toContain(`🎤 โสต: ${'ก'.repeat(100)}… ดูต่อในปฏิทิน`);
     expect(clipped).toContain('💰 ไม่มีค่าใช้จ่าย');
+    // The kitchen needs the whole menu in the chat: the food line is never clipped
+    const [fullMenu] = buildDailyApprovedSummaryMessages('วันนี้', [
+      { ...manyRows[0], items: [{ item_code: 'boxed', item_name: 'ข'.repeat(200), quantity: 5 }] },
+    ]);
+    expect(fullMenu).toContain(`${'ข'.repeat(200)} (5 ชุด)`);
 
     const chunks = buildDailyApprovedSummaryMessages('วันเสาร์ที่ 19 ธันวาคม 2569', manyRows, { pendingCount: 2 });
     expect(chunks.length).toBeGreaterThan(1);

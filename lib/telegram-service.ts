@@ -597,7 +597,7 @@ function formatDailySummaryBlock(
   const onlineLine = online ? [`   💻 ออนไลน์: ${esc(online)}`] : [];
   const cateringLine =
     !isAdvanceSetup && b.items && b.items.length > 0
-      ? [`   🍽️ อาหาร: ${esc(clipForSummary(formatCateringText({ items: b.items }, Number.MAX_SAFE_INTEGER)))}`]
+      ? [`   🍽️ อาหาร: ${esc(formatCateringText({ items: b.items }))}`]
       : [];
   const snack = !isAdvanceSetup ? formatSnackTimes(b) : null;
   const snackLine = snack ? [`   ☕ เสิร์ฟ: ${esc(snack)}`] : [];
