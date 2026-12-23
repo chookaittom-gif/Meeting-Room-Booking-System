@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `fcfb7541-711d-4b28-b8ce-f8670c81fc33` (โค้ดเท่ากับ commit `ce5fc09`, deploy ซ้ำตามคำสั่งผู้ใช้; ไม่มี migration; rollback: `npx wrangler rollback 6df82f74-0bed-42e4-8880-87071b3082e5`; รายละเอียดใน งานล่าสุด)
+- **Latest Deployed Version**: `02bac8ee-fb14-494e-bd3c-2e84cd35f087` (commit `7b339fc`; ไม่มี migration; rollback: `npx wrangler rollback 42ab8930-05fc-491f-a962-9eb5f7c423a6`; รายละเอียดใน งานล่าสุด)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,10 +17,16 @@
 
 ---
 
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — เอายืนยันการชำระเงินออก รับชำระนอกระบบ (deploy แล้ว)
+- ลบกล่องยืนยันรับชำระ, ป้ายสถานะชำระเงิน (หน้าผู้ดูแล, `/status`, สรุป Telegram รายวัน), API `/api/admin/bookings/[id]/payment` และแจ้งเตือน LINE/Telegram ได้รับมัดจำ; คงค่าห้อง มัดจำ ชื่อผู้ติดต่อชำระเงิน และคอลัมน์/ข้อมูลเดิมในฐานข้อมูล
+- ผู้ใช้ยอมรับ: ผู้ที่จ่ายนอกระบบยังยกเลิกเองออนไลน์ได้ถึงก่อนวันใช้ห้อง 1 วัน คืนเงินจัดการนอกระบบ
+- **ตรวจ**: typecheck/lint ผ่าน, เทสต์ 351/351, เปิดกล่องรายละเอียดบน localhost, smoke production ผ่าน (route ที่ลบตอบ 404); ลบ `tests/phase37-payment-verified-notify.test.ts`
+- **Commits**: `df0c2e4`, `7b339fc`
+
 ## 📝 ข้อตกลงกติกาการล็อกห้อง (23 ธันวาคม 2569) — ไม่แก้โค้ด
 - ห้องไม่ว่างจองไม่ได้ (อัตโนมัติตอนส่งการจอง); ไม่ปล่อยห้องอัตโนมัติเมื่อยังไม่ชำระ ผู้ดูแลยกเลิกเอง; ไม่มีเวลาพักบังคับระหว่างรายการ
 
-## 📝 งานล่าสุด (23 ธันวาคม 2569) — ตรวจความพร้อมใช้งาน (อ่านอย่างเดียว ไม่แก้โค้ด)
+## 📝 ก่อนหน้า (23 ธันวาคม 2569) — ตรวจความพร้อมใช้งาน (อ่านอย่างเดียว ไม่แก้โค้ด)
 - **ผลตรวจ**: ไม่พบบั๊กที่ขวางการใช้งาน แต่ยังไม่เคยพิสูจน์การส่งจริง LINE/Telegram/อีเมล หลังเปิดอนุมัติทันที (รายการจองจริงทั้งหมดสร้างก่อนหน้านั้น); `/book` ตรวจเฉพาะหน้าจอแรก
 - **ตกลงแล้ว**: (1) `BK-202612-HAE3`, `BK-202612-8W77` คงค่าห้อง 0 บาท — เลี่ยงการแก้ไขโดยผู้ดูแล เพราะจะคิดค่าห้องใหม่ตามอัตราปัจจุบัน (2) ผู้ใช้จะกดปุ่มทดสอบ 3 ปุ่ม + จองจริงแล้วยกเลิก ก่อนสรุปรายวันตี 5 วันที่ 24 ธ.ค. (3) ป้ายสถานะเก่าในโค้ดปล่อยไว้ก่อน
 - **ผลทดสอบ (ภาพจากผู้ใช้)**: ปุ่มทดสอบอีเมล **PASS**, LINE **PASS**; Telegram ยังไม่มีหลักฐาน; การจองจริงหลังอนุมัติทันที **NOT RUN** (D1 ไม่มีรายการใหม่)
