@@ -22,7 +22,7 @@
 - วันที่ 25 ตี 5: ข้อความสรุปเดิม ตามด้วย PDF ของ `/report` (`lib/report-pdf.ts`, binding `BROWSER`, `@cloudflare/puppeteer`); ปุ่ม superadmin "ทดสอบส่งรายงานจริง" (`action: monthly_pdf`)
 - PDF มีชื่อและเบอร์ผู้ประสานงานตามหน้า `/report` (ผู้ใช้เลือก); ถ้าซ่อนเบอร์บนหน้านั้น ใน PDF จะหายด้วย; `/report` ยังเปิดได้โดยไม่ login
 - **ตรวจ**: typecheck, lint, 353 unit, 15 e2e ผ่าน; สร้าง PDF จาก production ด้วย Browser Run ผ่าน wrangler dev ได้ 3 หน้า ฟอนต์ไทยถูก; ปุ่ม 375/1366 สูง 44px ไม่ล้น (mock API); production `/`, `/report`, `/admin/login`, `/calendar` 200, API ไม่ login 401
-- **รอผล**: กดปุ่มทดสอบบน production ดูไฟล์ในกลุ่ม; cron 25 ธ.ค. ตี 5 (เสี่ยง CPU limit แผนฟรีใน cron ยังไม่ได้พิสูจน์ — ดู log `[cron:monthly-pdf]`)
+- **รอผล**: กดปุ่มทดสอบบน production ดูไฟล์ในกลุ่ม; cron 25 ธ.ค. ตี 5 (เสี่ยง CPU limit แผนฟรีใน cron ยังไม่ได้พิสูจน์; cron เดิมใช้ CPU 2–6ms จากเพดาน 10ms; Workers Logs ปิดอยู่ จึงไม่มี log `[cron:monthly-pdf]` ย้อนหลัง ให้ดูจากไฟล์ในกลุ่ม) และถ้าย้าย `/report` ไปหลัง login การสร้าง PDF จะพัง
 
 ## ก่อนหน้า (23 ธันวาคม 2569) — ปุ่มสลับมุมมองปฏิทินไม่ตัดบรรทัดบนแท็บเล็ต (deploy แล้ว)
 - **Deploy**: Version `38bc292c-5bc1-4a2f-bd95-963b78b0f98c` (commit `99866d7`), rollback `fc492978-5a9f-4ea1-9632-ca98c517cfa8`
