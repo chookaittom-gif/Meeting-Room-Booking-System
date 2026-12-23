@@ -21,6 +21,7 @@ import {
   parseExtraDetails,
 } from "./booking-extras";
 import { isValidMeetingUrl, lunchHeadcountForItem, CASH_PAYMENT_INFO, type BookingExtraDetails } from "./types";
+import { TERMS_CONTACT } from "./terms";
 import { getActiveEmailProvider, getEmailAndPaymentSettings, PaymentBankInfo, sendEmailViaGasBridge } from "./gas-bridge";
 
 function escHtml(v: string | null | undefined): string {
@@ -169,10 +170,26 @@ export function computePaymentDeadline(
   return { dateText, timeText, capped, overdue };
 }
 
+/** True when the cash counter (daily 08:30–16:30 Bangkok) is open at some point in [fromMs, untilMs). */
+function counterOpensBefore(fromMs: number, untilMs: number): boolean {
+  const DAY = 86400000;
+  const from = fromMs + BKK_OFFSET_MS;
+  const day = Math.floor(from / DAY) * DAY;
+  const closedToday = from >= day + (16 * 60 + 30) * 60000;
+  const open = (closedToday ? day + DAY : day) + (8 * 60 + 30) * 60000;
+  return Math.max(from, open) < untilMs + BKK_OFFSET_MS;
+}
+
 /** One sentence shared by the email and the pay page. */
 export function paymentDeadlineText(startsAtEpoch: number, meetingType: string, approvedAtMs = Date.now(), isCash = false): string {
   const { dateText, timeText, capped, overdue } = computePaymentDeadline(startsAtEpoch, approvedAtMs, meetingType, isCash);
-  if (overdue) return `ชำระก่อนเริ่มใช้งาน (${dateText} เวลา ${timeText})`;
+  if (overdue) {
+    // Cash is only taken 08:30–16:30: with no such time left before the start, the date would be unmeetable.
+    if (isCash && !counterOpensBefore(approvedAtMs, startsAtEpoch * 1000)) {
+      return `กรุณาติดต่อ${TERMS_CONTACT} เพื่อนัดชำระก่อนเริ่มใช้งาน`;
+    }
+    return `ชำระก่อนเริ่มใช้งาน (${dateText} เวลา ${timeText})`;
+  }
   const bkkDay = (ms: number) => Math.floor((ms + BKK_OFFSET_MS) / 86400000);
   const rule =
     meetingType === "internal"
@@ -192,7 +209,7 @@ function formatPaymentTerms(
     `กำหนดชำระ: ${paymentDeadlineText(startsAtEpoch, meetingType, Date.now(), isCash)}`,
     isCash
       ? `ช่องทาง: ${CASH_PAYMENT_INFO}`
-      : "การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง เพื่อยืนยันสิทธิ์การใช้ห้อง",
+      : `การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง${meetingType === "internal" ? "" : " เพื่อยืนยันสิทธิ์การใช้ห้อง"}`,
     meetingType === "internal"
       ? "หากไม่ชำระตามกำหนด ทางศูนย์ฯ จะติดตามทวงถามการชำระเงิน"
       : "กรณียกเลิก: หากไม่ชำระตามกำหนด ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น",

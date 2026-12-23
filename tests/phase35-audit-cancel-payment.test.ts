@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic, updateBookingStatus, updatePendingBooking, deleteBooking } from '../lib/booking-service';
-import { computePaymentDeadline } from '../lib/email-service';
+import { computePaymentDeadline, paymentDeadlineText } from '../lib/email-service';
 import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
 import { CreateBookingPayload } from '../lib/types';
 
@@ -82,6 +82,18 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
     // approved after the event started: count from the approval day
     expect(computePaymentDeadline(start, t('2026-12-29T10:00:00+07:00'), 'internal'))
       .toMatchObject({ dateText: '1 มกราคม 2570', overdue: false });
+  });
+
+  it('cash with no counter hours left before the start asks the booker to contact staff', () => {
+    const t = (s: string) => Date.parse(s);
+    const text = (start: string, approved: string, cash = true) =>
+      paymentDeadlineText(t(start) / 1000, 'seminar', t(approved), cash);
+    // 07:00 start, approved after the counter closed; and an evening event approved the same day after closing
+    expect(text('2026-12-18T07:00:00+07:00', '2026-12-17T17:00:00+07:00')).toContain('กรุณาติดต่อ');
+    expect(text('2026-12-18T18:00:00+07:00', '2026-12-18T16:30:00+07:00')).toContain('กรุณาติดต่อ');
+    // counter still open before the start, or a bank transfer: keep the date
+    expect(text('2026-12-18T09:00:00+07:00', '2026-12-17T17:00:00+07:00')).toContain('ชำระก่อนเริ่มใช้งาน (');
+    expect(text('2026-12-18T07:00:00+07:00', '2026-12-18T06:00:00+07:00', false)).toContain('ชำระก่อนเริ่มใช้งาน (');
   });
 
   it('external cash approved after the counter closed on the eve pays before the start', () => {
