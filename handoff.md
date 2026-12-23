@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `02bac8ee-fb14-494e-bd3c-2e84cd35f087` (commit `7b339fc`; ไม่มี migration; rollback: `npx wrangler rollback 42ab8930-05fc-491f-a962-9eb5f7c423a6`; รายละเอียดใน งานล่าสุด)
+- **Latest Deployed Version**: `4010554c-e41c-4849-9fc3-a742b6dde300` (commit `d2b14d1`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — Lighthouse/trace บน localhost ด้วย chrome-devtools-mcp (รายงานอย่างเดียว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — แก้ 4 ข้อจาก Lighthouse และ deploy
+- **Deploy**: Version `4010554c-e41c-4849-9fc3-a742b6dde300` (commit `d2b14d1`), rollback `02bac8ee-fb14-494e-bd3c-2e84cd35f087` (`npx wrangler rollback 02bac8ee-fb14-494e-bd3c-2e84cd35f087`)
+- meta description: มีอยู่แล้วแต่ Next ส่งไว้ใน `<body>` (บันทึกเดิมที่ว่า "ไม่มี" คลาดเคลื่อน); ตั้ง `htmlLimitedBots: /.*/` ใน `next.config.ts`
+- หัวคอลัมน์ "อา" ใช้ `text-rose-700` (3 ปฏิทิน); `RoomSelect.tsx` ชื่อ accessible รวมข้อความที่เห็น
+- ย่อ `meeting.png` เหลือ 192px และบีบอัดรูปห้อง JPG 5 ไฟล์ (quality 72)
+- **ตรวจ**: typecheck/lint/351 unit/15 e2e ผ่าน; Lighthouse local `/`, `/book`, `/status` 100 ทุกหมวด; production `/` 100 ทุกหมวด; trace `/` รูปเกินจำเป็น ~380kB เหลือ ~74kB
+- **ยังเหลือ**: audit `label-content-name-mismatch` ที่ปุ่มวันในปฏิทินมือถือ (คะแนนยัง 100); `public/images/meeting-room.*` ไม่พบที่ใช้ ยังไม่ได้ลบ
+
+## ก่อนหน้า (23 ธันวาคม 2569) — Lighthouse/trace บน localhost ด้วย chrome-devtools-mcp (รายงานอย่างเดียว)
 - **Lighthouse mobile** (A11y / Best Practices / SEO): `/` 96/100/91, `/book` 100/100/90, `/status` 100/100/90
 - **Performance trace** (ไม่ throttle, localhost): LCP `/` 238ms, `/book` 134ms, `/status` 159ms; CLS 0.00 / 0.03 / 0.00
 - **ข้อปรับปรุง (ยังไม่แก้)**: ไม่มี meta description (ทั้ง 3 หน้า); หัวคอลัมน์ "อา" บน `/` contrast 4.27 (ต้อง 4.5); `#room-select` บน `/` ชื่อ accessible ไม่ตรงข้อความที่เห็น; trace ประเมินรูปเกินจำเป็น ~380kB (`/`), ~123kB (`/book`, `/status`)
