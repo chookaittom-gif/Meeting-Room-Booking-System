@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0` (commit `6a06ce8`; ไม่มี migration; rollback: `npx wrangler rollback 7a5beaab-5400-4211-a839-eb7218502783`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `aaafcc0c-5c5b-4b8b-8720-cb14cf115904` (commit `e793dc4`; ไม่มี migration; rollback: `npx wrangler rollback 15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,16 @@
 
 ---
 
-## ✅ งานล่าสุด (22 ธันวาคม 2569) — สรุปประจำวัน Telegram แบบย่อ + สถานะชำระเงิน (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — ไอคอนช่องทางชำระเงินในหน้าสรุปการจอง (deploy แล้ว)
+
+- commit `e793dc4`; Worker `aaafcc0c-5c5b-4b8b-8720-cb14cf115904` · ถอยกลับ: `npx wrangler rollback 15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0`
+- ใส่ไอคอนหน้าตัวเลือก "โอนเงิน" และ "เงินสด" (ข้อความเดิมอยู่ครบ, ไม่แตะ logic)
+- ไฟล์: `app/book/page.tsx`, `public/images/pay-transfer.webp`, `public/images/pay-cash.webp`
+- ตรวจ: typecheck/lint ผ่าน, test 372/372, localhost desktop และ 375px, production หน้า 5 รูปโหลดครบ กดไอคอนเงินสดแล้วเลือกได้ (ไม่ได้กดส่งคำขอ)
+
+---
+
+## ✅ (22 ธันวาคม 2569) — สรุปประจำวัน Telegram แบบย่อ + สถานะชำระเงิน (deploy แล้ว)
 
 - commit `9f25471`, `6a06ce8`; Worker `15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0` · ถอยกลับ: `npx wrangler rollback 7a5beaab-5400-4211-a839-eb7218502783`
 - สรุปตี 5: หัวรายการรวมเวลากับห้อง, เพิ่มสถานะชำระเงิน (อ่านจากแถววันแรกของรายการหลายวัน), โสต/อาหารตัดที่ 100 ตัวอักษร ("… ดูต่อในปฏิทิน"), อาหารพิเศษแสดงครบ, รหัสจองลิงก์ไปปฏิทิน ("ดูในปฏิทิน")
