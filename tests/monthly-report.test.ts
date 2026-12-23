@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { getMonthlyReport } from '../lib/monthly-report';
 
 describe('Monthly Report Financial & Catering Aggregation', () => {
@@ -8,6 +8,7 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
   });
 
   const monthKey = '2026-11';
@@ -145,7 +146,7 @@ describe('Monthly Report Financial & Catering Aggregation', () => {
     expect(report.total_bookings).toBe(2); // b1 and b2
     expect(report.pending_count).toBe(1); // b3
     expect(report.rejected_count).toBe(1); // b5
-    expect(report.cancelled_count).toBe(1); // b4
+    expect(report.cancelled_count).toBe(2); // b4 + old "rejected" b5
 
     // Verify financial summary (only b1 + b2: room_fee = 30000 + 10000, catering = 10000 + 3000, deposit = 15000 + 5000)
     expect(report.financial).toEqual({

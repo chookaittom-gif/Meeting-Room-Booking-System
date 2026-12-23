@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
@@ -21,6 +21,7 @@ describe('Phase 5: Web App Admin Notifications & In-App Alerts', () => {
   beforeEach(async () => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
   });
 

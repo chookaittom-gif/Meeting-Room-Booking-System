@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import {
@@ -41,6 +41,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
   beforeEach(async () => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
     adminToken = await createSessionToken({
       adminId: 'admin_user',
@@ -220,7 +221,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(text).toContain('สรุปรายการจองห้องประชุมวันนี้');
     expect(text).toContain('สัมมนาประจำวัน');
     expect(text).toContain('08:00 น.');
-    expect(text).toContain('ค้างอนุมัติ/รอตรวจสลิปวันนี้ <b>1</b> รายการ');
+    expect(text).toContain('ค้างอนุมัติวันนี้ <b>1</b> รายการ');
     expect(text).not.toContain(pendingB.activity_name);
     expect(text).not.toContain(nextDayB.activity_name);
 
@@ -344,7 +345,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
       expect(c.length).toBeLessThan(4096);
       expect(c).toContain(`(${idx + 1}/${chunks.length})`);
     });
-    expect(chunks[chunks.length - 1]).toContain('ค้างอนุมัติ/รอตรวจสลิปวันนี้ <b>2</b> รายการ');
+    expect(chunks[chunks.length - 1]).toContain('ค้างอนุมัติวันนี้ <b>2</b> รายการ');
 
     // Insert 15 approved rows for day+3 and send end-to-end
     const day3Nine = tomorrowNine + 3 * DAY;
@@ -533,7 +534,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(advBlock).not.toContain('🥗 พิเศษ:');
   });
 
-  it('31.4 Item 4: free internal approved booking skips LINE & Telegram (still sends Email); paid internal food still sends both', async () => {
+  it('31.4 Item 4: internal bookings notify LINE, Telegram and Email like external ones', async () => {
     const KEY = '0123456789abcdef0123456789abcdef';
     process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
     process.env.LINE_CHANNEL_ACCESS_TOKEN = 'line-token';
@@ -568,9 +569,9 @@ describe('Phase 31: 7 policy & feature updates', () => {
     );
     expect(resFree.status).toBe(200);
     const jsonFree = (await resFree.json()) as any;
-    expect(jsonFree.line_notification).toMatchObject({ success: true, skipped: true, reason: 'internal_free' });
-    expect(fetchTargets.some((u) => u.includes('api.line.me'))).toBe(false);
-    expect(fetchTargets.some((u) => u.includes('api.telegram.org'))).toBe(false);
+    expect(jsonFree.line_notification).toMatchObject({ success: true });
+    expect(fetchTargets.some((u) => u.includes('api.line.me'))).toBe(true);
+    expect(fetchTargets.some((u) => u.includes('api.telegram.org'))).toBe(true);
     expect(fetchTargets.some((u) => u.includes('script.google.com'))).toBe(true);
 
     // B) Internal with food > 0 -> DOES send LINE + Telegram + Email

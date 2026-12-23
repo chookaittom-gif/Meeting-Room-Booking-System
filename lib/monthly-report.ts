@@ -255,7 +255,7 @@ export async function getMonthlyReport(db: D1Database, monthKey: string): Promis
     approved_bookings: approvedBookings,
     pending_count: otherCounts.get("pending") || 0,
     rejected_count: otherCounts.get("rejected") || 0,
-    cancelled_count: otherCounts.get("cancelled") || 0,
+    cancelled_count: (otherCounts.get("cancelled") || 0) + (otherCounts.get("rejected") || 0),
   };
 }
 

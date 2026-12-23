@@ -167,9 +167,7 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
               ) : (
                 <div className="space-y-0.5">
                   <p className="text-emerald-300">อนุมัติ {hovered.counts.approved}</p>
-                  <p className="text-amber-300">รออนุมัติ {hovered.counts.pending}</p>
-                  <p className="text-rose-300">ไม่อนุมัติ {hovered.counts.rejected}</p>
-                  <p className="text-gray-300">ยกเลิก {hovered.counts.cancelled}</p>
+                  <p className="text-gray-300">ยกเลิก {hovered.counts.cancelled + hovered.counts.rejected}</p>
                   <p className="font-bold border-t border-white/20 mt-1 pt-1">รวม {hovered.total}</p>
                 </div>
               )}
@@ -182,8 +180,6 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
       {mode === "bookings" ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 justify-center mt-1 text-xs text-[#595963]">
           <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: EMERALD }} />อนุมัติ</span>
-          <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: AMBER }} />รออนุมัติ</span>
-          <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: ROSE }} />ไม่อนุมัติ</span>
           <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: GRAY }} />ยกเลิก</span>
         </div>
       ) : (
@@ -216,8 +212,7 @@ export function StatusDonut({ summary }: DonutProps) {
   const segs = [
     { label: "อนุมัติ", v: summary.approved, color: EMERALD },
     { label: "รออนุมัติ", v: summary.pending, color: AMBER },
-    { label: "ไม่อนุมัติ", v: summary.rejected, color: ROSE },
-    { label: "ยกเลิก", v: summary.cancelled, color: GRAY },
+    { label: "ยกเลิก", v: summary.cancelled + summary.rejected, color: GRAY },
   ].filter((s) => s.v > 0);
 
   let offset = 0;
@@ -327,7 +322,7 @@ export function SlotBars({ slots }: { slots: { morning: number; afternoon: numbe
           </div>
         </div>
       ))}
-      <p className="text-xs text-[#8e8e99]">นับจากคำขอที่อนุมัติแล้วและรออนุมัติในรอบ 12 เดือน</p>
+      <p className="text-xs text-[#8e8e99]">นับจากการจองที่อนุมัติแล้วในรอบ 12 เดือน</p>
     </div>
   );
 }

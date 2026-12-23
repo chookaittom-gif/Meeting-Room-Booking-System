@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { POST } from '../app/api/bookings/route';
@@ -61,6 +61,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
   beforeEach(async () => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
     superToken = await createSessionToken({ adminId: 'a1', username: 'chookait', displayName: 'ชูเกียรติ', role: 'superadmin' });
     adminToken = await createSessionToken({ adminId: 'a2', username: 'admin2', displayName: 'ผู้ดูแล', role: 'admin' });
@@ -119,7 +120,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
 
   it('15.7 admin changes internal -> seminar: fee + deposit recomputed and history recorded', async () => {
     const { booking } = await createBookingAtomic(db, payload());
-    expect((await row(booking.id)).room_fee_thb).toBe(0);
+    expect((await row(booking.id)).room_fee_thb).toBe(7500);
 
     const res = await patch(booking.id, { meeting_type: 'seminar' }, adminToken);
     expect(res.status).toBe(200);
@@ -172,7 +173,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
       await updateBookingStatus(db, booking.id, 'pending', final, 'a1', 'เหตุผล');
       const res = await patch(booking.id, { meeting_type: 'seminar' }, adminToken);
       expect(res.status).toBe(409);
-      expect(await row(booking.id)).toMatchObject({ meeting_type: 'internal', room_fee_thb: 0, deposit_thb: 0 });
+      expect(await row(booking.id)).toMatchObject({ meeting_type: 'internal', room_fee_thb: 7500, deposit_thb: 7500 });
     }
   });
 
@@ -182,7 +183,7 @@ describe('Phase 15: terms acceptance and admin meeting-type change', () => {
     expect((await patch(booking.id, { meeting_type: 'internal' }, adminToken)).status).toBe(400);
     expect((await patch(booking.id, {}, adminToken)).status).toBe(400);
     expect((await patch('does-not-exist', { meeting_type: 'seminar' }, adminToken)).status).toBe(404);
-    expect(await row(booking.id)).toMatchObject({ meeting_type: 'internal', room_fee_thb: 0 });
+    expect(await row(booking.id)).toMatchObject({ meeting_type: 'internal', room_fee_thb: 7500 });
   });
 
   it('15.12 service: a concurrent approval wins — update refuses once status is no longer pending', async () => {

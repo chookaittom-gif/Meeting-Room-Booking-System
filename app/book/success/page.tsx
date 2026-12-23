@@ -44,12 +44,12 @@ export default function BookingSuccessPage() {
       </div>
 
       <div className="space-y-2">
-        <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300">
-          สถานะ: รอการอนุมัติ (Pending)
+        <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-300">
+          สถานะ: อนุมัติแล้ว
         </span>
-        <h1 className="text-2xl sm:text-3xl font-black text-balance text-[#1e1e24] tracking-tight">ส่งคำขอจองห้องประชุมเรียบร้อยแล้ว</h1>
+        <h1 className="text-2xl sm:text-3xl font-black text-balance text-[#1e1e24] tracking-tight">จองห้องประชุมเรียบร้อยแล้ว</h1>
         <p className="text-sm text-[#595963] max-w-md mx-auto leading-relaxed">
-          ระบบได้บันทึกคำขอจองห้องประชุมของท่านแล้ว และช่วงเวลาดังกล่าวจะถูกกันไว้ในระบบ เจ้าหน้าที่จะตรวจสอบและดำเนินการอนุมัติต่อไป
+          การจองของท่านได้รับการอนุมัติแล้ว และระบบส่งรายละเอียดไปที่อีเมลของท่าน
         </p>
       </div>
 
@@ -103,8 +103,7 @@ export default function BookingSuccessPage() {
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 text-left text-xs sm:text-sm text-amber-900 space-y-1.5">
         <p className="font-bold">ขั้นตอนต่อไป</p>
         <ul className="list-disc pl-5 space-y-1 leading-relaxed">
-          <li>เจ้าหน้าที่จะตรวจสอบคำขอและติดต่อกลับภายใน 1 วันทำการ ทาง LINE หรือโทรศัพท์ตามข้อมูลที่ท่านให้ไว้</li>
-          <li>เจ้าหน้าที่จะแจ้งวิธีการและกำหนดเวลาชำระเงินมัดจำให้ท่านเมื่อติดต่อกลับ (กรณีมีค่าใช้จ่าย)</li>
+          <li>กรณีมีค่าใช้จ่าย กรุณาติดต่อชำระเงินกับคุณนาถลดา ศรียะพันธ์ (โทร 085-032-8101)</li>
           <li>หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิงการจอง</li>
           <li>
             ตรวจสอบสถานะได้ที่{" "}

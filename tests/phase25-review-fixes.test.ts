@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createSessionToken } from './session';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
 import { sendLineApprovedNotification } from '../lib/line-service';
@@ -48,6 +48,7 @@ describe('Phase 25: review fixes', () => {
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
     process.env = { ...originalEnv };
   });

@@ -69,7 +69,7 @@ describe('Phase 2: Multi-step Booking Form & API Verification', () => {
     expect(data.success).toBe(true);
     expect(data.isExisting).toBe(false);
     expect(data.booking.booking_code).toMatch(/^BK-\d{6}-[A-Z0-9]{4}$/);
-    expect(data.booking.status).toBe('pending');
+    expect(data.booking.status).toBe('approved');
     expect(data.booking.total_price_thb).toBe(60 * 150 + 60 * 50 + 60 * 7); // 12,420 THB
   });
 

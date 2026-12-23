@@ -16,8 +16,8 @@ interface AuditRow {
 const LABELS: Record<string, string> = {
   pending: "รออนุมัติ",
   approved: "อนุมัติ",
-  rejected: "ไม่อนุมัติ",
-  cancelled: "ยกเลิก",
+  rejected: "ยกเลิกการจอง",
+  cancelled: "ยกเลิกการจอง",
   deleted: "ลบใบจอง",
   "payment:submitted": "แนบสลิป",
   "payment:verified": "ยืนยันรับชำระ",

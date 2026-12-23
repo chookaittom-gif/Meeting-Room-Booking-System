@@ -1,0 +1,114 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary } from '../lib/telegram-service';
+import { CreateBookingPayload } from '../lib/types';
+import { NextRequest } from 'next/server';
+import { setTestDatabase } from '../lib/db';
+import { createSessionToken } from './session';
+import { TERMS_VERSION } from '../lib/terms';
+import { POST as bookingPOST } from '../app/api/bookings/route';
+import { PATCH as editPATCH } from '../app/api/admin/bookings/[id]/route';
+import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
+
+const KEY = 'unit-test-key';
+// 09:00 Bangkok on the 10th of next month
+const today = new Date();
+const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 10, 2) / 1000;
+const payload = (): CreateBookingPayload => ({
+  request_key: crypto.randomUUID(), room_id: 'floor7', activity_name: 'ทดสอบ', coordinator_name: 'สมชาย',
+  coordinator_phone: '0812345678', meeting_type: 'internal', attendees_count: 10, staff_count: 2,
+  table_layout: 'classroom', vvip_seats: 0, vip_seats: 0, starts_at: start, ends_at: start + 3 * 3600, items: [],
+});
+
+describe('Phase 38: auto approval, room change alert, monthly summary', () => {
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.TELEGRAM_ENCRYPTION_KEY; });
+
+  async function setup() {
+    process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
+    const db = createMemoryD1Database();
+    applyAllMigrations(db);
+    await saveTelegramConfig(db, '123456789:' + 'A'.repeat(35), '-1001234567890', 'bot', KEY);
+    const texts: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      texts.push(JSON.parse(String(init?.body)).text);
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+    }));
+    const { booking } = await createBookingAtomic(db, payload());
+    return { db, booking, texts };
+  }
+
+  it('a free room is approved at once', async () => {
+    const { booking } = await setup();
+    expect(booking.status).toBe('approved');
+  });
+
+  it('an admin room change on an approved booking sends one room-change message', async () => {
+    const { db, booking, texts } = await setup();
+    const res = await updatePendingBooking(db, booking.id, { ...payload(), room_id: 'floor2' } as never, 'admin', { allowApproved: true });
+    expect(res.roomChange).toEqual({ from: 'floor7', to: 'floor2' });
+    await sendTelegramEditedNotification(db, booking.booking_code, 'admin', res.summary, res.roomChange);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain('ROOM CHANGED');
+  });
+
+  it('the monthly summary counts approved bookings of the current month', async () => {
+    const { db, texts } = await setup();
+    expect(await sendTelegramMonthlySummary(db, new Date((start + 15 * 86400) * 1000), KEY)).toEqual({ success: true });
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain('สรุปการใช้ห้องประชุม');
+    expect(texts[0]).toContain('อนุมัติ: <b>1</b> รายการ');
+  });
+
+  it('routes: one LINE, Telegram and email on booking; admin room change alerts once; booker can cancel', async () => {
+    const env = { TELEGRAM_ENCRYPTION_KEY: KEY, LINE_CHANNEL_ACCESS_TOKEN: 'line-token', LINE_GROUP_ID: 'group-1',
+      GAS_BRIDGE_URL: 'https://script.google.com/macros/s/fake/exec', GAS_BRIDGE_SECRET: 'gas-secret' };
+    Object.assign(process.env, env);
+    try {
+      const db = createMemoryD1Database();
+      applyAllMigrations(db);
+      setTestDatabase(db);
+      await saveTelegramConfig(db, '123456789:' + 'A'.repeat(35), '-1001234567890', 'bot', KEY);
+      await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('payment_bank_info', ?, 0)")
+        .bind(JSON.stringify({ bank_name: 'ธนาคารทดสอบ', account_number: '999-9-99999-9', account_name: 'x', qr_code_url: 'https://example.com/qr.png' })).run();
+      const sent: { url: string; body: string }[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        sent.push({ url: String(url), body: String(init?.body) });
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+      }));
+      const to = (host: string) => sent.filter((c) => c.url.includes(host));
+      const body = { ...payload(), organization_name: 'หน่วยงานทดสอบ', coordinator_email: 'a@example.com', accept_terms: true, terms_version: TERMS_VERSION };
+
+      const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
+      const { booking } = (await created.json()) as any;
+      expect(booking.status).toBe('approved');
+      expect(to('api.line.me')).toHaveLength(1);
+      expect(to('api.telegram.org')).toHaveLength(1);
+      const mails = to('script.google.com').filter((c) => c.body.includes('send_email'));
+      expect(mails).toHaveLength(1);
+      expect(mails[0].body).toContain('085-032-8101');
+      expect(mails[0].body).not.toContain('999-9-99999-9');
+      expect(mails[0].body).not.toContain('qr.png');
+
+      sent.length = 0;
+      const token = await createSessionToken({ adminId: 'a2', username: 'admin2', displayName: 'ผู้ดูแล', role: 'admin' });
+      const edited = await editPATCH(
+        new NextRequest(`http://localhost/api/admin/bookings/${booking.id}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
+          body: JSON.stringify({ ...body, items: undefined, room_id: 'floor2' }),
+        }),
+        { params: Promise.resolve({ id: booking.id }) }
+      );
+      expect(edited.status).toBe(200);
+      expect(to('api.telegram.org')).toHaveLength(1);
+      expect(to('api.telegram.org')[0].body).toContain('ROOM CHANGED');
+
+      const cancelled = await selfCancel(new NextRequest('http://localhost/api/bookings/self-cancel', {
+        method: 'POST', body: JSON.stringify({ code: booking.booking_code, phone_last4: '5678' }),
+      }));
+      expect(cancelled.status).toBe(200);
+    } finally {
+      for (const k of Object.keys(env)) delete process.env[k];
+    }
+  });
+});

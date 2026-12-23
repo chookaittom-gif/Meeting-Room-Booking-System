@@ -51,11 +51,11 @@ export async function PATCH(
     }
 
     const result = await updatePendingBooking(db, bookingId, body, session.adminId, {
-      allowApproved: session.role === "superadmin",
+      allowApproved: true,
     });
     const updatedBooking = await getAdminBookingById(db, result.leadId);
     if (result.status === "approved") {
-      await sendTelegramEditedNotification(db, updatedBooking?.booking_code ?? result.leadId, session.username, result.summary).catch((e) =>
+      await sendTelegramEditedNotification(db, updatedBooking?.booking_code ?? result.leadId, session.username, result.summary, result.roomChange).catch((e) =>
         console.error("Telegram edit notification error:", e)
       );
     }

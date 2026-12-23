@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { GET as publicRoomFeesGET } from '../app/api/room-fees/route';
@@ -39,6 +39,7 @@ describe('Phase 29: admin & superadmin room fee management', () => {
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
   });
 
@@ -83,8 +84,8 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(data.catalog.floor2.seminar.deposit).toBe(7500);
     expect(data.catalog.floor7.wedding.dailyRate).toBe(35000);
     expect(data.catalog.hybridLearning.seminar.dailyRate).toBe(8000);
-    expect(data.catalog.floor2.internal.dailyRate).toBe(0);
-    expect(data.catalog.floor2.internal.deposit).toBe(0);
+    expect(data.catalog.floor2.internal.dailyRate).toBe(15000);
+    expect(data.catalog.floor2.internal.deposit).toBe(7500);
   });
 
   it('29.2 rejects unauthenticated (401) and staff (403) requests on /api/admin/room-fees', async () => {
@@ -145,8 +146,8 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(putData.catalog.floor2.small_group.deposit).toBe(9000);
     expect(putData.catalog.floor2.wedding.dailyRate).toBe(24000);
     expect(putData.catalog.floor2.wedding.deposit).toBe(12000);
-    expect(putData.catalog.floor2.internal.dailyRate).toBe(0);
-    expect(putData.catalog.floor2.internal.deposit).toBe(0);
+    expect(putData.catalog.floor2.internal.dailyRate).toBe(18000);
+    expect(putData.catalog.floor2.internal.deposit).toBe(9000);
     expect(putData.catalog.hybridLearning.seminar.dailyRate).toBe(9500);
     expect(putData.catalog.hybridLearning.seminar.deposit).toBe(4750);
 
@@ -248,7 +249,7 @@ describe('Phase 29: admin & superadmin room fee management', () => {
         ends_at: nine + 8 * DAY + 8 * H,
       })
     );
-    expect(internalBooking.room_fee_thb).toBe(0);
+    expect(internalBooking.room_fee_thb).toBe(22000);
     const updated = await updateBookingMeetingType(db, internalBooking.id, 'wedding', 'admin_user');
     expect(updated.room_fee_thb).toBe(28000);
     expect(updated.deposit_thb).toBe(14000);
@@ -304,7 +305,7 @@ describe('Phase 29: admin & superadmin room fee management', () => {
     expect(data.catalog.floor2.small_group.deposit).toBe(3000);
     expect(data.catalog.floor2.wedding.dailyRate).toBe(22000);
     expect(data.catalog.floor2.wedding.deposit).toBe(0);
-    expect(data.catalog.floor2.internal.deposit).toBe(0);
+    expect(data.catalog.floor2.internal.deposit).toBe(3000);
 
     const { booking } = await createBookingAtomic(
       db,

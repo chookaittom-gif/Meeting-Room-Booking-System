@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
@@ -32,6 +32,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
   beforeEach(async () => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
     process.env = { ...originalEnv };
   });
@@ -236,7 +237,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(fetchCallCount).toBe(1); // Not called again!
   });
 
-  it('6.6 should NEVER trigger LINE notification on rejection or cancellation', async () => {
+  it('6.6 should NEVER trigger LINE notification on cancellation', async () => {
     process.env.LINE_CHANNEL_ACCESS_TOKEN = 'test-token';
     process.env.LINE_GROUP_ID = 'group-123';
 
@@ -278,7 +279,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
       },
       body: JSON.stringify({
         from_status: 'pending',
-        to_status: 'rejected',
+        to_status: 'cancelled',
         reason: 'ห้องไม่พร้อมใช้งานเนื่องจากปิดปรับปรุงระบบเสียง',
       }),
     });
@@ -354,8 +355,8 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(pushTargetGroup).toBe('group-123');
   });
   it('6.8 should format internal meeting fee correctly in LINE flex message and formatFeeDisplay helper', () => {
-    expect(formatFeeDisplay(0, 'internal')).toBe('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)');
-    expect(formatFeeDisplay(1500, 'internal')).toBe('฿1,500 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)');
+    expect(formatFeeDisplay(0, 'internal')).toBe('฿0 (รวม VAT)');
+    expect(formatFeeDisplay(1500, 'internal')).toBe('฿1,500 (รวม VAT)');
     expect(formatFeeDisplay(5000, 'seminar')).toBe('฿5,000 (รวม VAT)');
 
     const internalBooking: BookingWithDetails = {
@@ -380,7 +381,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
 
     const flexMsg: any = buildLineFlexMessage(internalBooking);
     const jsonStr = JSON.stringify(flexMsg);
-    expect(jsonStr).toContain('฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)');
+    expect(jsonStr).toContain('฿0 (รวม VAT)');
     expect(jsonStr).not.toContain('ประเภทงาน:');
   });
 

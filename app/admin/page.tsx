@@ -44,8 +44,8 @@ import { verifiedPaymentLabel } from "@/lib/booking-extras";
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500", pulse: true },
   approved: { label: "อนุมัติแล้ว", bg: "bg-emerald-50", text: "text-emerald-900", border: "border-emerald-300", dot: "bg-emerald-500", pulse: false },
-  rejected: { label: "ไม่อนุมัติ", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500", pulse: false },
-  cancelled: { label: "ยกเลิก", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
+  rejected: { label: "ยกเลิกการจอง", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500", pulse: false },
+  cancelled: { label: "ยกเลิกการจอง", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
 };
 
 const PAYMENT_BADGE_CONFIG: Record<string, { label: string; cls: string }> = {
@@ -54,10 +54,6 @@ const PAYMENT_BADGE_CONFIG: Record<string, { label: string; cls: string }> = {
   rejected: { label: "ขอสลิปใหม่", cls: "bg-rose-50 text-rose-800 border-rose-200" },
   unpaid: { label: "รอชำระเงิน", cls: "bg-amber-50 text-amber-800 border-amber-200" },
 };
-
-function bookingHasPaymentDue(b: any): boolean {
-  return ((b?.room_fee_thb || 0) * (b?.days_total || 1) + groupFoodTotal(b) + (b?.deposit_thb || 0)) > 0;
-}
 
 function formatThaiDate(epochSec: number): string {
   const d = new Date(epochSec * 1000);
@@ -642,17 +638,6 @@ export default function AdminDashboardPage() {
                 {stats.pending} รออนุมัติ
               </span>
             )}
-            {(stats.payment_submitted ?? 0) > 0 && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
-                  displayMode === "list"
-                    ? "bg-sky-300 text-[#18181b]"
-                    : "bg-sky-100 text-sky-900 border border-sky-300"
-                }`}
-              >
-                {stats.payment_submitted} สลิป
-              </span>
-            )}
           </button>
           {adminUser.role !== "staff" && (
             <button
@@ -690,14 +675,13 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Stats Counter Bar (shown in both Calendar and List modes) */}
-      <div className={displayMode === "audit" ? "hidden" : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3"}>
+      <div className={displayMode === "audit" ? "hidden" : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3"}>
         {[
           { id: "all", label: "ทั้งหมด", count: stats.all, color: "text-[#582c83]", dot: "bg-[#582c83]", pulse: false },
-          { id: "pending", label: "รอการอนุมัติ", count: stats.pending, color: "text-amber-600", dot: "bg-amber-500", pulse: stats.pending > 0 },
-          { id: "payment_submitted", label: "รอตรวจสลิป", count: stats.payment_submitted ?? 0, color: "text-sky-600", dot: "bg-sky-500", pulse: (stats.payment_submitted ?? 0) > 0 },
+          // Only rows left pending from the old approval flow
+          ...(stats.pending > 0 ? [{ id: "pending", label: "รอการอนุมัติ", count: stats.pending, color: "text-amber-600", dot: "bg-amber-500", pulse: true }] : []),
           { id: "approved", label: "อนุมัติแล้ว", count: stats.approved, color: "text-emerald-600", dot: "bg-emerald-500", pulse: false },
-          { id: "rejected", label: "ไม่อนุมัติ", count: stats.rejected, color: "text-rose-600", dot: "bg-rose-500", pulse: false },
-          { id: "cancelled", label: "ยกเลิก", count: stats.cancelled, color: "text-gray-600", dot: "bg-gray-400", pulse: false },
+          { id: "cancelled", label: "ยกเลิกการจอง", count: stats.cancelled, color: "text-gray-600", dot: "bg-gray-400", pulse: false },
         ].map((st) => (
           <button
             key={st.id}
@@ -868,7 +852,7 @@ export default function AdminDashboardPage() {
                       <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
                       {cfg.label}
                     </span>
-                    {b.status === "approved" && (bookingHasPaymentDue(b) || b.payment_slip_url) && (() => {
+                    {b.status === "approved" && b.payment_status === "verified" && (() => {
                       const pCfg = PAYMENT_BADGE_CONFIG[b.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
                       return (
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${pCfg.cls}`}>

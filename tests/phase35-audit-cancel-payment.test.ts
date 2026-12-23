@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic, updateBookingStatus, updatePendingBooking, deleteBooking } from '../lib/booking-service';
-import { computePaymentDeadline, paymentDeadlineText } from '../lib/email-service';
 import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
 import { CreateBookingPayload } from '../lib/types';
 
@@ -16,6 +15,7 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
   });
 
@@ -42,7 +42,7 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
     expect((await cancel(booking.booking_code)).status).toBe(200);
     await deleteBooking(db, booking.id, 'root');
     expect(await audit()).toEqual([
-      { to_status: 'pending', actor: 'ผู้จอง' },
+      { to_status: 'approved', actor: 'ผู้จอง' },
       { to_status: 'cancelled', actor: 'ผู้จอง' },
       { to_status: 'deleted', actor: 'root' },
     ]);
@@ -72,33 +72,4 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
     expect(row).toEqual({ status: 'approved', activity_name: 'ชื่อใหม่' });
   });
 
-  it('internal units pay within 3 days of the first day of use (cash closes 16:30)', () => {
-    const t = (s: string) => Date.parse(s);
-    const start = t('2026-12-28T09:00:00+07:00') / 1000;
-    expect(computePaymentDeadline(start, t('2026-12-20T10:00:00+07:00'), 'internal'))
-      .toMatchObject({ dateText: '31 ธันวาคม 2569', timeText: '23:59 น.', overdue: false });
-    expect(computePaymentDeadline(start, t('2026-12-20T10:00:00+07:00'), 'internal', true))
-      .toMatchObject({ dateText: '31 ธันวาคม 2569', timeText: '16:30 น.' });
-    // approved after the event started: count from the approval day
-    expect(computePaymentDeadline(start, t('2026-12-29T10:00:00+07:00'), 'internal'))
-      .toMatchObject({ dateText: '1 มกราคม 2570', overdue: false });
-  });
-
-  it('cash with no counter hours left before the start asks the booker to contact staff', () => {
-    const t = (s: string) => Date.parse(s);
-    const text = (start: string, approved: string, cash = true) =>
-      paymentDeadlineText(t(start) / 1000, 'seminar', t(approved), cash);
-    // 07:00 start, approved after the counter closed; and an evening event approved the same day after closing
-    expect(text('2026-12-18T07:00:00+07:00', '2026-12-17T17:00:00+07:00')).toContain('กรุณาติดต่อ');
-    expect(text('2026-12-18T18:00:00+07:00', '2026-12-18T16:30:00+07:00')).toContain('กรุณาติดต่อ');
-    // counter still open before the start, or a bank transfer: keep the date
-    expect(text('2026-12-18T09:00:00+07:00', '2026-12-17T17:00:00+07:00')).toContain('ชำระก่อนเริ่มใช้งาน (');
-    expect(text('2026-12-18T07:00:00+07:00', '2026-12-18T06:00:00+07:00', false)).toContain('ชำระก่อนเริ่มใช้งาน (');
-  });
-
-  it('external cash approved after the counter closed on the eve pays before the start', () => {
-    const t = (s: string) => Date.parse(s);
-    expect(computePaymentDeadline(t('2026-12-18T09:00:00+07:00') / 1000, t('2026-12-17T17:00:00+07:00'), 'seminar', true))
-      .toMatchObject({ dateText: '18 ธันวาคม 2569', timeText: '09:00 น.', overdue: true });
-  });
 });

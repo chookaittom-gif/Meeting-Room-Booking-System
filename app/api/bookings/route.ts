@@ -5,8 +5,8 @@ import {
   BookingConflictError,
   ValidationError,
 } from "@/lib/booking-service";
-import { sendLinePendingNotification, attachGroupMenus } from "@/lib/line-service";
-import { sendTelegramPendingNotification } from "@/lib/telegram-service";
+import { sendLineApprovedNotification, attachGroupMenus } from "@/lib/line-service";
+import { sendTelegramApprovedNotification } from "@/lib/telegram-service";
 import { sendBookingReceivedEmail } from "@/lib/email-service";
 import { CreateBookingPayload, isValidEmail } from "@/lib/types";
 import { TERMS_VERSION } from "@/lib/terms";
@@ -66,14 +66,14 @@ export async function POST(req: NextRequest) {
       console.error("Group menu totals failed (falling back to day-1 x days):", menuErr);
     }
 
-    // Non-blocking LINE notification for new pending booking
+    // Booking is approved on creation: notify once (all non-blocking)
     if (!isExisting) {
       try {
-        await sendLinePendingNotification(db, booking.id);
+        await sendLineApprovedNotification(db, booking.id);
       } catch (lineErr) {
-        console.error("Non-blocking LINE pending notification failed:", lineErr);
+        console.error("Non-blocking LINE notification failed:", lineErr);
       }
-      await sendTelegramPendingNotification(db, booking.id); // never throws
+      await sendTelegramApprovedNotification(db, booking.id); // never throws
       await sendBookingReceivedEmail(db, booking.id, req.nextUrl?.origin); // never throws
     }
 

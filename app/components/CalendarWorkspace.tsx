@@ -58,8 +58,8 @@ const ALL_ROOM_IDS: RoomId[] = ROOM_LIST.map((r) => r.id);
 const STATUS_BADGE: Record<BookingStatus, { label: string; bg: string; text: string; border: string }> = {
   pending: { label: "รออนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300" },
   approved: { label: "อนุมัติแล้ว", bg: "bg-emerald-50", text: "text-emerald-900", border: "border-emerald-300" },
-  rejected: { label: "ไม่อนุมัติ", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300" },
-  cancelled: { label: "ยกเลิก", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300" },
+  rejected: { label: "ยกเลิกการจอง", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300" },
+  cancelled: { label: "ยกเลิกการจอง", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300" },
 };
 
 const HOUR_HEIGHT_PX = 56;
@@ -542,7 +542,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
             className="mt-0.5 w-4 h-4 rounded border-[#c7c0d6] accent-[#582c83] cursor-pointer"
           />
           <span className="text-xs font-semibold text-[#18181b] leading-snug">
-            แสดงรายการไม่อนุมัติ / ยกเลิก
+            แสดงรายการยกเลิก
           </span>
         </label>
 
@@ -550,10 +550,6 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
           <div className="flex items-center gap-2">
             <span className="w-4 h-3 rounded-sm bg-[#f5f0fa] border border-[#582c83]/40 border-l-[3px] border-l-[#582c83] shrink-0" aria-hidden="true" />
             <span>อนุมัติแล้ว (ขอบซ้ายทึบ)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-4 h-3 rounded-sm bg-[#fffbeb] border border-dashed border-[#d97706] border-l-[3px] border-l-[#d97706] shrink-0" aria-hidden="true" />
-            <span>รออนุมัติ (ขอบเส้นประ + จุดส้ม)</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-4 h-3 rounded-sm bg-[#f4f3f8] border border-[#e4e2ea] shrink-0" aria-hidden="true" />

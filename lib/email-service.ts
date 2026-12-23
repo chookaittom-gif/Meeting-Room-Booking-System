@@ -20,9 +20,9 @@ import {
   onlineMeetingUrl,
   parseExtraDetails,
 } from "./booking-extras";
-import { isValidMeetingUrl, lunchHeadcountForItem, CASH_PAYMENT_INFO, type BookingExtraDetails } from "./types";
+import { isValidMeetingUrl, lunchHeadcountForItem, type BookingExtraDetails } from "./types";
 import { TERMS_CONTACT } from "./terms";
-import { getActiveEmailProvider, getEmailAndPaymentSettings, PaymentBankInfo, sendEmailViaGasBridge } from "./gas-bridge";
+import { getActiveEmailProvider, getEmailAndPaymentSettings, sendEmailViaGasBridge } from "./gas-bridge";
 
 function escHtml(v: string | null | undefined): string {
   return String(v ?? "")
@@ -33,32 +33,7 @@ function escHtml(v: string | null | undefined): string {
     .replace(/'/g, "&#39;");
 }
 
-function randomHexToken(bytes = 32): string {
-  const arr = new Uint8Array(bytes);
-  crypto.getRandomValues(arr);
-  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Ensures the lead booking row has a unique payment_token and returns it. */
-export async function ensurePaymentToken(db: D1Database, leadBookingId: string): Promise<string> {
-  const existing = await db
-    .prepare("SELECT payment_token FROM bookings WHERE id = ?")
-    .bind(leadBookingId)
-    .first<{ payment_token: string | null }>();
-  if (existing?.payment_token) return existing.payment_token;
-
-  const token = randomHexToken(32);
-  await db
-    .prepare("UPDATE bookings SET payment_token = ? WHERE id = ? AND payment_token IS NULL")
-    .bind(token, leadBookingId)
-    .run();
-
-  const after = await db
-    .prepare("SELECT payment_token FROM bookings WHERE id = ?")
-    .bind(leadBookingId)
-    .first<{ payment_token: string | null }>();
-  return after?.payment_token || token;
-}
+const PAYMENT_CONTACT = "คุณนาถลดา ศรียะพันธ์ (โทร 085-032-8101)";
 
 interface EmailBookingItem {
   item_code: string;
@@ -115,150 +90,6 @@ export function renderEmailShell(title: string, badge: string, bodyHtml: string)
   </div>
 </body>
 </html>`;
-}
-
-const BKK_OFFSET_MS = 7 * 3600 * 1000;
-const THAI_FULL_MONTHS = [
-  "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
-  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
-];
-
-/**
- * Payment deadline in Asia/Bangkok.
- * Internal units: 3 days from the first day of use (or from approval, if approved later).
- * External: 3 working days (Mon–Fri; public holidays unknown) after approval, but before the event.
- * Cash closes at 16:30 (counter open daily), transfers at 23:59.
- */
-export function computePaymentDeadline(
-  startsAtEpoch: number,
-  approvedAtMs = Date.now(),
-  meetingType?: string,
-  isCash = false
-): { dateText: string; timeText: string; capped: boolean; overdue: boolean } {
-  const DAY = 86400000;
-  const appBkkMs = approvedAtMs + BKK_OFFSET_MS;
-  const startBkkMs = startsAtEpoch * 1000 + BKK_OFFSET_MS;
-  const appDay = Math.floor(appBkkMs / DAY) * DAY;
-  const startDay = Math.floor(startBkkMs / DAY) * DAY;
-  const cutoff = (isCash ? 16 * 60 + 30 : 23 * 60 + 59) * 60000;
-
-  let deadlineMs: number;
-  let capped = false;
-  let overdue = false; // approved too late for the normal deadline: pay before the event starts
-  if (meetingType === "internal") {
-    deadlineMs = Math.max(startDay, appDay) + 3 * DAY + cutoff;
-  } else {
-    let day = appDay;
-    for (let n = 0; n < 3; ) {
-      day += DAY;
-      if (![0, 6].includes(new Date(day).getUTCDay())) n++;
-    }
-    const normalEnd = day + cutoff;
-    const dayBeforeEnd = startDay - DAY + cutoff;
-    if (dayBeforeEnd >= normalEnd) {
-      deadlineMs = normalEnd;
-    } else {
-      capped = true;
-      overdue = dayBeforeEnd < appBkkMs;
-      deadlineMs = overdue ? startBkkMs : dayBeforeEnd;
-    }
-  }
-
-  const d = new Date(deadlineMs);
-  const dateText = `${d.getUTCDate()} ${THAI_FULL_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
-  const timeText = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} น.`;
-  return { dateText, timeText, capped, overdue };
-}
-
-/** True when the cash counter (daily 08:30–16:30 Bangkok) is open at some point in [fromMs, untilMs). */
-function counterOpensBefore(fromMs: number, untilMs: number): boolean {
-  const DAY = 86400000;
-  const from = fromMs + BKK_OFFSET_MS;
-  const day = Math.floor(from / DAY) * DAY;
-  const closedToday = from >= day + (16 * 60 + 30) * 60000;
-  const open = (closedToday ? day + DAY : day) + (8 * 60 + 30) * 60000;
-  return Math.max(from, open) < untilMs + BKK_OFFSET_MS;
-}
-
-/** One sentence shared by the email and the pay page. */
-export function paymentDeadlineText(startsAtEpoch: number, meetingType: string, approvedAtMs = Date.now(), isCash = false): string {
-  const { dateText, timeText, capped, overdue } = computePaymentDeadline(startsAtEpoch, approvedAtMs, meetingType, isCash);
-  if (overdue) {
-    // Cash is only taken 08:30–16:30: with no such time left before the start, the date would be unmeetable.
-    if (isCash && !counterOpensBefore(approvedAtMs, startsAtEpoch * 1000)) {
-      return `กรุณาติดต่อ${TERMS_CONTACT} เพื่อนัดชำระก่อนเริ่มใช้งาน`;
-    }
-    return `ชำระก่อนเริ่มใช้งาน (${dateText} เวลา ${timeText})`;
-  }
-  const bkkDay = (ms: number) => Math.floor((ms + BKK_OFFSET_MS) / 86400000);
-  const rule =
-    meetingType === "internal"
-      ? bkkDay(approvedAtMs) > bkkDay(startsAtEpoch * 1000) ? "ภายใน 3 วันหลังการอนุมัติ" : "ภายใน 3 วันตั้งแต่วันเริ่มใช้อาคาร"
-      : capped ? "ก่อนวันใช้งาน" : "ภายใน 3 วันทำการหลังการอนุมัติ";
-  return `${rule} (ครบกำหนดวันที่ ${dateText} เวลา ${timeText})`;
-}
-
-function formatPaymentTerms(
-  startsAtEpoch: number,
-  hasDeposit: boolean,
-  meetingType: string,
-  isCash: boolean
-): { html: string; text: string } {
-  const title = hasDeposit ? "เงื่อนไขการชำระเงินมัดจำ" : "เงื่อนไขการชำระเงิน";
-  const bullets = [
-    `กำหนดชำระ: ${paymentDeadlineText(startsAtEpoch, meetingType, Date.now(), isCash)}`,
-    isCash
-      ? `ช่องทาง: ${CASH_PAYMENT_INFO}`
-      : `การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง${meetingType === "internal" ? "" : " เพื่อยืนยันสิทธิ์การใช้ห้อง"}`,
-    meetingType === "internal"
-      ? "หากไม่ชำระตามกำหนด ทางศูนย์ฯ จะติดตามทวงถามการชำระเงิน"
-      : "กรณียกเลิก: หากไม่ชำระตามกำหนด ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น",
-  ];
-  const html = `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font-size:13px;color:#7c2d12;">
-    <div style="font-weight:bold;margin-bottom:6px;">${escHtml(title)}</div>
-    <ul style="margin:0;padding-left:18px;line-height:1.6;">
-      ${bullets.map((line) => `<li>${escHtml(line)}</li>`).join("")}
-    </ul>
-  </div>`;
-  const text = `${title}:\n${bullets.map((line) => `• ${line}`).join("\n")}`;
-  return { html, text };
-}
-
-export function formatBankHtml(bank: PaymentBankInfo): string {
-  const qrUrl = bank.qr_code_url && isValidMeetingUrl(bank.qr_code_url) ? bank.qr_code_url : "";
-  if (!bank.bank_name && !bank.account_number && !bank.account_name && !qrUrl) return "";
-  return `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;">
-    <div style="font-weight:bold;color:#582c83;margin-bottom:6px;">ข้อมูลบัญชีสำหรับโอนชำระเงิน</div>
-    ${bank.bank_name ? `<div>ธนาคาร: <strong>${escHtml(bank.bank_name)}</strong></div>` : ""}
-    ${bank.account_name ? `<div>ชื่อบัญชี: <strong>${escHtml(bank.account_name)}</strong></div>` : ""}
-    ${bank.account_number ? `<div>เลขที่บัญชี: <strong style="font-family:monospace;font-size:15px;">${escHtml(bank.account_number)}</strong></div>` : ""}
-    ${bank.note ? `<div style="margin-top:4px;font-size:12px;color:#595963;">${escHtml(bank.note)}</div>` : ""}
-    ${
-      qrUrl
-        ? `<div style="margin-top:12px;text-align:center;">
-      <div style="display:inline-block;background:#ffffff;padding:12px;border-radius:12px;border:1px solid #e4e2ea;">
-        <img src="${escHtml(qrUrl)}" alt="QR Code สำหรับโอนชำระเงิน" width="200" style="display:block;width:200px;max-width:100%;height:auto;border-radius:8px;" />
-      </div>
-      <div style="margin-top:6px;font-size:12px;color:#595963;">สแกน QR Code เพื่อโอนชำระเงิน</div>
-      <div style="margin-top:4px;">
-        <a href="${escHtml(qrUrl)}" target="_blank" rel="noopener noreferrer" style="color:#582c83;font-size:12px;font-weight:bold;text-decoration:underline;">เปิดดูภาพ QR Code</a>
-      </div>
-    </div>`
-        : ""
-    }
-  </div>`;
-}
-
-export function formatBankText(bank: PaymentBankInfo): string {
-  const qrUrl = bank.qr_code_url && isValidMeetingUrl(bank.qr_code_url) ? bank.qr_code_url : "";
-  if (!bank.bank_name && !bank.account_number && !bank.account_name && !qrUrl) return "";
-  const lines = ["ข้อมูลบัญชีสำหรับโอนชำระเงิน:"];
-  if (bank.bank_name) lines.push(`ธนาคาร: ${bank.bank_name}`);
-  if (bank.account_name) lines.push(`ชื่อบัญชี: ${bank.account_name}`);
-  if (bank.account_number) lines.push(`เลขที่บัญชี: ${bank.account_number}`);
-  if (bank.note) lines.push(`หมายเหตุ: ${bank.note}`);
-  if (qrUrl) lines.push(`QR Code สำหรับโอนเงิน: ${qrUrl}`);
-  return `\n${lines.join("\n")}`;
 }
 
 function parseEquipmentSummary(raw: string | null | undefined): { summary: string | null; notes: string | null } {
@@ -347,6 +178,7 @@ function renderFoodTableBlock(
 }
 
 /** Email Round 1: Sent immediately after booking submission with full booking summary & status lookup link. */
+/** The one email a booker gets: sent when the booking is made (approved at once). */
 export async function sendBookingReceivedEmail(
   db: D1Database,
   leadBookingId: string,
@@ -377,8 +209,7 @@ export async function sendBookingReceivedEmail(
     const foodTotal = groupFoodTotal(b);
     const totalDue = bookingGrandTotal(b);
     const deposit = b.deposit_thb ?? 0;
-    // Chosen method, only when there is money to pay
-    const payMethod = totalDue > 0 || deposit > 0 ? (b.payment_method === "cash" ? "เงินสด" : "โอนเงิน") : null;
+    const contactText = totalDue > 0 || deposit > 0 ? `กรุณาติดต่อชำระเงินกับ${PAYMENT_CONTACT}` : "";
     const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
 
     const setupTime = formatSetupTime(b);
@@ -440,11 +271,7 @@ export async function sendBookingReceivedEmail(
         ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13px;color:#92400e;">
             เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong>${days > 1 ? " (ครั้งเดียว)" : ""}
           </div>`
-        : b.meeting_type === "internal"
-          ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;font-size:13px;color:#065f46;">
-              <strong>สิทธิ์การใช้งานภายในองค์กร:</strong> ยกเว้นเงินมัดจำ (0 บาท)
-            </div>`
-          : "";
+        : "";
 
     // 4. Food & Beverage table(s)
     let foodHtml = "";
@@ -491,7 +318,7 @@ export async function sendBookingReceivedEmail(
 
     const bodyHtml = `
       <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
-      <p>ระบบได้รับคำขอจองห้องประชุมของท่านเรียบร้อยแล้ว ขณะนี้อยู่ระหว่างรอผู้ดูแลระบบตรวจสอบและอนุมัติ</p>
+      <p>การจองห้องประชุมของท่านได้รับการ <strong style="color:#047857;">อนุมัติ</strong> เรียบร้อยแล้ว</p>
 
       <div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #e4e2ea;">
         <div style="font-weight:bold;color:#582c83;margin-bottom:6px;">ข้อมูลกิจกรรมและผู้ประสานงาน</div>
@@ -520,7 +347,7 @@ export async function sendBookingReceivedEmail(
           </tr>
         </table>
         ${depositBannerHtml}
-        ${payMethod ? `<div style="margin-top:10px;font-size:13px;">ช่องทางชำระเงินที่เลือก: <strong>${payMethod}</strong></div>` : ""}
+        ${contactText ? `<div style="margin-top:10px;font-size:13px;font-weight:bold;color:#582c83;">${escHtml(contactText)}</div>` : ""}
       </div>
 
       ${
@@ -538,10 +365,10 @@ export async function sendBookingReceivedEmail(
         <a href="${escHtml(statusUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">ตรวจสอบสถานะการจอง</a>
       </div>`;
 
-    const subject = `${sample ? "[ทดสอบ] " : ""}[ระบบจองห้องประชุม] ยืนยันรับคำขอจอง ${b.booking_code} - ${b.activity_name}`;
+    const subject = `${sample ? "[ทดสอบ] " : ""}[ระบบจองห้องประชุม] ยืนยันการจอง ${b.booking_code} - ${b.activity_name}`;
     const textLines = [
       `เรียน คุณ${b.coordinator_name}`,
-      `ระบบได้รับคำขอจองห้องประชุมรหัส ${b.booking_code} เรียบร้อยแล้ว`,
+      `การจองห้องประชุมรหัส ${b.booking_code} ได้รับการอนุมัติเรียบร้อยแล้ว`,
       ``,
       `[ข้อมูลกิจกรรมและผู้ประสานงาน]`,
       `รหัสการจอง: ${b.booking_code}`,
@@ -570,10 +397,8 @@ export async function sendBookingReceivedEmail(
       `ยอดรวมทั้งสิ้น (รวม VAT): ${totalDue.toLocaleString()} บาท`,
       ...(deposit > 0
         ? [`เงินมัดจำการจองห้อง: ${deposit.toLocaleString()} บาท${days > 1 ? " (ครั้งเดียว)" : ""}`]
-        : b.meeting_type === "internal"
-          ? [`สิทธิ์การใช้งานภายในองค์กร: ยกเว้นเงินมัดจำ (0 บาท)`]
-          : []),
-      ...(payMethod ? [`ช่องทางชำระเงินที่เลือก: ${payMethod}`] : []),
+        : []),
+      ...(contactText ? [contactText] : []),
       ...(foodText ? [``, `[รายละเอียดอาหารและเครื่องดื่มที่เลือก]`, foodText] : []),
       ...(b.invoice_requested
         ? [
@@ -591,162 +416,12 @@ export async function sendBookingReceivedEmail(
     return await sendEmailViaGasBridge({
       to,
       subject,
-      htmlBody: renderEmailShell("ยืนยันรับคำขอจองห้องประชุม", `รหัส ${b.booking_code} • รออนุมัติ`, bodyHtml),
+      htmlBody: renderEmailShell("ยืนยันการจองห้องประชุม", `รหัส ${b.booking_code} • อนุมัติแล้ว`, bodyHtml),
       textBody: textLines.join("\n"),
     });
   } catch (err) {
-    console.error("Non-blocking Round 1 email failed:", err);
-    return { ok: false, error: "ส่งอีเมลรอบที่ 1 ไม่สำเร็จ" };
+    console.error("Non-blocking booking email failed:", err);
+    return { ok: false, error: "ส่งอีเมลยืนยันการจองไม่สำเร็จ" };
   }
 }
 
-/**
- * Email Round 2: Sent when admin approves a booking.
- * - totalDue > 0: includes payment summary, bank details, invoice status, and `/pay?token=...` link to upload slip & request/confirm receipt.
- * - totalDue === 0 (e.g. free internal meeting with no catering): clean approval confirmation without slip upload CTA.
- */
-export async function sendBookingApprovedEmail(
-  db: D1Database,
-  leadBookingId: string,
-  origin?: string,
-  /** Made-up booking for the admin sample button: sent even while auto email is off, nothing read or written. */
-  sample?: EmailBookingRow
-): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
-  try {
-    const provider = await getActiveEmailProvider();
-    if (!provider) return { ok: false, skipped: true };
-
-    const settings = await getEmailAndPaymentSettings(db);
-    if (!sample && !settings.email_notify_enabled) return { ok: false, skipped: true };
-
-    const b = sample ?? (await fetchBookingForEmail(db, leadBookingId));
-    const to = b?.coordinator_email?.trim();
-    if (!b || !to) return { ok: false, skipped: true };
-
-    const baseUrl = origin && origin.startsWith("https://") ? origin : SITE_URL;
-    const roomName = ROOM_NAMES[b.room_id] || b.room_id;
-    const sched = formatBookingSchedule(b);
-    const schedule = `${sched.dateStr} (${sched.timeStr})`;
-    const totalDue = bookingGrandTotal(b);
-    const deposit = b.deposit_thb ?? 0;
-    const hasPaymentDue = totalDue > 0 || deposit > 0;
-
-    let payBlock = "";
-    let payTextLine = "";
-    if (hasPaymentDue) {
-      const token = sample ? "sample" : await ensurePaymentToken(db, leadBookingId);
-      const payUrl = `${baseUrl}/pay?token=${encodeURIComponent(token)}`;
-      const invoiceInfo = b.invoice_requested
-        ? `<div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;">
-             <strong>ข้อมูลออกใบเสร็จรับเงินที่ระบุไว้:</strong><br/>
-             ${escHtml(b.invoice_name)}${b.invoice_branch ? ` (${escHtml(b.invoice_branch)})` : ""}<br/>
-             เลขผู้เสียภาษี: ${escHtml(b.invoice_tax_id)}${b.invoice_address ? `<br/>ที่อยู่: ${escHtml(b.invoice_address)}` : ""}
-           </div>`
-        : `<div style="margin-top:12px;font-size:12px;color:#595963;">หากต้องการใบเสร็จรับเงินในนามหน่วยงาน สามารถกรอกรายละเอียดเพิ่มได้${b.payment_method === "cash" ? "ที่ปุ่มด้านล่าง" : "ในหน้าแนบสลิป"}</div>`;
-
-      const isCash = b.payment_method === "cash";
-      const terms = formatPaymentTerms(b.starts_at, deposit > 0, b.meeting_type, isCash);
-      const payCta = isCash ? "แจ้งข้อมูลใบเสร็จ" : "แนบสลิปโอนเงิน / แจ้งข้อมูลใบเสร็จ";
-      payBlock = `
-        <div style="margin:16px 0;padding:16px;border-radius:12px;background:#fffbeb;border:1px solid #fde68a;">
-          <div style="font-weight:bold;color:#92400e;margin-bottom:6px;">ขั้นตอนยืนยันการชำระเงิน</div>
-          <div>ยอดค่าห้องและอาหารรวม: <strong>${totalDue.toLocaleString()} บาท</strong></div>
-          ${deposit > 0 ? `<div>เงินมัดจำการจองห้อง: <strong>${deposit.toLocaleString()} บาท</strong></div>` : ""}
-        </div>
-        ${isCash ? `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#faf8fd;border:1px solid #d8c7eb;"><div style="font-weight:bold;color:#582c83;">ช่องทางชำระเงิน: เงินสด</div><div>${escHtml(CASH_PAYMENT_INFO)}</div></div>` : `<div style="margin-top:16px;font-weight:bold;color:#582c83;">ช่องทางชำระเงิน: โอนเงิน</div>${formatBankHtml(settings.bank_info)}`}
-        ${terms.html}
-        ${invoiceInfo}
-        <div style="margin-top:20px;text-align:center;">
-          <a href="${escHtml(payUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">${payCta}</a>
-        </div>`;
-      const bankTextLine = isCash ? `\nช่องทางชำระเงิน: เงินสด — ${CASH_PAYMENT_INFO}` : `\nช่องทางชำระเงิน: โอนเงิน${formatBankText(settings.bank_info)}`;
-      const invoiceText = b.invoice_requested
-        ? `\nข้อมูลออกใบเสร็จรับเงิน: ${b.invoice_name || ""}${b.invoice_branch ? ` (${b.invoice_branch})` : ""}\nเลขผู้เสียภาษี: ${b.invoice_tax_id || ""}${b.invoice_address ? `\nที่อยู่: ${b.invoice_address}` : ""}`
-        : "";
-      payTextLine = `\nยอดรวม: ${totalDue.toLocaleString()} บาท${deposit > 0 ? ` (เงินมัดจำ ${deposit.toLocaleString()} บาท)` : ""}${bankTextLine}\n${terms.text}${invoiceText}\n${payCta}ได้ที่: ${payUrl}`;
-    } else {
-      payBlock = `
-        <div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">
-          <strong>สิทธิ์การใช้งานภายในองค์กร:</strong> ได้รับการอนุมัติเรียบร้อยแล้ว (ไม่มีค่าใช้จ่าย ไม่ต้องแนบสลิปโอนเงิน)
-        </div>`;
-    }
-
-    const audienceText = formatFoodAudience(b);
-    const bodyHtml = `
-      <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
-      <p>คำขอจองห้องประชุมรหัส <strong>${escHtml(b.booking_code)}</strong> ของท่านได้รับการ <strong style="color:#047857;">อนุมัติ</strong> เรียบร้อยแล้ว</p>
-      <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;">
-        <tr><td style="padding:6px 0;color:#595963;width:130px;">กิจกรรม</td><td style="padding:6px 0;font-weight:bold;">${escHtml(b.activity_name)}</td></tr>
-        <tr><td style="padding:6px 0;color:#595963;border-top:1px solid #f0eef5;">ห้องประชุม</td><td style="padding:6px 0;border-top:1px solid #f0eef5;">${escHtml(roomName)}</td></tr>
-        <tr><td style="padding:6px 0;color:#595963;border-top:1px solid #f0eef5;">วันและเวลา</td><td style="padding:6px 0;border-top:1px solid #f0eef5;">${escHtml(schedule)}</td></tr>
-        ${audienceText ? `<tr><td style="padding:6px 0;color:#595963;border-top:1px solid #f0eef5;">จัดอาหารให้</td><td style="padding:6px 0;border-top:1px solid #f0eef5;">${escHtml(audienceText)}</td></tr>` : ""}
-      </table>
-      ${payBlock}`;
-
-    const subject = hasPaymentDue
-      ? `[อนุมัติแล้ว] ${b.payment_method === "cash" ? "แจ้งชำระเงินสด" : "แจ้งชำระเงินและแนบสลิป"} ${b.booking_code} - ${b.activity_name}`
-      : `[อนุมัติแล้ว] ยืนยันการจองห้องประชุม ${b.booking_code} - ${b.activity_name}`;
-
-    const textBody = `เรียน คุณ${b.coordinator_name}\nคำขอจองห้องประชุม ${b.booking_code} (${b.activity_name}) ได้รับการอนุมัติแล้ว\nห้อง: ${roomName}\nวันเวลา: ${schedule}${audienceText ? `\nจัดอาหารให้: ${audienceText}` : ""}${payTextLine}`;
-
-    return await sendEmailViaGasBridge({
-      to,
-      subject: sample ? `[ทดสอบ] ${subject}` : subject,
-      htmlBody: renderEmailShell("คำขอจองห้องประชุมได้รับการอนุมัติ", `รหัส ${b.booking_code} • อนุมัติแล้ว`, bodyHtml),
-      textBody,
-    });
-  } catch (err) {
-    console.error("Non-blocking Round 2 email failed:", err);
-    return { ok: false, error: "ส่งอีเมลรอบที่ 2 ไม่สำเร็จ" };
-  }
-}
-
-/** Sent once when an admin confirms the money (transfer or cash). */
-export async function sendPaymentVerifiedEmail(
-  db: D1Database,
-  leadBookingId: string,
-  origin?: string
-): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
-  try {
-    if (!(await getActiveEmailProvider())) return { ok: false, skipped: true };
-    const settings = await getEmailAndPaymentSettings(db);
-    if (!settings.email_notify_enabled) return { ok: false, skipped: true };
-
-    const b = await fetchBookingForEmail(db, leadBookingId);
-    const to = b?.coordinator_email?.trim();
-    if (!b || !to) return { ok: false, skipped: true };
-
-    const total = bookingGrandTotal(b);
-    const deposit = b.deposit_thb ?? 0;
-    const balance = Math.max(total - deposit, 0); // the deposit is part of the total
-    const headline = deposit > 0 ? "ได้รับเงินมัดจำแล้ว การจองสมบูรณ์" : "ได้รับชำระเงินแล้ว การจองสมบูรณ์";
-    const rows: [string, string][] = [
-      ["กิจกรรม", b.activity_name],
-      ["ห้องประชุม", ROOM_NAMES[b.room_id] || b.room_id],
-      ["ยอดรวม", `${total.toLocaleString()} บาท`],
-      ...(deposit > 0 ? ([["เงินมัดจำที่ได้รับ", `${deposit.toLocaleString()} บาท`]] as [string, string][]) : []),
-      ...(deposit > 0 && balance > 0 ? ([["ยอดคงเหลือ", `${balance.toLocaleString()} บาท`]] as [string, string][]) : []),
-      ["ช่องทางชำระเงิน", b.payment_method === "cash" ? "เงินสด" : "โอนเงิน"],
-    ];
-    const baseUrl = origin && origin.startsWith("https://") ? origin : SITE_URL;
-    const statusUrl = `${baseUrl}/status?code=${encodeURIComponent(b.booking_code)}`;
-
-    const bodyHtml = `
-      <p>เรียน คุณ${escHtml(b.coordinator_name)}</p>
-      <p><strong style="color:#047857;">${escHtml(headline)}</strong> (รหัส ${escHtml(b.booking_code)})</p>
-      ${rows.map(([k, v]) => `<div>${escHtml(k)}: <strong>${escHtml(v)}</strong></div>`).join("")}
-      <div style="margin-top:20px;text-align:center;">
-        <a href="${escHtml(statusUrl)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#582c83;color:#ffffff;text-decoration:none;font-weight:bold;">ตรวจสอบสถานะการจอง</a>
-      </div>`;
-
-    return await sendEmailViaGasBridge({
-      to,
-      subject: `[ยืนยันรับเงินแล้ว] ${b.booking_code} - ${b.activity_name}`,
-      htmlBody: renderEmailShell("ยืนยันการรับชำระเงิน", `รหัส ${b.booking_code}`, bodyHtml),
-      textBody: [`เรียน คุณ${b.coordinator_name}`, `${headline} (รหัส ${b.booking_code})`, ...rows.map(([k, v]) => `${k}: ${v}`), `เช็กสถานะ: ${statusUrl}`].join("\n"),
-    });
-  } catch (err) {
-    console.error("Non-blocking payment verified email failed:", err);
-    return { ok: false, error: "ส่งอีเมลยืนยันรับเงินไม่สำเร็จ" };
-  }
-}

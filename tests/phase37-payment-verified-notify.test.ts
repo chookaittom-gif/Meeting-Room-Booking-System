@@ -52,12 +52,11 @@ describe('Phase 37: notices when an admin confirms payment', () => {
     return { sent, confirm, cookie, db, id: booking.id };
   }
 
-  it.each(['cash', 'transfer'] as const)('%s with deposit: email and LINE, only once', async (method) => {
+  it.each(['cash', 'transfer'] as const)('%s with deposit: LINE only (no second email), once', async (method) => {
     const { sent, confirm, db, id } = await setup(method, 20000);
     expect((await confirm()).status).toBe(200);
     const all = sent.join('\n');
-    expect(sent.filter((b) => b.includes('send_email'))).toHaveLength(1);
-    expect(all).toContain('ได้รับเงินมัดจำแล้ว การจองสมบูรณ์');
+    expect(sent.filter((b) => b.includes('send_email'))).toHaveLength(0);
     expect(all).toContain('ได้รับมัดจำแล้ว');
     expect(all).toContain('ยอดคงเหลือ: 15,000 บาท');
     expect(all).not.toContain('รอรับเงินสด');
@@ -72,7 +71,7 @@ describe('Phase 37: notices when an admin confirms payment', () => {
     const { sent, confirm } = await setup('transfer', 0);
     await confirm();
     const all = sent.join('\n');
-    expect(all).toContain('ได้รับชำระเงินแล้ว');
+    expect(all).toContain('ยืนยันรับชำระเงินแล้ว');
     expect(all).not.toContain('มัดจำ');
     expect(all).not.toContain('ยอดคงเหลือ');
   });

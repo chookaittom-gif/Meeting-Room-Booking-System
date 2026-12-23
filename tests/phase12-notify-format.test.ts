@@ -199,7 +199,7 @@ describe('Phase 12: multi-day / overtime notification text', () => {
   it('12.42 internal meeting: no room fee line, total stays food only', () => {
     const b = base({ meeting_type: 'internal', room_fee_thb: 0, deposit_thb: 0 });
     for (const text of [approvedText(b), JSON.stringify(buildLineFlexMessage(b))]) {
-      expect(text).toContain('฿1,500 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)');
+      expect(text).toContain('฿1,500 (รวม VAT)');
       expect(text).not.toContain('ค่าห้อง 1 วัน');
     }
   });

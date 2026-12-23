@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { createMemoryD1Database, applyAllMigrations } from "./sqlite-d1-adapter";
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from "./sqlite-d1-adapter";
 import { setTestDatabase } from "../lib/db";
 import { GET } from "../app/api/calendar/route";
 import { GET as GET_ADMIN_BOOKINGS } from "../app/api/admin/bookings/route";
@@ -45,6 +45,7 @@ describe("Phase 33: Calendar Workspace API & Helper Tests", () => {
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
   });
 

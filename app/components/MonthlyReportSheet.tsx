@@ -41,7 +41,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
   const approvedBookings = report.approved_bookings || [];
   const hasApprovedBookings = approvedBookings.length > 0;
   const internalCount = report.purposes?.find((p) => p.meeting_type === "internal")?.count ?? 0;
-  const paidBookings = approvedBookings.filter((b) => b.meeting_type !== "internal");
+  const paidBookings = approvedBookings; // internal units are charged like external ones
   const fullDayPaidDays = paidBookings.filter((b) => resolveRoomRateTier(b.ends_at - b.starts_at) === "full_day").length;
   const halfDayPaidDays = paidBookings.filter((b) => resolveRoomRateTier(b.ends_at - b.starts_at) === "half_day").length;
 
@@ -229,7 +229,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                       {[
                         fullDayPaidDays > 0 ? `เต็มวัน ${fullDayPaidDays} วัน` : null,
                         halfDayPaidDays > 0 ? `ครึ่งวัน ${halfDayPaidDays} วัน` : null,
-                        internalCount > 0 ? `ภายในองค์กร ${internalCount} ครั้ง — ยกเว้นค่าใช้จ่าย` : null,
+                        internalCount > 0 ? `ภายในองค์กร ${internalCount} ครั้ง` : null,
                       ].filter(Boolean).join(" · ")}
                       {")"}
                     </>
@@ -308,7 +308,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           </h2>
           <ul className="space-y-0.5" style={{ paddingLeft: "1.4em", listStyle: "disc" }}>
             <li>
-              รอการอนุมัติ: {fmt(report.pending_count ?? 0)} ครั้ง · ไม่อนุมัติ: {fmt(report.rejected_count ?? 0)} ครั้ง · ยกเลิก: {fmt(report.cancelled_count)} ครั้ง
+              ยกเลิกการจอง: {fmt(report.cancelled_count)} ครั้ง
             </li>
           </ul>
         </section>
@@ -377,9 +377,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
             <tbody>
               {approvedBookings.map((b, idx) => {
                 const isHalfDay = resolveRoomRateTier(b.ends_at - b.starts_at) === "half_day";
-                const tierLabel = b.meeting_type === "internal"
-                  ? `${isHalfDay ? "ครึ่งวัน ≤ 4 ชม." : "เต็มวัน"} · ภายใน`
-                  : (isHalfDay ? "ครึ่งวัน (≤ 4 ชม.)" : "เต็มวัน");
+                const tierLabel = (isHalfDay ? "ครึ่งวัน (≤ 4 ชม.)" : "เต็มวัน") + (b.meeting_type === "internal" ? " · ภายใน" : "");
                 return (
                 <tr key={b.id || idx}>
                   <td style={{ ...annexTdStyle, textAlign: "center" }}>{idx + 1}</td>

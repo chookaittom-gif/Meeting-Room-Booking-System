@@ -13,8 +13,8 @@ const BookingDetailModal = dynamic(() => import("@/app/components/BookingDetailM
 const STATUS_BADGE: Record<BookingStatus, { label: string; cls: string }> = {
   pending: { label: "รอการอนุมัติ", cls: "bg-amber-50 text-amber-900 border-amber-300" },
   approved: { label: "อนุมัติแล้ว", cls: "bg-emerald-50 text-emerald-900 border-emerald-300" },
-  rejected: { label: "ไม่อนุมัติ", cls: "bg-rose-50 text-rose-900 border-rose-300" },
-  cancelled: { label: "ยกเลิก", cls: "bg-gray-100 text-gray-700 border-gray-300" },
+  rejected: { label: "ยกเลิกการจอง", cls: "bg-rose-50 text-rose-900 border-rose-300" },
+  cancelled: { label: "ยกเลิกการจอง", cls: "bg-gray-100 text-gray-700 border-gray-300" },
 };
 
 export interface CalendarEventSummary {

@@ -5,8 +5,8 @@ import { bookingGrandTotal, formatCateringText } from "@/lib/line-service";
 const STATUS_LABELS: Record<string, string> = {
   pending: "รอการอนุมัติ",
   approved: "อนุมัติแล้ว",
-  rejected: "ไม่อนุมัติ",
-  cancelled: "ยกเลิก",
+  rejected: "ยกเลิกการจอง",
+  cancelled: "ยกเลิกการจอง",
 };
 
 const HEADERS = [

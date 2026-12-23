@@ -11,8 +11,8 @@ import { Calendar as CalendarIcon, List, Filter, ChevronLeft, ChevronRight, X, C
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500" },
   approved: { label: "อนุมัติแล้ว", bg: "bg-emerald-50", text: "text-emerald-900", border: "border-emerald-300", dot: "bg-emerald-500" },
-  rejected: { label: "ไม่อนุมัติ", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500" },
-  cancelled: { label: "ยกเลิก", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400" },
+  rejected: { label: "ยกเลิกการจอง", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500" },
+  cancelled: { label: "ยกเลิกการจอง", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400" },
 };
 
 const ROOM_FILTER_OPTIONS = [
@@ -26,12 +26,9 @@ const ROOM_FILTER_OPTIONS = [
 ] as const;
 
 const STATUS_FILTER_OPTIONS = [
-  { id: "active", label: "อนุมัติ / รออนุมัติ", active: "bg-[#582c83]", dot: "" },
+  { id: "active", label: "อนุมัติแล้ว", active: "bg-[#582c83]", dot: "" },
   { id: "all", label: "ทุกสถานะ", active: "", dot: "" },
-  { id: "pending", label: "รอการอนุมัติ", active: "bg-amber-500", dot: "bg-amber-500" },
-  { id: "approved", label: "อนุมัติแล้ว", active: "bg-emerald-600", dot: "bg-emerald-500" },
-  { id: "rejected", label: "ไม่อนุมัติ", active: "bg-rose-600", dot: "bg-rose-500" },
-  { id: "cancelled", label: "ยกเลิก", active: "bg-gray-500", dot: "bg-gray-400" },
+  { id: "cancelled", label: "ยกเลิกการจอง", active: "bg-gray-500", dot: "bg-gray-400" },
 ] as const;
 
 function formatThaiDate(epochSec: number): string {

@@ -11,7 +11,7 @@ import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, B
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FOOD_AUDIENCE_LABELS, CASH_PAYMENT_INFO } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FOOD_AUDIENCE_LABELS } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -285,7 +285,7 @@ function BookingWizardContent() {
               <span>
                 <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</span>
                 <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
-                  สำหรับบุคลากรและหน่วยงานภายใน (ยกเว้นค่าห้องและเงินมัดจำ)
+                  สำหรับบุคลากรและหน่วยงานภายใน (อัตราค่าบริการเดียวกับภายนอก)
                 </span>
               </span>
             </button>
@@ -330,7 +330,7 @@ function BookingWizardContent() {
   const bookingDays = formData.multi_day ? countBookingDays(formData.booking_date, formData.end_date) : 1;
   const isOvertime = isOvertimeRange(formData.start_time, formData.end_time);
   const isInternal = formData.meeting_type === "internal";
-  const wantsInvoice = false; // invoice details are collected on /pay after approval
+  const wantsInvoice = false; // invoice details are given to staff when paying
   const holdStartTime = formData.setup_time || formData.start_time; // the room is held from setup time
   // Epoch the room is held from for a given event day (setup may be 1-2 calendar days earlier)
   const holdStartEpoch = (eventDate: string) =>
@@ -938,7 +938,6 @@ function BookingWizardContent() {
         : null,
       setup_starts_at: formData.setup_time ? holdStartEpoch(formData.booking_date) : null,
       extra_details: buildExtraDetails(),
-      payment_method: formData.payment_method ?? "transfer",
       accept_terms: formData.accept_terms && formData.accept_pdpa,
     };
 
@@ -1046,7 +1045,7 @@ function BookingWizardContent() {
           </ul>
           {clash.conflicts.length > 3 && <p className="pl-8">และอีก {clash.conflicts.length - 3} ช่วง</p>}
           {clash.conflicts.some((c) => c.status === "pending") && (
-            <p className="pl-8 text-xs">ช่วงที่รออนุมัติอาจว่างหากคำขอถูกปฏิเสธ</p>
+            <p className="pl-8 text-xs">ช่วงที่รออนุมัติอาจว่างหากรายการถูกยกเลิก</p>
           )}
           {(clash.slots.length > 0 || clash.otherRoomId) && (
             <div className="pl-8 space-y-2">
@@ -1131,7 +1130,7 @@ function BookingWizardContent() {
                 </p>
                 <p className="text-xs text-[#595963] mt-0.5">
                   {isInternal
-                    ? "สำหรับบุคลากรภายใน (ยกเว้นค่าห้องและเงินมัดจำ)"
+                    ? "สำหรับบุคลากรภายใน (อัตราค่าบริการเดียวกับภายนอก)"
                     : "คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)"}
                 </p>
               </div>
@@ -1242,7 +1241,7 @@ function BookingWizardContent() {
                   className={INPUT_CLS}
                 />
                 <p className="text-xs text-[#595963]">
-                  ใช้สำหรับรับอีเมลยืนยันรายละเอียดการจองและแจ้งผลการอนุมัติ
+                  ใช้สำหรับรับอีเมลยืนยันรายละเอียดการจอง
                 </p>
               </div>
 
@@ -1307,7 +1306,7 @@ function BookingWizardContent() {
                       aria-label="ลักษณะการประชุม"
                       className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#f7f5fa] text-[#595963] text-sm touch-target font-medium cursor-not-allowed"
                     >
-                      <option value="internal">ประชุมภายในองค์กร (ยกเว้นค่าห้อง)</option>
+                      <option value="internal">ประชุมภายในองค์กร</option>
                     </select>
                   ) : (
                     <select
@@ -1365,25 +1364,10 @@ function BookingWizardContent() {
                       {roomName} • {roomFeeInfo?.categoryLabel}
                     </span>
                   </div>
-                  {!isInternal && (
-                    <span className="text-xs text-[#595963] font-medium">
-                      คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})
-                    </span>
-                  )}
+                  <span className="text-xs text-[#595963] font-medium">
+                    คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})
+                  </span>
                 </div>
-                {formData.meeting_type === "internal" ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                    <div className="space-y-0.5">
-                      <span className="text-xs text-emerald-800 font-medium">สิทธิ์การใช้งานภายในองค์กร:</span>
-                      <p className="text-lg font-black text-emerald-700">
-                        ไม่มีค่าใช้จ่าย <span className="text-xs font-semibold text-emerald-600">(ฟรีค่าห้องและเงินมัดจำ)</span>
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      ได้รับการยกเว้นค่าธรรมเนียม
-                    </span>
-                  </div>
-                ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div className="space-y-1">
                       <span className="text-xs text-[#595963] font-medium">
@@ -1404,7 +1388,6 @@ function BookingWizardContent() {
                       <p className="text-xs text-[#6b6b75] font-normal">*วางเงินมัดจำเพื่อยืนยันสิทธิ์การใช้งาน (คิดครั้งเดียว แม้จองหลายวัน)</p>
                     </div>
                   </div>
-                )}
               </div>
 
               <div className="space-y-1.5">
@@ -1493,7 +1476,7 @@ function BookingWizardContent() {
                 {formData.multi_day && bookingDays >= 1 && bookingDays <= MAX_BOOKING_DAYS && (
                   <div className="rounded-2xl border border-[#582c83]/25 bg-[#f5f0fa] px-4 py-3 space-y-1.5">
                     <p className="text-sm font-black text-[#582c83]">
-                      จอง {bookingDays} วันต่อเนื่อง{!isInternal ? ` (${isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})` : ""}
+                      จอง {bookingDays} วันต่อเนื่อง ({isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})
                     </p>
                     {roomDailyFee > 0 ? (
                       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs sm:text-sm text-[#1e1e24]">
@@ -1503,7 +1486,7 @@ function BookingWizardContent() {
                         <dd className="text-right font-bold text-amber-800">{roomDeposit.toLocaleString()} บาท</dd>
                       </dl>
                     ) : (
-                      <p className="text-xs sm:text-sm text-[#1e1e24]">ได้รับการยกเว้นค่าห้องและเงินมัดจำ</p>
+                      <p className="text-xs sm:text-sm text-[#1e1e24]">ไม่มีค่าห้องและเงินมัดจำ</p>
                     )}
                   </div>
                 )}
@@ -1582,7 +1565,7 @@ function BookingWizardContent() {
                 </div>
                 </>)}
                 <p className="col-span-2 text-xs text-[#582c83] font-semibold">
-                  เปิดให้บริการทุกวัน 08:30 – 16:30 น.{!isInternal && <> • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span></>} (พิมพ์เวลา เช่น 09:15 หรือ 14:30)
+                  เปิดให้บริการทุกวัน 08:30 – 16:30 น. • คิดค่าห้อง: <span className="underline">{rateTierLabel}</span> (พิมพ์เวลา เช่น 09:15 หรือ 14:30)
                 </p>
                 {liveClash && (
                   <p className="col-span-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-semibold" role="alert">
@@ -1591,7 +1574,7 @@ function BookingWizardContent() {
                 )}
                 {isOvertime && (
                   <p className="col-span-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 font-semibold">
-                    ⚠️ เวลาที่เลือกอยู่นอกเวลาทำการปกติ (08:30 – 16:30 น.) เจ้าหน้าที่จะพิจารณาตอนอนุมัติ
+                    ⚠️ เวลาที่เลือกอยู่นอกเวลาทำการปกติ (08:30 – 16:30 น.) เจ้าหน้าที่อาจติดต่อกลับ
                   </p>
                 )}
                 <div className="col-span-2 space-y-1.5">
@@ -2415,7 +2398,7 @@ function BookingWizardContent() {
                 {formData.project_name.trim() && (
                   <p className="text-xs text-[#595963]">โครงการ: {formData.project_name}</p>
                 )}
-                <p className="text-xs text-[#595963]">ลักษณะงาน: {formData.meeting_type === "wedding" ? "จัดเลี้ยงและงานแต่งงาน" : formData.meeting_type === "internal" ? "หน่วยงานภายในมหาวิทยาลัย (ฟรี — อยู่ระหว่างการตรวจสอบ)" : "อบรมสัมมนาทั่วไป"}</p>
+                <p className="text-xs text-[#595963]">ลักษณะงาน: {formData.meeting_type === "wedding" ? "จัดเลี้ยงและงานแต่งงาน" : formData.meeting_type === "internal" ? "ประชุมภายในองค์กร" : "อบรมสัมมนาทั่วไป"}</p>
                 <p className="text-xs text-[#595963]">หน่วยงาน: <span className="font-semibold text-[#1e1e24]">{formData.organization_name}</span></p>
                 <p className="text-xs text-[#595963]">ผู้ประสานงาน: {formData.coordinator_name} (โทร {formData.coordinator_phone})</p>
                 {formData.coordinator_line_id && (
@@ -2500,16 +2483,14 @@ function BookingWizardContent() {
                 <div className="p-4 bg-[#faf7fd] border-b border-[#e6e2ea] space-y-2">
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#1e1e24]">
-                      ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel}{!isInternal ? ` • ${isHalfDay ? "ครึ่งวัน" : "เต็มวัน"}` : ""})
+                      ค่าบำรุงสถานที่/ค่าห้อง ({roomName} • {roomFeeInfo?.categoryLabel} • {isHalfDay ? "ครึ่งวัน" : "เต็มวัน"})
                     </span>
                     <span className="font-bold text-[#1e1e24]">
                       {bookingDays > 1 ? `${roomDailyFee.toLocaleString()} × ${bookingDays} วัน = ` : ""}
                       {(roomDailyFee * bookingDays).toLocaleString()} บาท
                     </span>
                   </div>
-                  {!isInternal && (
-                    <p className="text-xs text-[#6b6b75]">*อัตรานี้คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})</p>
-                  )}
+                  <p className="text-xs text-[#6b6b75]">*อัตรานี้คำนวณตามช่วงเวลาที่เลือก ({rateTierLabel})</p>
                   <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
                     <span className="text-[#595963]">
                       ค่าอาหารและเครื่องดื่ม ({perDay ? `รวม ${bookingDays} วัน • เมนูแยกรายวัน` : `${selectedItemsList.length} รายการ`})
@@ -2525,44 +2506,6 @@ function BookingWizardContent() {
                   </div>
                 </div>
 
-                {(grandTotalPrice > 0 || roomDeposit > 0) && (
-                  <fieldset className="p-4 border-t border-[#e6e2ea] space-y-2">
-                    <legend className="sr-only">ช่องทางชำระเงิน</legend>
-                    <p className="text-xs sm:text-sm font-bold text-[#582c83]" aria-hidden="true">ช่องทางชำระเงิน</p>
-                    <div className="flex flex-wrap gap-2">
-                      {([["transfer", "โอนเงิน"], ["cash", "เงินสด (ชำระด้วยตนเอง)"]] as const).map(([value, label]) => (
-                        <label key={value} className="min-h-[44px] inline-flex items-center gap-2 px-3 py-1 rounded-xl border border-[#e6e2ea] bg-white text-sm font-semibold cursor-pointer">
-                          <input
-                            type="radio"
-                            name="payment-method"
-                            checked={(formData.payment_method ?? "transfer") === value}
-                            onChange={() => updateFormData({ payment_method: value })}
-                          />
-                          <img src={`/images/pay-${value}.webp`} alt="" width={58} height={48} />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                    {formData.payment_method === "cash" && <p className="text-xs text-[#595963]">{CASH_PAYMENT_INFO}</p>}
-                  </fieldset>
-                )}
-
-                {formData.meeting_type === "internal" ? (
-                  <div className="p-4 bg-emerald-50/80 border-t border-emerald-200/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                        สิทธิ์การใช้งานภายในองค์กร:
-                      </span>
-                      <p className="text-xs text-emerald-800/80">
-                        *ไม่มีค่าใช้จ่ายค่าบำรุงห้องและได้รับการยกเว้นเงินมัดจำการจอง
-                      </p>
-                    </div>
-                    <span className="text-sm font-bold text-emerald-800 sm:text-right">
-                      ยกเว้นเงินมัดจำ (0 บาท)
-                    </span>
-                  </div>
-                ) : (
                   <div className="p-4 bg-amber-50/70 border-t border-amber-200/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
@@ -2577,7 +2520,6 @@ function BookingWizardContent() {
                       {roomDeposit.toLocaleString()} บาท{bookingDays > 1 ? " (ครั้งเดียว)" : ""}
                     </span>
                   </div>
-                )}
               </div>
             </div>
 

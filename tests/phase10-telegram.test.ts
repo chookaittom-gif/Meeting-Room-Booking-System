@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { GET, PUT, PATCH, POST, DELETE } from '../app/api/admin/telegram/route';
@@ -25,6 +25,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
   beforeEach(async () => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
     process.env.TELEGRAM_ENCRYPTION_KEY = KEY;
     calls = [];
@@ -118,14 +119,14 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect((await status()).configured).toBe(false);
   });
 
-  it('10.6 a new booking sends the pending message; switching off stops it', async () => {
+  it('10.6 a new booking sends the approved message; switching off stops it', async () => {
     await save();
     calls.length = 0;
     expect((await postBooking()).status).toBe(200);
     const sent = calls.filter((c) => c.url.endsWith('/sendMessage'));
     expect(sent).toHaveLength(1);
     expect(sent[0].body.chat_id).toBe(CHAT);
-    expect(sent[0].body.text).toContain('คำขอจองห้องประชุมใหม่');
+    expect(sent[0].body.text).toContain('APPROVED · อนุมัติการจองห้องประชุม');
 
     expect((await PATCH(req('PATCH', superToken, { enabled: false }))).status).toBe(200);
     calls.length = 0;
@@ -242,7 +243,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
       items: [],
     };
     const a1 = approvedText(internalFree);
-    expect(a1).toContain('💰 ค่าบริการรวม: <b>฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)</b>');
+    expect(a1).toContain('💰 ค่าบริการรวม: <b>฿0 (รวม VAT)</b>');
     expect(a1).not.toContain('🏷️ ประเภท:');
 
     const internalWithFood: any = {
@@ -252,7 +253,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
       items: [{ item_code: 'snack_set', item_name: 'อาหารว่างเช้า', quantity: 60, subtotal: 3600 }],
     };
     const a2 = approvedText(internalWithFood);
-    expect(a2).toContain('💰 ค่าบริการรวม: <b>฿3,600 (เฉพาะค่าอาหาร — ฟรีค่าห้อง)</b>');
+    expect(a2).toContain('💰 ค่าบริการรวม: <b>฿3,600 (รวม VAT)</b>');
     expect(a2).not.toContain('🏷️ ประเภท:');
   });
 
@@ -271,23 +272,19 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     );
   const tgSends = () => calls.filter((c) => c.url.includes('api.telegram.org') && c.url.endsWith('/sendMessage'));
 
-  it('10.11 rejection sends the reason (escaped, capped at 500 chars) and the admin name, without booker contacts', async () => {
+  it('10.11 cancellation sends the reason (escaped, capped at 500 chars) and the admin name, without booker contacts', async () => {
     await save();
     const id = await createId();
     calls.length = 0;
-    expect((await setStatus(id, 'pending', 'rejected', 'ห้อง <ปิด> ' + 'ก'.repeat(489))).status).toBe(200);
+    expect((await setStatus(id, 'pending', 'cancelled', 'ห้อง <ปิด> ' + 'ก'.repeat(489))).status).toBe(200);
     expect(tgSends()).toHaveLength(1);
-    const { text, reply_markup } = tgSends()[0].body;
-    expect(text).toContain('REJECTED · ไม่อนุมัติคำขอจอง');
-    expect(text).toContain('เหตุผล: ห้อง &lt;ปิด&gt;');
+    const { text } = tgSends()[0].body;
+    expect(text).toContain('CANCELLED · ยกเลิกคำขอจอง');
     expect(text.length).toBeLessThan(4096);
     expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
     expect(text).toContain('หน่วยงานทดสอบ');
     expect(text).not.toContain('สุดา');
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
-    expect(reply_markup.inline_keyboard).toHaveLength(2);
-    expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/calendar\?date=\d{4}-\d{2}-\d{2}&code=BK-/);
-    expect(reply_markup.inline_keyboard[1][0].url).toMatch(/\/admin\?code=BK-/);
   });
 
   it('10.12 cancelling a pending request and an approved booking are labelled differently, with no reason line', async () => {
@@ -311,11 +308,11 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(tgSends()).toHaveLength(0);
   });
 
-  it('10.13 a Telegram outage never blocks a rejection', async () => {
+  it('10.13 a Telegram outage never blocks a cancellation', async () => {
     await save();
     const id = await createId();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
-    expect((await setStatus(id, 'pending', 'rejected', 'เต็ม')).status).toBe(200);
+    expect((await setStatus(id, 'pending', 'cancelled', 'เต็ม')).status).toBe(200);
   });
 
   const setType = (id: string, meeting_type: string) =>

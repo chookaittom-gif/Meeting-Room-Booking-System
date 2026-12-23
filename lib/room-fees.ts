@@ -47,7 +47,7 @@ function resolveRoomRate(
   return { dailyRate: base.dailyRate, halfDayRate: base.halfDayRate, deposit: base.deposit };
 }
 
-/** Merge stored overrides onto default ROOM_FEE_CATALOG, syncing small_group with seminar and keeping internal at 0. */
+/** Merge stored overrides onto default ROOM_FEE_CATALOG, syncing small_group with seminar and internal (charged the same as seminar). */
 export function mergeRoomFeeCatalog(
   overrides?: RoomFeeOverrides | null
 ): Record<string, Record<MeetingType, RoomFeeInfo>> {
@@ -72,9 +72,7 @@ export function mergeRoomFeeCatalog(
         categoryLabel: baseRates.wedding.categoryLabel,
       },
       internal: {
-        dailyRate: 0,
-        halfDayRate: 0,
-        deposit: 0,
+        ...seminar,
         categoryLabel: baseRates.internal.categoryLabel,
       },
     };

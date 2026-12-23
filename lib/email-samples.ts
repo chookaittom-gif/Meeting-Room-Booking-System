@@ -1,4 +1,4 @@
-import { sendBookingApprovedEmail, sendBookingReceivedEmail, type EmailBookingRow } from "./email-service";
+import { sendBookingReceivedEmail, type EmailBookingRow } from "./email-service";
 import { FOOD_CATALOG, FOOD_AUDIENCE_LABELS, type BookingExtraDetails } from "./types";
 
 type Audience = keyof typeof FOOD_AUDIENCE_LABELS;
@@ -41,13 +41,12 @@ function sampleBooking(to: string, code: string, activity: string, over: Partial
     coordinator_name: "ผู้ทดสอบ ระบบ",
     coordinator_phone: "0800000000",
     coordinator_email: to,
-    payment_method: "transfer",
     items: [],
     ...over,
   } as EmailBookingRow;
 }
 
-/** The four emails a booker can receive, rendered by the real templates. */
+/** The email a booker receives, rendered by the real template. */
 export async function sendSampleEmails(db: D1Database, to: string, origin?: string) {
   const invoice = {
     invoice_requested: 1,
@@ -56,9 +55,8 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
     invoice_tax_id: "0000000000000",
     invoice_branch: "สำนักงานใหญ่",
   };
-  const results = [];
-  // The first one fills every optional field, so each row of the template can be checked
-  const received = sampleBooking(to, "BK-SAMPLE-01", "ได้รับคำขอจอง", {
+  // Fills every optional field, so each row of the template can be checked
+  const sample = sampleBooking(to, "BK-SAMPLE-01", "ยืนยันการจอง", {
     ...meals("all", "organizers", {
       diet: { halal: 3, vegetarian: 2, allergy: 1, allergy_note: "แพ้กุ้ง 1 คน" },
       snack_times: { morning: "10:30", afternoon: "14:30" },
@@ -68,13 +66,6 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
     project_name: "โครงการตัวอย่าง",
     equipment_needed: JSON.stringify({ items: ["โปรเจกเตอร์", "ไมโครโฟน"], other: "ขาตั้งป้าย", notes: "ขอไมค์ไร้สาย 2 ตัว" }),
   });
-  received.setup_starts_at = received.starts_at - 3600;
-  results.push(await sendBookingReceivedEmail(db, "sample", origin, received));
-  results.push(await sendBookingApprovedEmail(db, "sample", origin,
-    sampleBooking(to, "BK-SAMPLE-02", "อนุมัติ แบบโอนเงิน", { ...meals("participants", "all"), ...invoice })));
-  results.push(await sendBookingApprovedEmail(db, "sample", origin,
-    sampleBooking(to, "BK-SAMPLE-03", "อนุมัติ แบบเงินสด", { ...meals("organizers", "participants"), payment_method: "cash" })));
-  results.push(await sendBookingApprovedEmail(db, "sample", origin,
-    sampleBooking(to, "BK-SAMPLE-04", "อนุมัติ ไม่มีค่าใช้จ่าย", { meeting_type: "internal", room_fee_thb: 0, deposit_thb: 0 })));
-  return results;
+  sample.setup_starts_at = sample.starts_at - 3600;
+  return [await sendBookingReceivedEmail(db, "sample", origin, sample)];
 }

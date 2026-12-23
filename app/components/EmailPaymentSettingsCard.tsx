@@ -203,7 +203,7 @@ export function EmailPaymentSettingsCard() {
               </span>
             </div>
             <p className="text-xs text-[#52525b] mt-0.5 break-words">
-              ส่งอีเมลยืนยันคำขอ (รอบ 1) และแจ้งอนุมัติพร้อมลิงก์แนบสลิป/ใบเสร็จ (รอบ 2)
+              ส่งอีเมลยืนยันการจองครั้งเดียว (ไม่แนบเลขบัญชีและ QR Code)
               {st.bank_info.account_number ? ` · บัญชี ${st.bank_info.bank_name} ${st.bank_info.account_number}` : ""}
               {st.bank_info.qr_code_url ? " · มี QR Code" : ""}
             </p>
@@ -334,7 +334,7 @@ export function EmailPaymentSettingsCard() {
             <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
               <div>
                 <h4 className="text-xs sm:text-sm font-extrabold text-[#18181b]">
-                  QR Code รับโอนเงิน (แสดงในอีเมลอนุมัติและหน้าแนบสลิป)
+                  QR Code รับโอนเงิน (ไม่ได้แสดงในอีเมลแล้ว)
                 </h4>
                 <p className="text-xs text-[#52525b] mt-0.5 leading-relaxed">
                   รองรับไฟล์ PNG, JPG หรือ WebP ขนาดไม่เกิน 2 MB (ทางเลือกเสริมสำหรับ PromptPay หรือ QR บัญชีธนาคาร)

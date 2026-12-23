@@ -26,6 +26,8 @@ function buildWhere(params: URLSearchParams, withStatus: boolean) {
   if (withStatus && status && status !== "all") {
     if (status === "payment_submitted") {
       sql += " AND b.status = 'approved' AND b.payment_status = 'submitted'";
+    } else if (status === "cancelled") {
+      sql += " AND b.status IN ('cancelled', 'rejected')";
     } else {
       sql += " AND b.status = ?";
       bindings.push(status);
@@ -125,6 +127,10 @@ export async function getAdminBookingsPage(db: D1Database, params: URLSearchPara
     counts.all += row.n;
     paymentSubmittedCount += Number(row.payment_submitted ?? 0);
   }
+
+  // No separate "rejected" status anymore: old rows count as cancelled
+  counts.cancelled += counts.rejected;
+  counts.rejected = 0;
 
   const status = params.get("status");
   const total =
@@ -227,6 +233,8 @@ export async function getAdminCalendarBookings(
   if (status && status !== "all") {
     if (status === "payment_submitted") {
       sql += " AND b.status = 'approved' AND b.payment_status = 'submitted'";
+    } else if (status === "cancelled") {
+      sql += " AND b.status IN ('cancelled', 'rejected')";
     } else {
       sql += " AND b.status = ?";
       bindings.push(status);

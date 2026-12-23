@@ -9,13 +9,13 @@ import { actionLabel } from "@/app/components/AuditPanel";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
 import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown, verifiedPaymentLabel } from "@/lib/booking-extras";
-import { CheckCircle, XCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Link2, Check, Pencil, ExternalLink } from "lucide-react";
+import { CheckCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Pencil, ExternalLink } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500", pulse: true },
   approved: { label: "อนุมัติแล้ว", bg: "bg-emerald-50", text: "text-emerald-900", border: "border-emerald-300", dot: "bg-emerald-500", pulse: false },
-  rejected: { label: "ไม่อนุมัติ", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500", pulse: false },
-  cancelled: { label: "ยกเลิก", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
+  rejected: { label: "ยกเลิกการจอง", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500", pulse: false },
+  cancelled: { label: "ยกเลิกการจอง", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
 };
 
 const PAYMENT_BADGE_CONFIG: Record<string, { label: string; modalLabel: string; cls: string }> = {
@@ -48,7 +48,7 @@ const MEETING_TYPE_LABELS: Record<string, string> = {
   seminar: "อบรมสัมมนาทั่วไป",
   small_group: "อบรมสัมมนาทั่วไป",
   wedding: "จัดเลี้ยงและงานแต่งงาน",
-  internal: "หน่วยงานภายในมหาวิทยาลัย (ฟรี)",
+  internal: "หน่วยงานภายในมหาวิทยาลัย",
 };
 
 /** Admin/superadmin: change the event type of a pending booking (room fee + deposit are recomputed server-side). */
@@ -127,15 +127,11 @@ export default function BookingDetailModal({
   const [loadError, setLoadError] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [paymentActionNote, setPaymentActionNote] = useState("");
-  const [isGeneratingPayLink, setIsGeneratingPayLink] = useState(false);
-  const [copiedPayLinkId, setCopiedPayLinkId] = useState<string | null>(null);
   const [editingBooking, setEditingBooking] = useState<any>(null);
-  const [rejecting, setRejecting] = useState(false);
-  const [rejectReason, setRejectReason] = useState("");
 
   const canManage = (role === "admin" || role === "superadmin");
   const isSuper = role === "superadmin";
-  const canEditBooking = (b: { status: string }) => b.status === "pending" || (b.status === "approved" && isSuper);
+  const canEditBooking = (b: { status: string }) => b.status === "pending" || b.status === "approved";
 
   const load = useCallback(async () => {
     try {
@@ -197,49 +193,19 @@ export default function BookingDetailModal({
   const changeStatus = async (to: BookingStatus, reason?: string) => {
     const b = selectedBookingDetails;
     if (await send(`/api/bookings/${b.id}/status`, jsonPatch({ from_status: b.status, to_status: to, reason }), "ไม่สามารถปรับสถานะได้")) {
-      setRejecting(false);
-      setRejectReason("");
       await refresh();
     }
   };
 
   const approve = async () => {
     const b = selectedBookingDetails;
-    let bankWarning = "";
-    if (bookingHasPaymentDue(b) && b.payment_method !== "cash" && isSuper) {
-      setIsProcessingAction(true);
-      try {
-        const res = await fetch("/api/admin/email-settings");
-        const cfg = res.ok ? ((await res.json().catch(() => null)) as any) : null;
-        if (cfg && cfg.email_notify_enabled !== false && !cfg.bank_info?.account_number?.trim() && !cfg.bank_info?.qr_code_url?.trim()) {
-          bankWarning = "\n\n⚠️ ยังไม่ได้ตั้งค่าเลขที่บัญชีหรือ QR Code รับโอนเงิน อีเมลอนุมัติจะไม่แสดงช่องทางโอนเงิน";
-        }
-      } catch {
-        // never block approval on a settings fetch error
-      } finally {
-        setIsProcessingAction(false);
-      }
-    }
     const ok = await dialog.confirm({
       title: "ยืนยันการอนุมัติการจอง",
-      message: `อนุมัติ ${code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้${bankWarning}`,
+      message: `อนุมัติ ${code} (${b.activity_name}) ระบบจะแจ้งเตือนเข้ากลุ่ม LINE และ Telegram ทันที และเรียกคืนข้อความที่ส่งไปแล้วไม่ได้`,
       tone: "info",
       confirmLabel: "ยืนยันอนุมัติ",
     });
     if (ok) await changeStatus("approved");
-  };
-
-  const reject = async () => {
-    if (selectedBookingDetails.status === "approved") {
-      const ok = await dialog.confirm({
-        title: "ไม่อนุมัติรายการที่อนุมัติไปแล้ว",
-        message: `ยกเลิกผลอนุมัติของ ${code} และเปลี่ยนกลับไม่ได้ ระบบไม่ส่งอีเมลแจ้งผู้จอง กรุณาติดต่อผู้จองเอง`,
-        tone: "danger",
-        confirmLabel: "ยืนยันไม่อนุมัติ",
-      });
-      if (!ok) return;
-    }
-    await changeStatus("rejected", rejectReason.trim());
   };
 
   const cancelBooking = async () => {
@@ -293,8 +259,6 @@ export default function BookingDetailModal({
   }
 
   const status: BookingStatus = selectedBookingDetails.status;
-  const paid = Boolean(selectedBookingDetails.payment_slip_uploaded_at) || selectedBookingDetails.payment_status === "verified";
-  const canReject = status === "pending" || (status === "approved" && isSuper && !paid);
   const statusCfg = STATUS_CONFIG[selectedBookingDetails.status as BookingStatus] ?? STATUS_CONFIG.pending;
   const modalDays = selectedBookingDetails.days_total > 1 ? selectedBookingDetails.days_total : 1;
   const isHalfDayBooking =
@@ -506,22 +470,18 @@ export default function BookingDetailModal({
                   {/* Payment Slip & Verification */}
                   {(() => {
                     const hasPaymentDue = bookingHasPaymentDue(selectedBookingDetails);
-                    const canManagePayLink =
-                      canManage && selectedBookingDetails.status === "approved" && hasPaymentDue;
                     const canVerifyPayment =
                       canManage &&
                       selectedBookingDetails.status === "approved" &&
-                      (hasPaymentDue || Boolean(selectedBookingDetails.payment_slip_url));
+                      hasPaymentDue;
                     const showPaymentSection =
-                      selectedBookingDetails.payment_slip_url ||
-                      (selectedBookingDetails.payment_status && selectedBookingDetails.payment_status !== "unpaid") ||
-                      canManagePayLink;
+                      selectedBookingDetails.payment_status === "verified" || canVerifyPayment;
                     if (!showPaymentSection) return null;
                     const modalPayCfg = PAYMENT_BADGE_CONFIG[selectedBookingDetails.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
                     return (
                     <div className="space-y-3 p-4 rounded-2xl border border-[#e6e2ea] bg-white text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-bold text-[#582c83]">{selectedBookingDetails.payment_method === "cash" ? "การชำระเงิน (เงินสด)" : "หลักฐานการชำระเงิน (สลิปโอนเงิน)"}</h4>
+                        <h4 className="font-bold text-[#582c83]">การชำระเงิน</h4>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${modalPayCfg.cls}`}
                         >
@@ -529,96 +489,8 @@ export default function BookingDetailModal({
                         </span>
                       </div>
 
-                      {canManagePayLink && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={isGeneratingPayLink}
-                            onClick={async () => {
-                              setIsGeneratingPayLink(true);
-                              try {
-                                let payToken = selectedBookingDetails.payment_token as string | undefined;
-                                let payUrl = payToken
-                                  ? `${window.location.origin}/pay?token=${encodeURIComponent(payToken)}`
-                                  : "";
-                                if (!payUrl) {
-                                  const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                                    method: "POST",
-                                  });
-                                  const data = (await res.json().catch(() => ({}))) as any;
-                                  if (!res.ok || !data.payment_token) {
-                                    throw new Error(data.error || "สร้างลิงก์ชำระเงินไม่สำเร็จ");
-                                  }
-                                  payToken = data.payment_token;
-                                  payUrl = data.pay_url || `${window.location.origin}/pay?token=${encodeURIComponent(data.payment_token)}`;
-                                  setSelectedBookingDetails((prev: any) =>
-                                    prev ? { ...prev, payment_token: payToken } : prev
-                                  );
-                                }
-                                try {
-                                  await navigator.clipboard.writeText(payUrl);
-                                  setCopiedPayLinkId(selectedBookingDetails.id);
-                                  setTimeout(() => {
-                                    setCopiedPayLinkId((curr) => (curr === selectedBookingDetails.id ? null : curr));
-                                  }, 2500);
-                                } catch {
-                                  await dialog.alert({
-                                    title: selectedBookingDetails.payment_method === "cash" ? "ลิงก์ข้อมูลใบเสร็จ" : "ลิงก์แนบสลิปและใบเสร็จ",
-                                    message: payUrl,
-                                    tone: "info",
-                                    confirmLabel: "ปิด",
-                                    cancelLabel: "",
-                                  });
-                                }
-                              } catch (err) {
-                                await dialog.alert({
-                                  title: "เกิดข้อผิดพลาด",
-                                  message: err instanceof Error ? err.message : "สร้างลิงก์ชำระเงินไม่สำเร็จ",
-                                  tone: "danger",
-                                  confirmLabel: "รับทราบ",
-                                  cancelLabel: "",
-                                });
-                              } finally {
-                                setIsGeneratingPayLink(false);
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-[#faf7fd] hover:bg-[#f2eaf9] text-[#582c83] text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer transition-colors"
-                          >
-                            {copiedPayLinkId === selectedBookingDetails.id ? (
-                              <>
-                                <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                                <span>คัดลอกลิงก์แล้ว</span>
-                              </>
-                            ) : (
-                              <>
-                                <Link2 className="w-4 h-4" aria-hidden="true" />
-                                <span>{isGeneratingPayLink ? "กำลังสร้างลิงก์..." : selectedBookingDetails.payment_method === "cash" ? "คัดลอกลิงก์ข้อมูลใบเสร็จ" : "คัดลอกลิงก์แนบสลิป/ใบเสร็จ"}</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      )}
-
                       {selectedBookingDetails.payment_note && (
                         <p className="text-xs sm:text-sm text-[#595963] break-words">หมายเหตุ: {selectedBookingDetails.payment_note}</p>
-                      )}
-
-                      {selectedBookingDetails.payment_slip_url && (
-                        <div className="space-y-2">
-                          <a
-                            href={selectedBookingDetails.payment_slip_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-block max-w-full rounded-2xl border border-[#e6e2ea] overflow-hidden bg-[#faf7fd]"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={selectedBookingDetails.payment_slip_url}
-                              alt="สลิปโอนเงิน"
-                              className="max-h-72 max-w-full object-contain"
-                            />
-                          </a>
-                        </div>
                       )}
 
                       {canVerifyPayment && (
@@ -628,8 +500,8 @@ export default function BookingDetailModal({
                             value={paymentActionNote}
                             onChange={(e) => setPaymentActionNote(e.target.value)}
                             maxLength={500}
-                            aria-label={selectedBookingDetails.payment_method === "cash" ? "หมายเหตุการชำระเงิน" : "หมายเหตุการชำระเงิน หรือเหตุผลขอสลิปใหม่"}
-                            placeholder={selectedBookingDetails.payment_method === "cash" ? "หมายเหตุการชำระเงิน (เช่น เลขที่ใบเสร็จ)" : "หมายเหตุการชำระเงิน / เหตุผลขอสลิปใหม่ (เช่น สลิปไม่ชัด)"}
+                            aria-label="หมายเหตุการชำระเงิน"
+                            placeholder="หมายเหตุการชำระเงิน (เช่น เลขที่ใบเสร็จ)"
                             className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-sm text-[#1e1e24] placeholder:text-[#8e8e99] focus:outline-none focus:ring-2 focus:ring-[#582c83] min-h-[44px]"
                           />
                           <div className="flex flex-wrap gap-2">
@@ -676,71 +548,8 @@ export default function BookingDetailModal({
                               }}
                               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer"
                             >
-                              {selectedBookingDetails.payment_method === "cash" ? "รับเงินสดแล้ว" : "ยืนยันรับชำระเงิน"}
+                              ยืนยันรับชำระเงิน
                             </button>
-                            {selectedBookingDetails.payment_method !== "cash" && (selectedBookingDetails.payment_slip_url ||
-                              selectedBookingDetails.payment_status === "submitted" ||
-                              selectedBookingDetails.payment_status === "verified") && (
-                              <button
-                                type="button"
-                                disabled={isProcessingAction}
-                                onClick={async () => {
-                                  const reason = paymentActionNote.trim();
-                                  if (!reason) {
-                                    await dialog.alert({
-                                      title: "กรุณาระบุเหตุผล",
-                                      message: "กรุณากรอกเหตุผลที่ขอสลิปใหม่ (เช่น สลิปไม่ชัด หรือยอดโอนไม่ครบ) เพื่อแสดงให้ผู้จองเห็น",
-                                      tone: "info",
-                                      confirmLabel: "รับทราบ",
-                                      cancelLabel: "",
-                                    });
-                                    return;
-                                  }
-                                  setIsProcessingAction(true);
-                                  try {
-                                    const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                                      method: "PATCH",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({ payment_status: "rejected", payment_note: reason }),
-                                    });
-                                    const data = (await res.json().catch(() => ({}))) as any;
-                                    if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
-                                    setSelectedBookingDetails((prev: any) =>
-                                      prev
-                                        ? {
-                                            ...prev,
-                                            payment_status: "rejected",
-                                            payment_note: data.payment_note ?? reason,
-                                            payment_verified_at: null,
-                                          }
-                                        : prev
-                                    );
-                                    setPaymentActionNote("");
-                                    onChanged();
-                                    await dialog.alert({
-                                      title: "บันทึกคำขอสลิปใหม่แล้ว",
-                                      message: "ระบบไม่ได้ส่งอีเมลแจ้ง กรุณาคัดลอกลิงก์แนบสลิปส่งให้ผู้จองเอง",
-                                      tone: "info",
-                                      confirmLabel: "รับทราบ",
-                                      cancelLabel: "",
-                                    });
-                                  } catch (err) {
-                                    await dialog.alert({
-                                      title: "เกิดข้อผิดพลาด",
-                                      message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
-                                      tone: "danger",
-                                      confirmLabel: "รับทราบ",
-                                      cancelLabel: "",
-                                    });
-                                  } finally {
-                                    setIsProcessingAction(false);
-                                  }
-                                }}
-                                className="px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer"
-                              >
-                                ขอสลิปใหม่
-                              </button>
-                            )}
                           </div>
                         </div>
                       )}
@@ -913,33 +722,6 @@ export default function BookingDetailModal({
 
             {/* Sticky Footer */}
             <div className="shrink-0 px-3 sm:px-6 py-3 border-t border-[#e6e2ea] bg-[#faf7fd] space-y-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {rejecting && canReject && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (rejectReason.trim()) void reject();
-                  }}
-                  className="space-y-2"
-                >
-                  <textarea
-                    required
-                    autoFocus
-                    rows={2}
-                    maxLength={500}
-                    value={rejectReason}
-                    onChange={(e) => setRejectReason(e.target.value)}
-                    aria-label="เหตุผลการไม่อนุมัติ"
-                    placeholder="เหตุผลการไม่อนุมัติ"
-                    className="w-full p-3 rounded-xl border border-[#e6e2ea] bg-white text-sm"
-                  />
-                  <button type="submit" disabled={isProcessingAction || !rejectReason.trim()} className={`${actionBtn} w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white`}>
-                    ยืนยันไม่อนุมัติ
-                  </button>
-                </form>
-              )}
-              {isSuper && status === "approved" && paid && (
-                <p className="text-xs font-semibold text-amber-800">ไม่อนุมัติไม่ได้ เพราะ{selectedBookingDetails.payment_method === "cash" ? "รับชำระเงินแล้ว" : "มีการแนบสลิปหรือรับชำระเงินแล้ว"}</p>
-              )}
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2">
                 {canManage && canEditBooking(selectedBookingDetails) && (
                   <button type="button" disabled={isProcessingAction} onClick={() => setEditingBooking(selectedBookingDetails)} className={`${actionBtn} bg-white border border-[#582c83]/30 text-[#582c83] hover:bg-[#f5f0fa]`}>
@@ -953,17 +735,11 @@ export default function BookingDetailModal({
                     ยกเลิกการจอง
                   </button>
                 )}
-                {canManage && (status === "pending" || (isSuper && status === "approved")) && (
-                  <>
-                    <button type="button" disabled={isProcessingAction || !canReject} onClick={() => setRejecting((v) => !v)} className={`${actionBtn} bg-rose-600 hover:bg-rose-700 text-white`}>
-                      <XCircle className="w-4 h-4" aria-hidden="true" />
-                      ไม่อนุมัติ
-                    </button>
-                    <button type="button" disabled={isProcessingAction || status !== "pending"} onClick={approve} className={`${actionBtn} bg-emerald-600 hover:bg-emerald-700 text-white`}>
-                      <CheckCircle className="w-4 h-4" aria-hidden="true" />
-                      อนุมัติ
-                    </button>
-                  </>
+                {canManage && status === "pending" && (
+                  <button type="button" disabled={isProcessingAction} onClick={approve} className={`${actionBtn} bg-emerald-600 hover:bg-emerald-700 text-white`}>
+                    <CheckCircle className="w-4 h-4" aria-hidden="true" />
+                    อนุมัติ
+                  </button>
                 )}
                 {canManage && isSuper && (status === "cancelled" || status === "rejected") && (
                   <button type="button" disabled={isProcessingAction} onClick={() => remove(selectedBookingDetails)} className={`${actionBtn} border border-red-300 bg-red-50 text-red-700 hover:bg-red-100`}>

@@ -589,7 +589,7 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
       starts_at, ends_at, status, total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at,
       ${EXTRA_COLUMNS}
     )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ${EXTRA_PLACEHOLDERS}
     WHERE NOT EXISTS (
       SELECT 1 FROM bookings
       WHERE room_id = ?
@@ -639,11 +639,11 @@ export async function createBookingAtomic(db: D1Database, payload: CreateBooking
       insertBookingStmt,
       ...insertItemsIf(db, detailedItems.map((item) => ({ bookingId, item })), bookingExists, [bookingId]),
       insertIf(db, 'booking_status_history', {
-        id: historyId, booking_id: bookingId, from_status: null, to_status: 'pending',
-        changed_by: null, reason: 'สร้างคำขอจองใหม่', changed_at: now,
+        id: historyId, booking_id: bookingId, from_status: null, to_status: 'approved',
+        changed_by: null, reason: 'จองห้องประชุม (อนุมัติอัตโนมัติ)', changed_at: now,
       }, bookingExists, [bookingId]),
       insertIf(db, 'notifications', {
-        id: crypto.randomUUID(), booking_id: bookingId, event_type: 'pending', history_id: historyId,
+        id: crypto.randomUUID(), booking_id: bookingId, event_type: 'approved', history_id: historyId,
         recipient_type: 'admin', is_read: 0, created_at: now,
       }, bookingExists, [bookingId]),
     ]);
@@ -750,7 +750,7 @@ async function createMultiDayBooking(
       s.activity_name, s.project_name, s.coordinator_name, s.coordinator_phone, s.coordinator_line_id,
       s.meeting_type, s.attendees_count, s.staff_count, s.table_layout, s.vvip_seats, s.vip_seats,
       s.equipment_needed,
-      d.starts_at, d.ends_at, 'pending', d.total_price_thb, s.room_fee_thb, d.deposit_thb, s.created_at, s.updated_at,
+      d.starts_at, d.ends_at, 'approved', d.total_price_thb, s.room_fee_thb, d.deposit_thb, s.created_at, s.updated_at,
       s.booking_group_id, d.day_index, s.days_total,
       s.organization_name, s.coordinator_email, s.invoice_requested, s.invoice_name, s.invoice_address,
       s.invoice_tax_id, s.invoice_branch, d.setup_starts_at, s.extra_details, s.terms_accepted_at, s.terms_version, s.payment_method
@@ -826,11 +826,11 @@ async function createMultiDayBooking(
         [leadId, days]
       ),
       insertIf(db, 'booking_status_history', {
-        id: historyId, booking_id: leadId, from_status: null, to_status: 'pending',
-        changed_by: null, reason: `สร้างคำขอจองใหม่ (${days} วันต่อเนื่อง)`, changed_at: now,
+        id: historyId, booking_id: leadId, from_status: null, to_status: 'approved',
+        changed_by: null, reason: `จองห้องประชุม (${days} วันต่อเนื่อง, อนุมัติอัตโนมัติ)`, changed_at: now,
       }, complete, [leadId, days]),
       insertIf(db, 'notifications', {
-        id: crypto.randomUUID(), booking_id: leadId, event_type: 'pending', history_id: historyId,
+        id: crypto.randomUUID(), booking_id: leadId, event_type: 'approved', history_id: historyId,
         recipient_type: 'admin', is_read: 0, created_at: now,
       }, complete, [leadId, days]),
       db.prepare(`DELETE FROM bookings WHERE booking_group_id = ? AND NOT ${complete}`).bind(leadId, leadId, days),
@@ -926,7 +926,7 @@ export async function updateBookingStatus(
         .prepare("SELECT 1 FROM bookings WHERE id = ? AND status = ? AND (payment_slip_uploaded_at IS NOT NULL OR payment_status = 'verified')")
         .bind(bookingId, fromStatus)
         .first();
-      if (paid) throw new StatusTransitionError('เปลี่ยนสถานะไม่ได้ เนื่องจากมีการแนบสลิปหรือรับชำระเงินแล้ว');
+      if (paid) throw new StatusTransitionError('เปลี่ยนสถานะไม่ได้ เนื่องจากมีการรับชำระเงินแล้ว');
     }
     throw new StatusTransitionError('ไม่สามารถเปลี่ยนสถานะได้ เนื่องจากสถานะปัจจุบันของรายการเปลี่ยนไปแล้ว');
   }
@@ -1034,7 +1034,7 @@ const MEETING_TYPE_SHORT: Record<MeetingType, string> = {
   seminar: 'อบรมสัมมนาทั่วไป',
   small_group: 'อบรมสัมมนาทั่วไป',
   wedding: 'จัดเลี้ยงและงานแต่งงาน',
-  internal: 'หน่วยงานภายใน (ฟรี)',
+  internal: 'หน่วยงานภายใน',
 };
 
 /**
@@ -1049,7 +1049,7 @@ export async function updatePendingBooking(
   payload: UpdatePendingBookingPayload,
   changedByAdminId: string,
   { allowApproved = false }: { allowApproved?: boolean } = {}
-): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string }> {
+): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: { from: string; to: string } }> {
   if (!payload || typeof payload !== 'object') {
     throw new ValidationError('ข้อมูลการแก้ไขไม่ถูกต้อง');
   }
@@ -1068,7 +1068,7 @@ export async function updatePendingBooking(
   if (!lead) throw new BookingNotFoundError('ไม่พบรายการจอง');
   const fromStatus = lead.status;
   if (fromStatus !== 'pending' && !(allowApproved && fromStatus === 'approved')) {
-    throw new StatusTransitionError('แก้ไขข้อมูลได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น (รายการที่อนุมัติแล้วแก้ได้เฉพาะ Superadmin)');
+    throw new StatusTransitionError('แก้ไขข้อมูลได้เฉพาะรายการที่รออนุมัติ (pending) เท่านั้น (รายการที่อนุมัติแล้วแก้ได้เฉพาะ Admin)');
   }
 
   // Validate string fields before trimming/replacing so non-string JSON returns 400, not 500
@@ -1440,7 +1440,7 @@ export async function updatePendingBooking(
     throw new StatusTransitionError('ไม่สามารถแก้ไขข้อมูลใบจองได้ กรุณาลองใหม่อีกครั้ง');
   }
 
-  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason };
+  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id } }) };
 }
 
 export class BookingNotFoundError extends Error {

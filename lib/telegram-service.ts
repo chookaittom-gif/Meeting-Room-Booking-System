@@ -19,12 +19,12 @@ import {
   formatDietSummary,
   formatSnackTimes,
   formatFoodAudience,
-  paymentMethodLabel,
   formatOnlineMeeting,
   onlineMeetingUrl, verifiedPaymentLabel } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
+import { getMonthlyReport, reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
 
 // ---------- settings (system_settings key/value, no schema change) ----------
 
@@ -314,7 +314,6 @@ export function pendingText(b: BookingWithDetails): string {
       `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
       ...(formatFoodAudience(b) ? [`🍽️ จัดอาหารให้: ${esc(formatFoodAudience(b))}`] : []),
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
-      ...(paymentMethodLabel(b) ? [`💳 ช่องทางชำระเงิน: ${paymentMethodLabel(b)}`] : []),
       "",
       detailBlock([
         `🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`,
@@ -432,7 +431,6 @@ function paymentText(b: BookingWithDetails, verified: boolean): string {
     `⏰ เวลา: ${esc(timeStr)}`,
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     ...(b.deposit_thb ? [`💵 เงินมัดจำ: ${b.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
-    ...(paymentMethodLabel(b) ? [`💳 ช่องทางชำระเงิน: ${paymentMethodLabel(b)}`] : []),
     ...(verified && b.deposit_thb && bookingGrandTotal(b) > b.deposit_thb
       ? [`🧾 ยอดคงเหลือ: ${(bookingGrandTotal(b) - b.deposit_thb).toLocaleString("th-TH")} บาท`]
       : []),
@@ -485,11 +483,25 @@ export const sendTelegramPaymentVerifiedNotification = (db: D1Database, bookingI
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
 /** A superadmin edited an already approved booking. */
-export async function sendTelegramEditedNotification(db: D1Database, bookingCode: string, byAdmin: string, summary: string): Promise<SendResult> {
+export async function sendTelegramEditedNotification(
+  db: D1Database,
+  bookingCode: string,
+  byAdmin: string,
+  summary: string,
+  roomChange?: { from: string; to: string }
+): Promise<SendResult> {
   const cfg = await getSendConfig(db);
   if (!cfg) return { success: true, skipped: true };
   const text = fitTelegramLimit(
-    `✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>\n🔖 รหัสการจอง: ${esc(bookingCode)}\n${esc(summary)}\n👤 ผู้ดำเนินการ: ${esc(byAdmin)}`
+    [
+      roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
+      `🔖 รหัสการจอง: ${esc(bookingCode)}`,
+      ...(roomChange
+        ? [`🏢 <b>${esc(ROOM_NAMES[roomChange.from] || roomChange.from)}</b> → <b>${esc(ROOM_NAMES[roomChange.to] || roomChange.to)}</b>`]
+        : []),
+      esc(summary),
+      `👤 ผู้ดำเนินการ: ${esc(byAdmin)}`,
+    ].join("\n")
   );
   const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text });
   return sent.ok ? { success: true } : { success: false, error: sent.error };
@@ -539,10 +551,8 @@ function clipForSummary(text: string, max = 100): string {
 function summaryPaymentLabel(b: DailySummaryBookingRow): string | null {
   if (b.group_due === undefined) return null;
   if (b.payment_status === "verified") return verifiedPaymentLabel(b.deposit_thb ?? 0, "ชำระแล้ว");
-  if (b.payment_status === "submitted") return "รอตรวจสลิป";
-  if (b.payment_status === "rejected") return "ขอสลิปใหม่";
   if (!b.group_due) return "ไม่มีค่าใช้จ่าย";
-  return b.payment_method === "cash" ? "ยังไม่ชำระ (เงินสด)" : "ยังไม่ชำระ";
+  return "ยังไม่ชำระ";
 }
 
 const THAI_WEEKDAYS_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
@@ -645,7 +655,7 @@ export function buildDailyApprovedSummaryMessages(
         `${prefix}🌅 <b>แจ้งเตือนรายการค้างอนุมัติวันนี้</b>`,
         `📅 ${esc(dateStrThai)}`,
         DIVIDER,
-        `⚠️ วันนี้ยังไม่มีรายการที่อนุมัติ แต่มีรายการค้างอนุมัติ/รอตรวจสลิป <b>${pendingCount}</b> รายการ — กรุณาตรวจสอบในระบบแอดมิน`,
+        `⚠️ วันนี้ยังไม่มีรายการที่อนุมัติ แต่มีรายการค้างอนุมัติ <b>${pendingCount}</b> รายการ — กรุณาตรวจสอบในระบบแอดมิน`,
         DIVIDER,
       ].join("\n"),
     ];
@@ -668,7 +678,7 @@ export function buildDailyApprovedSummaryMessages(
 
   const pendingFooter =
     pendingCount > 0
-      ? `\n\n⚠️ มีรายการค้างอนุมัติ/รอตรวจสลิปวันนี้ <b>${pendingCount}</b> รายการ — กรุณาตรวจสอบในระบบแอดมิน`
+      ? `\n\n⚠️ มีรายการค้างอนุมัติวันนี้ <b>${pendingCount}</b> รายการ — กรุณาตรวจสอบในระบบแอดมิน`
       : "";
 
   const renderChunk = (
@@ -935,5 +945,36 @@ export async function sendTelegramDailyApprovedSummary(
       count: 0,
       error: "ส่งสรุปรายการจองประจำวันเข้า Telegram ไม่สำเร็จ",
     };
+  }
+}
+
+/** Sent by the cron on the 25th: room usage for the current month, approved bookings only. */
+export async function sendTelegramMonthlySummary(
+  db: D1Database,
+  now: Date = new Date(),
+  encryptionSecretOverride?: string
+): Promise<SendResult> {
+  try {
+    const cfg = await getSendConfig(db, encryptionSecretOverride);
+    if (!cfg) return { success: true, skipped: true };
+
+    const monthKey = reportCurrentMonth(now);
+    const report = await getMonthlyReport(db, monthKey);
+    const used = report.rooms.filter((r) => r.count > 0);
+    const text = [
+      `📊 <b>สรุปการใช้ห้องประชุม ${esc(thaiMonthYearFull(monthKey))}</b>`,
+      `ข้อมูล ณ ${esc(formatThaiEpochDate(Math.floor(now.getTime() / 1000), true))} (รวมที่จองล่วงหน้าถึงสิ้นเดือน)`,
+      "",
+      `✅ อนุมัติ: <b>${report.total_bookings}</b> รายการ • ${report.total_hours.toLocaleString("th-TH")} ชม.`,
+      `❌ ยกเลิกการจอง: ${report.cancelled_count} รายการ`,
+      `💰 ยอดรวม: ฿${report.financial.grand_total_thb.toLocaleString("th-TH")}`,
+      ...(used.length > 0
+        ? ["", ...used.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
+        : []),
+    ].join("\n");
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: fitTelegramLimit(text) });
+    return sent.ok ? { success: true } : { success: false, error: sent.error };
+  } catch {
+    return { success: false, error: "ส่งสรุปรายเดือนเข้า Telegram ไม่สำเร็จ" };
   }
 }

@@ -1,5 +1,5 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
-import { formatFoodAudience, notificationExtras, onlineMeetingUrl, paymentMethodLabel } from "./booking-extras";
+import { formatFoodAudience, notificationExtras, onlineMeetingUrl } from "./booking-extras";
 import { epochToBangkokDateStr } from "./calendar-rooms";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
@@ -249,12 +249,8 @@ export async function attachBookingItems(db: D1Database, booking: BookingWithDet
 }
 
 // ponytail: single fee formatter for both LINE Flex & Telegram messages
-export function formatFeeDisplay(totalPrice: number, meetingType: string): string {
-  if (meetingType === "internal") {
-    return totalPrice === 0
-      ? "฿0 (สิทธิ์ภายในองค์กร — ยกเว้นค่าห้อง/มัดจำ)"
-      : `฿${totalPrice.toLocaleString("th-TH")} (เฉพาะค่าอาหาร — ฟรีค่าห้อง)`;
-  }
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function formatFeeDisplay(totalPrice: number, _meetingType?: string): string {
   return `฿${totalPrice.toLocaleString("th-TH")} (รวม VAT)`;
 }
 
@@ -505,18 +501,6 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                   },
                 ],
               },
-              ...(paymentMethodLabel(booking)
-                ? [
-                    {
-                      type: "box",
-                      layout: "horizontal",
-                      contents: [
-                        { type: "text", text: "ช่องทางชำระเงิน:", size: "xs", color: "#8e8e99", flex: 3 },
-                        { type: "text", text: paymentMethodLabel(booking), size: "xs", color: "#1e1e24", flex: 5, wrap: true },
-                      ],
-                    },
-                  ]
-                : []),
               {
                 type: "box",
                 layout: "vertical",
@@ -923,12 +907,31 @@ export async function sendLineApprovedNotification(
     }
 
     // 1. Check queue record
-    const queueRecord = await db
+    let queueRecord = await db
       .prepare(
         "SELECT id, retry_key, status, attempts FROM line_notifications WHERE booking_id = ? ORDER BY created_at DESC LIMIT 1"
       )
       .bind(bookingId)
       .first<{ id: string; retry_key: string; status: string; attempts: number }>();
+
+    // A booking created as approved has no queue row yet: create it from its history.
+    if (!queueRecord) {
+      const history = await db
+        .prepare(
+          "SELECT h.id FROM booking_status_history h JOIN bookings b ON b.id = h.booking_id WHERE h.booking_id = ? AND h.to_status = 'approved' AND b.status = 'approved' LIMIT 1"
+        )
+        .bind(bookingId)
+        .first<{ id: string }>();
+      if (history) {
+        queueRecord = { id: crypto.randomUUID(), retry_key: crypto.randomUUID(), status: "pending", attempts: 0 };
+        await db
+          .prepare(
+            "INSERT INTO line_notifications (id, booking_id, history_id, retry_key, status, attempts, created_at) VALUES (?, ?, ?, ?, 'pending', 0, ?) ON CONFLICT(booking_id, history_id) DO NOTHING"
+          )
+          .bind(queueRecord.id, bookingId, history.id, queueRecord.retry_key, Math.floor(Date.now() / 1000))
+          .run();
+      }
+    }
 
     if (!queueRecord) {
       return { success: false, error: "No line_notification record found for this booking" };
@@ -1219,7 +1222,6 @@ export async function sendLinePaymentSlipNotification(
       `วันที่: ${dateStr} (${timeStr})`,
       `ยอดรวม: ${formatFeeDisplay(grandTotal, booking.meeting_type)}`,
       ...(booking.deposit_thb ? [`เงินมัดจำ: ${booking.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
-      ...(paymentMethodLabel(booking) ? [`ช่องทางชำระเงิน: ${paymentMethodLabel(booking)}`] : []),
       ...(verified && booking.deposit_thb && grandTotal > booking.deposit_thb
         ? [`ยอดคงเหลือ: ${(grandTotal - booking.deposit_thb).toLocaleString("th-TH")} บาท`]
         : []),

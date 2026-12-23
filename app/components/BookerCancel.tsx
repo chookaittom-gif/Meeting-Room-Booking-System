@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { getRoomName, CASH_PAYMENT_INFO } from "@/lib/types";
+import { getRoomName } from "@/lib/types";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
 import { useAlertDialog } from "@/app/components/AlertDialog";
 
@@ -23,8 +23,8 @@ interface Verified {
 const STATUS_LABEL: Record<string, string> = {
   pending: "รอการอนุมัติ",
   approved: "อนุมัติแล้ว",
-  rejected: "ไม่อนุมัติ",
-  cancelled: "ยกเลิกแล้ว",
+  rejected: "ยกเลิกการจอง",
+  cancelled: "ยกเลิกการจอง",
 };
 
 /** Booker view inside a calendar popup: details appear only after the phone digits match the code. */
@@ -136,12 +136,6 @@ export function BookerCancel({
           </p>
           <p><strong className="text-[#18181b]">ยอดรวม:</strong> {result.grand_total_thb.toLocaleString()} บาท</p>
           {result.deposit_thb > 0 && <p><strong className="text-[#18181b]">เงินมัดจำ:</strong> {result.deposit_thb.toLocaleString()} บาท</p>}
-          {(result.grand_total_thb > 0 || result.deposit_thb > 0) && (
-            <p>
-              <strong className="text-[#18181b]">ช่องทางชำระเงิน:</strong> {result.payment_method === "cash" ? "เงินสด" : "โอนเงิน"}
-              {result.payment_method === "cash" && result.payment_status !== "verified" ? ` (${CASH_PAYMENT_INFO})` : ""}
-            </p>
-          )}
           {result.can_cancel ? (
             <button type="button" disabled={busy} onClick={cancel} className="w-full min-h-[44px] mt-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold disabled:opacity-50 cursor-pointer">
               {busy ? "กำลังยกเลิก..." : "ยกเลิกการจอง"}
@@ -149,7 +143,7 @@ export function BookerCancel({
           ) : (
             (result.status === "pending" || result.status === "approved") && (
               <p className="font-semibold text-amber-800">
-                ยกเลิกเองไม่ได้ (ต้องก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่แนบสลิปหรือชำระเงิน) กรุณาติดต่อเจ้าหน้าที่
+                ยกเลิกเองไม่ได้ (ต้องก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่ชำระเงิน) กรุณาติดต่อเจ้าหน้าที่
               </p>
             )
           )}

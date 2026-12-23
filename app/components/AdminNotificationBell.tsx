@@ -185,13 +185,13 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
       case "rejected":
         return {
           icon: <XCircle className="w-3.5 h-3.5 text-rose-600" />,
-          title: "ไม่อนุมัติ",
+          title: "ยกเลิกการจอง",
           bg: "bg-rose-50 text-rose-800 border-rose-200",
         };
       case "cancelled":
         return {
           icon: <AlertTriangle className="w-3.5 h-3.5 text-gray-600" />,
-          title: "ยกเลิกแล้ว",
+          title: "ยกเลิกการจอง",
           bg: "bg-gray-100 text-gray-700 border-gray-200",
         };
       default:

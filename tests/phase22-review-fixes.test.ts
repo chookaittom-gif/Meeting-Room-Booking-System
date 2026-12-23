@@ -11,7 +11,7 @@ import { POST as bookingPOST } from '../app/api/bookings/route';
 import { PATCH as statusPATCH } from '../app/api/bookings/[id]/status/route';
 import { POST as lookupPOST } from '../app/api/bookings/status-lookup/route';
 import { LOOKUP_MAX_FAILS_PER_CODE } from '../lib/status-lookup';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import {
   createBookingAtomic,
@@ -55,6 +55,7 @@ describe('Phase 22: review fixes (catalog keys, payload shapes, meeting-type gua
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
     setTestDatabase(db);
   });
 

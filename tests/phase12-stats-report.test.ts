@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { getMonthlyReport } from '../lib/monthly-report';
 import { getBookingStats } from '../lib/stats';
 
@@ -14,6 +14,7 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
   beforeEach(() => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
   });
 
   // Inserts `days` rows (3h each) linked as one group; group id = first row id
@@ -55,7 +56,7 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     const r = await getMonthlyReport(db, '2030-03');
     expect(r.pending_count).toBe(1);
     expect(r.rejected_count).toBe(1);
-    expect(r.cancelled_count).toBe(1);
+    expect(r.cancelled_count).toBe(2); // old rejected rows count as cancelled
     expect(r.total_bookings).toBe(0);
   });
 

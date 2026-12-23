@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import {
   createBookingAtomic,
   updateBookingStatus,
@@ -22,6 +22,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
   beforeEach(async () => {
     db = createMemoryD1Database();
     applyAllMigrations(db);
+    useLegacyPending(db);
   });
 
   // -------------------------------------------------------------
@@ -474,8 +475,8 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       categoryLabel: 'จัดเลี้ยงและงานแต่งงาน',
     });
     expect(calculateRoomFee('floor2', 'internal')).toEqual({
-      roomFee: 0,
-      deposit: 0,
+      roomFee: 15000,
+      deposit: 7500,
       categoryLabel: 'ประชุมภายในองค์กร',
     });
 
@@ -496,8 +497,8 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       categoryLabel: 'จัดเลี้ยงและงานแต่งงาน',
     });
     expect(calculateRoomFee('floor7', 'internal')).toEqual({
-      roomFee: 0,
-      deposit: 0,
+      roomFee: 30000,
+      deposit: 15000,
       categoryLabel: 'ประชุมภายในองค์กร',
     });
 
@@ -518,8 +519,8 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
       categoryLabel: 'จัดเลี้ยงและงานแต่งงาน',
     });
     expect(calculateRoomFee('hybridLearning', 'internal')).toEqual({
-      roomFee: 0,
-      deposit: 0,
+      roomFee: 8000,
+      deposit: 4000,
       categoryLabel: 'ประชุมภายในองค์กร',
     });
 
@@ -543,7 +544,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(row?.deposit_thb).toBe(17500);
   });
 
-  it('7.2.1 should set room_fee_thb = 0 and deposit_thb = 0 for internal meeting_type', async () => {
+  it('7.2.1 should set the seminar rate for internal meeting_type', async () => {
     const payload = makeValidPayload({
       room_id: 'floor7',
       meeting_type: 'internal',
@@ -551,12 +552,12 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     });
 
     const { booking } = await createBookingAtomic(db, payload);
-    expect(booking.room_fee_thb).toBe(0);
-    expect(booking.deposit_thb).toBe(0);
+    expect(booking.room_fee_thb).toBe(15000);
+    expect(booking.deposit_thb).toBe(15000);
 
     const row = await db.prepare('SELECT room_fee_thb, deposit_thb FROM bookings WHERE id = ?').bind(booking.id).first<{ room_fee_thb: number; deposit_thb: number }>();
-    expect(row?.room_fee_thb).toBe(0);
-    expect(row?.deposit_thb).toBe(0);
+    expect(row?.room_fee_thb).toBe(15000);
+    expect(row?.deposit_thb).toBe(15000);
   });
 
   it('7.3 should allow booking beyond 30 days and reject more than 365 days in advance', async () => {

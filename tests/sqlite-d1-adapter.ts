@@ -40,6 +40,24 @@ export function applyAllMigrations(db: D1Database) {
   }
 }
 
+/**
+ * Test-only: new bookings are approved at once, but rows left "pending" by the old approval flow
+ * still exist and can be approved, edited or cancelled. This makes created bookings look like those.
+ */
+export function useLegacyPending(db: D1Database) {
+  db.exec(`
+    CREATE TRIGGER test_legacy_booking AFTER INSERT ON booking_status_history
+      WHEN NEW.from_status IS NULL AND NEW.to_status = 'approved'
+      BEGIN
+        UPDATE bookings SET status = 'pending' WHERE id = NEW.booking_id OR booking_group_id = NEW.booking_id;
+        UPDATE booking_status_history SET to_status = 'pending' WHERE id = NEW.id;
+      END;
+    CREATE TRIGGER test_legacy_notice AFTER INSERT ON notifications WHEN NEW.event_type = 'approved'
+      AND EXISTS (SELECT 1 FROM booking_status_history WHERE id = NEW.history_id AND from_status IS NULL)
+      BEGIN UPDATE notifications SET event_type = 'pending' WHERE id = NEW.id; END;
+  `);
+}
+
 export function createMemoryD1Database(): D1Database {
   const db = new DatabaseSync(':memory:');
 
