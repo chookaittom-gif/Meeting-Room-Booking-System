@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `0be05890-f140-42c9-81a0-be8cb6342d47` (commit `050cc25`; ไม่มี migration; rollback: `npx wrangler rollback 66d3d63f-f5b0-4085-890d-0680a9f2532d`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `0a93ee20-e486-4f1f-b184-70900724b1c6` (commit `71386ab`; ไม่มี migration; rollback: `npx wrangler rollback 0be05890-f140-42c9-81a0-be8cb6342d47`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,11 +17,11 @@
 
 ---
 
-## ⏳ งานล่าสุด (23 ธันวาคม 2569) — จองแล้วอนุมัติทันที + อีเมลเดียว (commit แล้ว ยังไม่ deploy)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — จองแล้วอนุมัติทันที + อีเมลเดียว (deploy แล้ว)
 
 - commit `71386ab`: จองห้องว่าง = อนุมัติทันที; ตัดไม่อนุมัติ/แนบสลิป/ลิงก์จ่ายเงิน; อีเมลยืนยันฉบับเดียว (ติดต่อคุณนาถลดา); หน่วยงานภายในคิดอัตราเดียวกับภายนอก; admin แก้รายการอนุมัติแล้วได้ + Telegram แจ้งย้ายห้อง; สรุปรายเดือนวันที่ 25; สถานะเหลืออนุมัติ/ยกเลิก
 - ตรวจแล้ว: typecheck PASS, lint PASS (มี warnings), test 357/357 PASS, UI local PASS
-- ค้าง: `npm run deploy` (ถูก auto mode บล็อก), smoke แบบอ่านอย่างเดียว (ห้ามสร้างการจองทดสอบบน production), `git push origin main`; rollback target `0be05890-f140-42c9-81a0-be8cb6342d47`
+- Deploy: `0a93ee20-e486-4f1f-b184-70900724b1c6`; smoke อ่านอย่างเดียว PASS (หน้าหลัก/book/status/calendar/pay/admin login = 200, `/api/payments/x` = 404, ค่าห้องภายใน = สัมมนาทุกห้อง); ยังไม่ได้ลองจองจริง/ส่งแจ้งเตือนจริง/cron รายเดือนบน production; rollback target `0be05890-f140-42c9-81a0-be8cb6342d47`
 - ข้อควรทราบ: แก้ไขใบจองภายในเก่าที่เคยฟรีจะคิดเงินใหม่; ผู้จองไม่ได้อีเมลเมื่อย้ายห้อง; รายการ pending เก่าให้ admin เคลียร์
 
 ## ✅ ก่อนหน้า (23 ธันวาคม 2569) — สรุป Telegram รายวัน: ตัวเลขคนอ่านชัดขึ้น (deploy แล้ว)
