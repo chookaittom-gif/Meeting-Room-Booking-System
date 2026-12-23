@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `38bc292c-5bc1-4a2f-bd95-963b78b0f98c` (commit `99866d7`)
+- **Latest Deployed Version**: `bd4a5f88-6d4a-4f59-b3dd-f836d463cfb0` (commit `5c469ac`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — ปุ่มสลับมุมมองปฏิทินไม่ตัดบรรทัดบนแท็บเล็ต (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — ส่ง PDF รายงานรายเดือนเข้า Telegram (deploy แล้ว, ยังไม่ได้ส่งจริง)
+- **Deploy**: Version `bd4a5f88-6d4a-4f59-b3dd-f836d463cfb0` (commit `5c469ac`), rollback `38bc292c-5bc1-4a2f-bd95-963b78b0f98c`
+- วันที่ 25 ตี 5: ข้อความสรุปเดิม ตามด้วย PDF ของ `/report` (`lib/report-pdf.ts`, binding `BROWSER`, `@cloudflare/puppeteer`); ปุ่ม superadmin "ทดสอบส่งรายงานจริง" (`action: monthly_pdf`)
+- PDF มีชื่อและเบอร์ผู้ประสานงานตามหน้า `/report` (ผู้ใช้เลือก); ถ้าซ่อนเบอร์บนหน้านั้น ใน PDF จะหายด้วย; `/report` ยังเปิดได้โดยไม่ login
+- **ตรวจ**: typecheck, lint, 353 unit, 15 e2e ผ่าน; สร้าง PDF จาก production ด้วย Browser Run ผ่าน wrangler dev ได้ 3 หน้า ฟอนต์ไทยถูก; ปุ่ม 375/1366 สูง 44px ไม่ล้น (mock API); production `/`, `/report`, `/admin/login`, `/calendar` 200, API ไม่ login 401
+- **รอผล**: กดปุ่มทดสอบบน production ดูไฟล์ในกลุ่ม; cron 25 ธ.ค. ตี 5 (เสี่ยง CPU limit แผนฟรีใน cron ยังไม่ได้พิสูจน์ — ดู log `[cron:monthly-pdf]`)
+
+## ก่อนหน้า (23 ธันวาคม 2569) — ปุ่มสลับมุมมองปฏิทินไม่ตัดบรรทัดบนแท็บเล็ต (deploy แล้ว)
 - **Deploy**: Version `38bc292c-5bc1-4a2f-bd95-963b78b0f98c` (commit `99866d7`), rollback `fc492978-5a9f-4ea1-9632-ca98c517cfa8`
 - `PublicCalendar.tsx`: กลุ่มปุ่ม "ปฏิทินรายเดือน / รายการจอง" เป็น `shrink-0 whitespace-nowrap`
 - **ตรวจ**: typecheck, lint, 351 unit, 15 e2e ผ่าน; local 320/375/640/768/1366/1920 ปุ่มสูง 44px บรรทัดเดียว ไม่ล้น; production `/`, `/calendar` 200, API admin 401, จอ 768 ปุ่มบรรทัดเดียว
