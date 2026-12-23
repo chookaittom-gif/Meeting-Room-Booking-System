@@ -39,20 +39,12 @@ import {
   Building2,
   Pencil,
 } from "lucide-react";
-import { verifiedPaymentLabel } from "@/lib/booking-extras";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
   pending: { label: "รอการอนุมัติ", bg: "bg-amber-50", text: "text-amber-900", border: "border-amber-300", dot: "bg-amber-500", pulse: true },
   approved: { label: "อนุมัติแล้ว", bg: "bg-emerald-50", text: "text-emerald-900", border: "border-emerald-300", dot: "bg-emerald-500", pulse: false },
   rejected: { label: "ยกเลิกการจอง", bg: "bg-rose-50", text: "text-rose-900", border: "border-rose-300", dot: "bg-rose-500", pulse: false },
   cancelled: { label: "ยกเลิกการจอง", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
-};
-
-const PAYMENT_BADGE_CONFIG: Record<string, { label: string; cls: string }> = {
-  verified: { label: "ชำระเงินแล้ว", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  submitted: { label: "รอตรวจสลิป", cls: "bg-sky-50 text-sky-800 border-sky-200" },
-  rejected: { label: "ขอสลิปใหม่", cls: "bg-rose-50 text-rose-800 border-rose-200" },
-  unpaid: { label: "รอชำระเงิน", cls: "bg-amber-50 text-amber-800 border-amber-200" },
 };
 
 function formatThaiDate(epochSec: number): string {
@@ -852,14 +844,6 @@ export default function AdminDashboardPage() {
                       <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
                       {cfg.label}
                     </span>
-                    {b.status === "approved" && b.payment_status === "verified" && (() => {
-                      const pCfg = PAYMENT_BADGE_CONFIG[b.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
-                      return (
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${pCfg.cls}`}>
-                          {b.payment_status === "verified" ? verifiedPaymentLabel(b.deposit_thb, pCfg.label) : pCfg.label}
-                        </span>
-                      );
-                    })()}
                     <span className="text-xs font-bold text-[#582c83] bg-[#f5f0fa] border border-[#582c83]/15 px-2.5 py-1 rounded-xl">
                       {b.room_name}
                     </span>

@@ -140,7 +140,3 @@ export function notificationExtras(b: ExtraSource): { label: string; value: stri
   return rows;
 }
 
-/** One payment status per booking: with a deposit, "verified" means the deposit was received. */
-export function verifiedPaymentLabel(depositThb: number | null | undefined, fallback: string): string {
-  return depositThb ? "ได้รับมัดจำแล้ว" : fallback;
-}

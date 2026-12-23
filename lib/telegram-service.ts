@@ -21,7 +21,7 @@ import {
   formatSnackTimes,
   formatFoodAudience,
   formatOnlineMeeting,
-  onlineMeetingUrl, verifiedPaymentLabel } from "./booking-extras";
+  onlineMeetingUrl } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
@@ -413,38 +413,11 @@ function typeChangedText(
   ].join("\n");
 }
 
-/** Payment slip uploaded: notify admins to verify (no booker contact or invoice PII). */
-function paymentText(b: BookingWithDetails, verified: boolean): string {
-  const { dateStr, timeStr } = formatBookingSchedule(b);
-  const note = (b.payment_note ?? "").trim().slice(0, 200);
-  return [
-    verified
-      ? `✅ <b>PAYMENT · ${b.deposit_thb ? "ได้รับมัดจำแล้ว" : "ยืนยันรับชำระเงินแล้ว"}</b>`
-      : b.payment_method === "cash"
-      ? "💳 <b>PAYMENT · ข้อมูลใบเสร็จ (ชำระเงินสด)</b>"
-      : "💳 <b>PAYMENT · แนบสลิปโอนเงินใหม่ (รอตรวจสอบ)</b>",
-    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
-    "",
-    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
-    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
-    `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
-    `📅 วันที่: ${esc(dateStr)}`,
-    `⏰ เวลา: ${esc(timeStr)}`,
-    `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
-    ...(b.deposit_thb ? [`💵 เงินมัดจำ: ${b.deposit_thb.toLocaleString("th-TH")} บาท`] : []),
-    ...(verified && b.deposit_thb && bookingGrandTotal(b) > b.deposit_thb
-      ? [`🧾 ยอดคงเหลือ: ${(bookingGrandTotal(b) - b.deposit_thb).toLocaleString("th-TH")} บาท`]
-      : []),
-    ...(note && !verified ? [`📝 หมายเหตุ: ${esc(note)}`] : []),
-    ...(b.payment_method === "cash" && !verified ? ["รอรับเงินสด แล้วกด “รับเงินสดแล้ว” (ไม่ต้องตรวจสลิป)"] : []),
-  ].join("\n");
-}
-
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
 
-async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | "payment_submitted" | "payment_verified" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
+async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
   try {
     const cfg = await getSendConfig(db);
     if (!cfg) return { success: true, skipped: true };
@@ -463,10 +436,6 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         ? { text: pendingText(booking), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
         : kind === "approved"
           ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
-          : kind === "payment_submitted"
-            ? { text: paymentText(booking, false), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
-            : kind === "payment_verified"
-              ? { text: paymentText(booking, true), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
             : "status" in kind
               ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code, dateStr) }
               : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard(booking.booking_code, dateStr) };
@@ -479,8 +448,6 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
 
 export const sendTelegramPendingNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "pending");
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
-export const sendTelegramPaymentSlipNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_submitted");
-export const sendTelegramPaymentVerifiedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_verified");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
 function editedText(bookingCode: string, byAdmin: string, summary: string, roomChange?: { from: string; to: string }): string {
@@ -575,13 +542,6 @@ function clipForSummary(text: string, max = 100): string {
   return text.length > max ? `${text.slice(0, max).trimEnd()}… ดูต่อในปฏิทิน` : text;
 }
 
-function summaryPaymentLabel(b: DailySummaryBookingRow): string | null {
-  if (b.group_due === undefined) return null;
-  if (b.payment_status === "verified") return verifiedPaymentLabel(b.deposit_thb ?? 0, "ชำระแล้ว");
-  if (!b.group_due) return "ไม่มีค่าใช้จ่าย";
-  return "ยังไม่ชำระ";
-}
-
 const THAI_WEEKDAYS_FULL = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 
 /** Compute UTC epoch bounds [startSec, endSec] for the Bangkok (UTC+7) calendar date of `now`. */
@@ -617,7 +577,6 @@ function formatDailySummaryBlock(
     b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
   const org = b.organization_name?.trim() ? ` (${esc(b.organization_name.trim())})` : "";
   const room = esc(ROOM_NAMES[b.room_id] || b.room_id);
-  const payment = summaryPaymentLabel(b);
   const headerLine = isAdvanceSetup
     ? `<b>${idx + 1}. 🔧 ${esc(formatThaiEpochTime(b.setup_starts_at!))}</b> | ${room} (จัดเตรียมสำหรับ ${esc(formatThaiEpochDate(b.starts_at, true))} ${esc(startClock)}–${esc(endClock)})`
     : `<b>${idx + 1}. ⏰ ${esc(`${startClock} – ${endClock}`)}</b> | ${room}${esc(dayTag)}`;
@@ -648,7 +607,7 @@ function formatDailySummaryBlock(
     headerLine,
     `   📌 <b>${esc(b.activity_name)}</b>${org}`,
     `   👤 ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
-    `   👥 ${totalPeople} คน (ผู้เข้าร่วม ${b.attendees_count ?? 0} + ผู้จัดงาน ${b.staff_count ?? 0})${payment ? ` | 💰 ${payment}` : ""}`,
+    `   👥 ${totalPeople} คน (ผู้เข้าร่วม ${b.attendees_count ?? 0} + ผู้จัดงาน ${b.staff_count ?? 0})`,
     ...setupLine,
     ...layoutLine,
     ...equipmentLine,

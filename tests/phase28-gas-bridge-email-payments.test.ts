@@ -11,7 +11,6 @@ import {
   POST as adminLayoutsPOST,
   DELETE as adminLayoutsDELETE,
 } from '../app/api/admin/layout-images/route';
-import { PATCH as adminPaymentPATCH } from '../app/api/admin/bookings/[id]/payment/route';
 import {
   GET as emailSettingsGET,
   PATCH as emailSettingsPATCH,

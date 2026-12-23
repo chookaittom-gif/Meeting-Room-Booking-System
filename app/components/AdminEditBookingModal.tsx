@@ -708,11 +708,6 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
 
         {/* Sticky Footer */}
         <div className="shrink-0 px-4 sm:px-6 py-3 border-t border-[#e6e2ea] bg-[#faf7fd] flex flex-wrap items-center justify-end gap-2.5">
-          {(booking.payment_status === "submitted" || booking.payment_status === "verified") && (
-            <p role="alert" className="w-full text-xs font-bold text-amber-800">
-              ใบจองนี้ชำระเงินแล้ว การแก้ไขอาจทำให้ยอดเงินไม่ตรงกับที่ชำระ กรุณาตรวจสอบก่อนบันทึก
-            </p>
-          )}
           <button
             type="button"
             disabled={isSaving}

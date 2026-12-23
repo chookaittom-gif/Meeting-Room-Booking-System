@@ -18,17 +18,6 @@ const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: st
   cancelled: { label: "ยกเลิกการจอง", bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-300", dot: "bg-gray-400", pulse: false },
 };
 
-const PAYMENT_BADGE_CONFIG: Record<string, { label: string; modalLabel: string; cls: string }> = {
-  verified: { label: "ชำระเงินแล้ว", modalLabel: "ยืนยันรับชำระเงินแล้ว", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  submitted: { label: "รอตรวจสลิป", modalLabel: "ส่งสลิปแล้ว • รอตรวจสอบ", cls: "bg-sky-50 text-sky-800 border-sky-200" },
-  rejected: { label: "ขอสลิปใหม่", modalLabel: "ขอสลิปใหม่", cls: "bg-rose-50 text-rose-800 border-rose-200" },
-  unpaid: { label: "รอชำระเงิน", modalLabel: "รอชำระเงิน", cls: "bg-amber-50 text-amber-800 border-amber-200" },
-};
-
-function bookingHasPaymentDue(b: any): boolean {
-  return ((b?.room_fee_thb || 0) * (b?.days_total || 1) + groupFoodTotal(b) + (b?.deposit_thb || 0)) > 0;
-}
-
 function formatThaiDate(epochSec: number): string {
   const d = new Date(epochSec * 1000);
   const bangkok = new Date(d.getTime() + 7 * 3600 * 1000);
@@ -126,7 +115,6 @@ export default function BookingDetailModal({
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<any>(null);
   const [loadError, setLoadError] = useState("");
   const [isProcessingAction, setIsProcessingAction] = useState(false);
-  const [paymentActionNote, setPaymentActionNote] = useState("");
   const [editingBooking, setEditingBooking] = useState<any>(null);
 
   const canManage = (role === "admin" || role === "superadmin");
@@ -467,95 +455,6 @@ export default function BookingDetailModal({
                     );
                   })()}
 
-                  {/* Payment Slip & Verification */}
-                  {(() => {
-                    const hasPaymentDue = bookingHasPaymentDue(selectedBookingDetails);
-                    const canVerifyPayment =
-                      canManage &&
-                      selectedBookingDetails.status === "approved" &&
-                      hasPaymentDue;
-                    const showPaymentSection =
-                      selectedBookingDetails.payment_status === "verified" || canVerifyPayment;
-                    if (!showPaymentSection) return null;
-                    const modalPayCfg = PAYMENT_BADGE_CONFIG[selectedBookingDetails.payment_status || "unpaid"] ?? PAYMENT_BADGE_CONFIG.unpaid;
-                    return (
-                    <div className="space-y-3 p-4 rounded-2xl border border-[#e6e2ea] bg-white text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-bold text-[#582c83]">การชำระเงิน</h4>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${modalPayCfg.cls}`}
-                        >
-                          {selectedBookingDetails.payment_status === "verified" ? verifiedPaymentLabel(selectedBookingDetails.deposit_thb, modalPayCfg.modalLabel) : modalPayCfg.modalLabel}
-                        </span>
-                      </div>
-
-                      {selectedBookingDetails.payment_note && (
-                        <p className="text-xs sm:text-sm text-[#595963] break-words">หมายเหตุ: {selectedBookingDetails.payment_note}</p>
-                      )}
-
-                      {canVerifyPayment && (
-                        <div className="space-y-2 pt-1">
-                          <input
-                            type="text"
-                            value={paymentActionNote}
-                            onChange={(e) => setPaymentActionNote(e.target.value)}
-                            maxLength={500}
-                            aria-label="หมายเหตุการชำระเงิน"
-                            placeholder="หมายเหตุการชำระเงิน (เช่น เลขที่ใบเสร็จ)"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-sm text-[#1e1e24] placeholder:text-[#8e8e99] focus:outline-none focus:ring-2 focus:ring-[#582c83] min-h-[44px]"
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              disabled={isProcessingAction || selectedBookingDetails.payment_status === "verified"}
-                              onClick={async () => {
-                                setIsProcessingAction(true);
-                                try {
-                                  const note = paymentActionNote.trim();
-                                  const res = await fetch(`/api/admin/bookings/${selectedBookingDetails.id}/payment`, {
-                                    method: "PATCH",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({
-                                      payment_status: "verified",
-                                      ...(note ? { payment_note: note } : {}),
-                                    }),
-                                  });
-                                  const data = (await res.json().catch(() => ({}))) as any;
-                                  if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
-                                  setSelectedBookingDetails((prev: any) =>
-                                    prev
-                                      ? {
-                                          ...prev,
-                                          payment_status: "verified",
-                                          payment_note: data.payment_note ?? (prev.payment_status === "rejected" ? null : prev.payment_note),
-                                          payment_verified_at: data.payment_verified_at ?? prev.payment_verified_at,
-                                        }
-                                      : prev
-                                  );
-                                  setPaymentActionNote("");
-                                  onChanged();
-                                } catch (err) {
-                                  await dialog.alert({
-                                    title: "เกิดข้อผิดพลาด",
-                                    message: err instanceof Error ? err.message : "อัปเดตไม่สำเร็จ",
-                                    tone: "danger",
-                                    confirmLabel: "รับทราบ",
-                                    cancelLabel: "",
-                                  });
-                                } finally {
-                                  setIsProcessingAction(false);
-                                }
-                              }}
-                              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold touch-target disabled:opacity-50 cursor-pointer"
-                            >
-                              ยืนยันรับชำระเงิน
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                    );
-                  })()}
                 </div>
 
                 {/* Right Column: Food items, Equipment & Notes, Status History */}

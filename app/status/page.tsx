@@ -5,11 +5,10 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Search, Loader2 } from "lucide-react";
 import { formatThaiEpochDate, formatThaiEpochTime } from "@/lib/date-utils";
-import { formatSetupTime, verifiedPaymentLabel } from "@/lib/booking-extras";
+import { formatSetupTime } from "@/lib/booking-extras";
 import { getRoomName } from "@/lib/types";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
 
-import type { PaymentStatus } from "@/lib/types";
 
 const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> = {
   pending: {
@@ -34,18 +33,7 @@ const STATUS_VIEW: Record<string, { label: string; hint: string; cls: string }> 
   },
 };
 
-const PAYMENT_STATUS_VIEW = {
-  unpaid: {
-    label: "รอชำระเงิน",
-    hint: "กรุณาติดต่อชำระเงินกับคุณนาถลดา ศรียะพันธ์ (โทร 085-032-8101)",
-    cls: "bg-amber-50 text-amber-900 border-amber-300",
-  },
-  verified: {
-    label: "ชำระเงินเรียบร้อย",
-    hint: "ยืนยันรับชำระเงินเรียบร้อยแล้ว การจองสมบูรณ์",
-    cls: "bg-emerald-50 text-emerald-900 border-emerald-300",
-  },
-};
+const PAYMENT_CONTACT_HINT = "กรุณาติดต่อชำระเงินกับคุณนาถลดา ศรียะพันธ์ (โทร 085-032-8101)";
 
 interface PublicStatus {
   booking_code: string;
@@ -63,9 +51,6 @@ interface PublicStatus {
   deposit_thb: number;
   grand_total_thb: number;
   reject_reason: string | null;
-  payment_status?: PaymentStatus;
-  payment_note?: string | null;
-  payment_verified_at?: number | null;
   can_cancel?: boolean;
   payment_method?: "transfer" | "cash";
 }
@@ -155,12 +140,6 @@ function BookingStatus() {
 
   const view = result ? STATUS_VIEW[result.status] ?? { label: result.status, hint: "", cls: "bg-gray-100 text-gray-700 border-gray-300" } : null;
   const hasPaymentDue = result ? result.grand_total_thb > 0 || result.deposit_thb > 0 : false;
-  const paymentView =
-    result && result.status === "approved" && hasPaymentDue
-      ? result.payment_status === "verified"
-        ? { ...PAYMENT_STATUS_VIEW.verified, label: verifiedPaymentLabel(result.deposit_thb, PAYMENT_STATUS_VIEW.verified.label), ...(result.deposit_thb > 0 && { hint: "ได้รับเงินมัดจำแล้ว การจองสมบูรณ์" }) }
-        : PAYMENT_STATUS_VIEW.unpaid
-      : null;
   const days = result?.days_total ?? 1;
 
   return (
@@ -169,7 +148,7 @@ function BookingStatus() {
         <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${cancelMode ? "text-rose-700" : "text-[#1e1e24]"}`}>{cancelMode ? "ยกเลิกการจอง" : "เช็กสถานะการจอง"}</h1>
         <p className="text-sm text-[#595963] leading-relaxed">
           กรอกรหัสอ้างอิงการจองและเลข 4 ตัวท้ายของเบอร์โทรผู้ประสานงานที่ให้ไว้ตอนจอง
-          {cancelMode ? " เมื่อข้อมูลตรงกันจะมีปุ่มยกเลิก (ก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่ชำระเงิน)" : ""}
+          {cancelMode ? " เมื่อข้อมูลตรงกันจะมีปุ่มยกเลิก (ก่อนวันใช้ห้องอย่างน้อย 1 วัน)" : ""}
         </p>
       </div>
 
@@ -241,9 +220,6 @@ function BookingStatus() {
             </span>
             <div className="flex flex-wrap items-center justify-end gap-1.5">
               <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold border ${view.cls}`}>{view.label}</span>
-              {paymentView && (
-                <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold border ${paymentView.cls}`}>{paymentView.label}</span>
-              )}
             </div>
           </div>
 
@@ -285,16 +261,9 @@ function BookingStatus() {
           )}
 
           {result.status === "approved" ? (
-            paymentView ? (
-              <p className="text-xs sm:text-sm text-[#595963]">
-                {paymentView.hint}
-                {result.payment_status === "verified" && result.payment_verified_at
-                  ? ` (ยืนยันเมื่อ ${formatThaiEpochDate(result.payment_verified_at)})`
-                  : ""}
-              </p>
-            ) : (
-              <p className="text-xs sm:text-sm text-[#595963]">การจองได้รับการอนุมัติแล้ว (ไม่มีค่าใช้จ่าย)</p>
-            )
+            <p className="text-xs sm:text-sm text-[#595963]">
+              {hasPaymentDue ? PAYMENT_CONTACT_HINT : "การจองได้รับการอนุมัติแล้ว (ไม่มีค่าใช้จ่าย)"}
+            </p>
           ) : (
             view.hint && <p className="text-xs sm:text-sm text-[#595963]">{view.hint}</p>
           )}
@@ -303,12 +272,6 @@ function BookingStatus() {
               <strong>เหตุผล:</strong> {result.reject_reason}
             </p>
           )}
-          {result.status === "approved" && hasPaymentDue && result.payment_status === "verified" && result.payment_note && (
-            <p className="text-xs text-[#595963]">
-              <strong>หมายเหตุการชำระเงิน:</strong> {result.payment_note}
-            </p>
-          )}
-
           <div className="text-xs sm:text-sm text-[#595963] space-y-1.5 font-medium">
             <p><strong className="text-[#1e1e24]">กิจกรรม:</strong> {result.activity_name}</p>
             <p><strong className="text-[#1e1e24]">ห้อง:</strong> {getRoomName(result.room_id)}</p>

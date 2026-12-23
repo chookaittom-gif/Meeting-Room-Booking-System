@@ -143,7 +143,7 @@ export function BookerCancel({
           ) : (
             (result.status === "pending" || result.status === "approved") && (
               <p className="font-semibold text-amber-800">
-                ยกเลิกเองไม่ได้ (ต้องก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่ชำระเงิน) กรุณาติดต่อเจ้าหน้าที่
+                ยกเลิกเองไม่ได้ (ต้องก่อนวันใช้ห้องอย่างน้อย 1 วัน) กรุณาติดต่อเจ้าหน้าที่
               </p>
             )
           )}

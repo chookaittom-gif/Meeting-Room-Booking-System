@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     }
     if (found.kind === "not_found") return NextResponse.json({ error: LOOKUP_NOT_FOUND_MESSAGE }, { status: 404 });
 
-    const blocked = "ยกเลิกเองไม่ได้ (ยกเลิกได้ก่อนวันใช้ห้องอย่างน้อย 1 วัน และยังไม่ชำระเงิน) กรุณาติดต่อเจ้าหน้าที่";
+    const blocked = "ยกเลิกเองไม่ได้ (ยกเลิกได้ก่อนวันใช้ห้องอย่างน้อย 1 วัน) กรุณาติดต่อเจ้าหน้าที่";
     if (!found.booking.can_cancel) return NextResponse.json({ error: blocked }, { status: 409 });
 
     const row = await db

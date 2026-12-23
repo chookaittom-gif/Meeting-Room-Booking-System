@@ -245,8 +245,8 @@ describe('Phase 31: 7 policy & feature updates', () => {
     const mockText = tgCalls[0].body.text as string;
     expect(mockText).toContain('🧪');
     expect(mockText).toContain('BK-MOCK-001');
-    expect(mockText).toContain('💰 ได้รับมัดจำแล้ว');
-    expect(mockText).toContain('💰 ยังไม่ชำระ');
+    expect(mockText).not.toContain('💰');
+    expect(mockText).not.toContain('💰');
     if (process.env.PRINT_SUMMARY) process.stdout.write(mockText + '\n');
     expect(mockText).toContain('code=BK-MOCK-001&amp;open=1');
     expect(mockText).toContain('โต๊ะ:');
@@ -332,7 +332,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
       { ...manyRows[0], equipment_needed: 'ก'.repeat(200), group_due: 0, payment_status: 'unpaid' },
     ]);
     expect(clipped).toContain(`🎤 โสต: ${'ก'.repeat(100)}… ดูต่อในปฏิทิน`);
-    expect(clipped).toContain('💰 ไม่มีค่าใช้จ่าย');
+    expect(clipped).not.toContain('💰');
     // The kitchen needs the whole menu in the chat: the food line is never clipped
     const [fullMenu] = buildDailyApprovedSummaryMessages('วันนี้', [
       { ...manyRows[0], items: [{ item_code: 'boxed', item_name: 'ข'.repeat(200), quantity: 5 }] },
@@ -407,7 +407,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
 
     await sendTelegramDailyApprovedSummary(db, new Date((tomorrowNine + DAY - 4 * H) * 1000), KEY);
     expect(tgCalls[0].text).toContain('(วันที่ 2/2)');
-    expect(tgCalls[0].text).toContain('💰 ได้รับมัดจำแล้ว');
+    expect(tgCalls[0].text).not.toContain('💰');
   });
 
   it('31.3c: daily summary shows ops details & deep links for today, omits optional empties, hides catering on advance setup', async () => {
@@ -507,7 +507,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
 
     // Full block assertions
     expect(fullBlock).toContain('🪑 โต๊ะ:');
-    expect(fullBlock).toContain('💰 ยังไม่ชำระ');
+    expect(fullBlock).not.toContain('💰');
     expect(fullBlock).toContain('🎤 โสต: ไมค์ลอย, โปรเจคเตอร์');
     expect(fullBlock).toContain('💻 ออนไลน์: Zoom – https://zoom.us/j/123456789');
     expect(fullBlock).toContain('🍽️ อาหาร: อาหารว่างรอบเช้า (22 ชุด)');
