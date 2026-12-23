@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `fc492978-5a9f-4ea1-9632-ca98c517cfa8` (commit `2cdff59`)
+- **Latest Deployed Version**: `38bc292c-5bc1-4a2f-bd95-963b78b0f98c` (commit `99866d7`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,12 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — แยกปุ่มกรองห้อง/สถานะในปฏิทินหน้าแรกเป็นสองแถว (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — ปุ่มสลับมุมมองปฏิทินไม่ตัดบรรทัดบนแท็บเล็ต (deploy แล้ว)
+- **Deploy**: Version `38bc292c-5bc1-4a2f-bd95-963b78b0f98c` (commit `99866d7`), rollback `fc492978-5a9f-4ea1-9632-ca98c517cfa8`
+- `PublicCalendar.tsx`: กลุ่มปุ่ม "ปฏิทินรายเดือน / รายการจอง" เป็น `shrink-0 whitespace-nowrap`
+- **ตรวจ**: typecheck, lint, 351 unit, 15 e2e ผ่าน; local 320/375/640/768/1366/1920 ปุ่มสูง 44px บรรทัดเดียว ไม่ล้น; production `/`, `/calendar` 200, API admin 401, จอ 768 ปุ่มบรรทัดเดียว
+
+## ก่อนหน้า (23 ธันวาคม 2569) — แยกปุ่มกรองห้อง/สถานะในปฏิทินหน้าแรกเป็นสองแถว (deploy แล้ว)
 - **Deploy**: Version `fc492978-5a9f-4ea1-9632-ca98c517cfa8` (commit `2cdff59`), rollback `5dcc839e-d169-449d-bd5e-c075a81cda35`
 - `PublicCalendar.tsx`: จอ 640px ขึ้นไปใช้ grid สองแถว (ป้ายคอลัมน์ซ้าย ปุ่มคอลัมน์ขวา); มือถือคงเป็น dropdown
 - **ตรวจ**: typecheck, lint, 351 unit, 15 e2e ผ่าน; local ดูจอ 1920/768/375 (1366 วัดล้นแนวนอนอย่างเดียว); production `/`, `/calendar` 200, API admin 401, หน้าแรกมี grid ใหม่ ไม่มี page error
