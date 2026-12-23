@@ -1,4 +1,5 @@
 import { sendBookingReceivedEmail, type EmailBookingRow } from "./email-service";
+import { buildSampleBooking } from "./sample-data";
 import { FOOD_CATALOG, FOOD_AUDIENCE_LABELS, type BookingExtraDetails } from "./types";
 
 type Audience = keyof typeof FOOD_AUDIENCE_LABELS;
@@ -17,35 +18,6 @@ function meals(lunch: Audience, snack: Audience, extra: BookingExtraDetails = {}
   return { items, total_price_thb: total, group_food_total_thb: total, extra_details: JSON.stringify({ ...extra, food_audience: { lunch, snack } }) };
 }
 
-/** Made-up booking for the admin "send test email" button. Never written to the database. */
-function sampleBooking(to: string, code: string, activity: string, over: Partial<EmailBookingRow>): EmailBookingRow {
-  const starts = Math.floor(Date.now() / 86400_000 + 14) * 86400 + 2 * 3600; // 09:00 Bangkok, two weeks out
-  return {
-    id: "sample",
-    booking_code: code,
-    room_id: "aviation4",
-    activity_name: `ตัวอย่าง: ${activity}`,
-    meeting_type: "seminar",
-    table_layout: "boardroom",
-    starts_at: starts,
-    ends_at: starts + 3 * 3600,
-    days_total: 1,
-    attendees_count: 50,
-    staff_count: 5,
-    vvip_seats: 0,
-    vip_seats: 0,
-    room_fee_thb: 3000,
-    deposit_thb: 1000,
-    total_price_thb: 0,
-    organization_name: "หน่วยงานตัวอย่าง",
-    coordinator_name: "ผู้ทดสอบ ระบบ",
-    coordinator_phone: "0800000000",
-    coordinator_email: to,
-    items: [],
-    ...over,
-  } as EmailBookingRow;
-}
-
 /** The email a booker receives, rendered by the real template. */
 export async function sendSampleEmails(db: D1Database, to: string, origin?: string) {
   const invoice = {
@@ -56,7 +28,8 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
     invoice_branch: "สำนักงานใหญ่",
   };
   // Fills every optional field, so each row of the template can be checked
-  const sample = sampleBooking(to, "BK-SAMPLE-01", "ยืนยันการจอง", {
+  const sample = (await buildSampleBooking(db, {
+    coordinator_email: to,
     ...meals("all", "organizers", {
       diet: { halal: 3, vegetarian: 2, allergy: 1, allergy_note: "แพ้กุ้ง 1 คน" },
       snack_times: { morning: "10:30", afternoon: "14:30" },
@@ -65,7 +38,7 @@ export async function sendSampleEmails(db: D1Database, to: string, origin?: stri
     ...invoice,
     project_name: "โครงการตัวอย่าง",
     equipment_needed: JSON.stringify({ items: ["โปรเจกเตอร์", "ไมโครโฟน"], other: "ขาตั้งป้าย", notes: "ขอไมค์ไร้สาย 2 ตัว" }),
-  });
+  })) as unknown as EmailBookingRow;
   sample.setup_starts_at = sample.starts_at - 3600;
   return [await sendBookingReceivedEmail(db, "sample", origin, sample)];
 }

@@ -14,6 +14,7 @@ import {
   SITE_URL,
 } from "./line-service";
 import { epochToBangkokDateStr } from "./calendar-rooms";
+import { buildSampleBooking } from "./sample-data";
 import {
   notificationExtras,
   formatDietSummary,
@@ -482,6 +483,18 @@ export const sendTelegramPaymentSlipNotification = (db: D1Database, bookingId: s
 export const sendTelegramPaymentVerifiedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "payment_verified");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
+function editedText(bookingCode: string, byAdmin: string, summary: string, roomChange?: { from: string; to: string }): string {
+  return [
+    roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
+    `🔖 รหัสการจอง: ${esc(bookingCode)}`,
+    ...(roomChange
+      ? [`🏢 <b>${esc(ROOM_NAMES[roomChange.from] || roomChange.from)}</b> → <b>${esc(ROOM_NAMES[roomChange.to] || roomChange.to)}</b>`]
+      : []),
+    esc(summary),
+    `👤 ผู้ดำเนินการ: ${esc(byAdmin)}`,
+  ].join("\n");
+}
+
 /** A superadmin edited an already approved booking. */
 export async function sendTelegramEditedNotification(
   db: D1Database,
@@ -492,17 +505,7 @@ export async function sendTelegramEditedNotification(
 ): Promise<SendResult> {
   const cfg = await getSendConfig(db);
   if (!cfg) return { success: true, skipped: true };
-  const text = fitTelegramLimit(
-    [
-      roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
-      `🔖 รหัสการจอง: ${esc(bookingCode)}`,
-      ...(roomChange
-        ? [`🏢 <b>${esc(ROOM_NAMES[roomChange.from] || roomChange.from)}</b> → <b>${esc(ROOM_NAMES[roomChange.to] || roomChange.to)}</b>`]
-        : []),
-      esc(summary),
-      `👤 ผู้ดำเนินการ: ${esc(byAdmin)}`,
-    ].join("\n")
-  );
+  const text = fitTelegramLimit(editedText(bookingCode, byAdmin, summary, roomChange));
   const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text });
   return sent.ok ? { success: true } : { success: false, error: sent.error };
 }
@@ -512,8 +515,32 @@ export const sendTelegramTypeChangedNotification = (db: D1Database, bookingId: s
 export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Promise<SendResult> {
   const cfg = await getSendConfig(db);
   if (!cfg) return { success: false, error: "ยังไม่ได้ตั้งค่า หรือปิดการแจ้งเตือน Telegram อยู่" };
-  const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: testText(byAdmin) });
-  return sent.ok ? { success: true } : { success: false, error: sent.error };
+  // The same builders real notices use, filled with made-up data and marked as samples.
+  const booking = await buildSampleBooking(db);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const todayStart = Math.floor((nowSec + 7 * 3600) / 86400) * 86400 - 7 * 3600;
+  const rows = buildMockupDailySummaryRows(todayStart, await getEffectiveRoomFeeCatalog(db));
+  const samples: [string, string][] = [
+    ["จองใหม่", approvedText(booking)],
+    ["เปลี่ยนห้อง", editedText(booking.booking_code, byAdmin, "ข้อมูลตัวอย่าง", { from: "floor2", to: booking.room_id })],
+    ...buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows).map((m): [string, string] => ["สรุปรายวัน", m]),
+    [
+      "สรุปรายเดือน",
+      monthlyText(reportCurrentMonth(new Date()), new Date(), {
+        total_bookings: 3,
+        total_hours: 14,
+        cancelled_count: 1,
+        financial: { grand_total_thb: booking.room_fee_thb! * 3 },
+        rooms: [{ room_id: booking.room_id, room_name: booking.room_id, count: 3, hours: 14 }],
+      }),
+    ],
+  ];
+  for (const [label, body] of samples) {
+    const text = fitTelegramLimit(`🧪 <b>[ทดสอบ] ข้อความตัวอย่าง</b> ส่งโดย ${esc(byAdmin)}\n${body}`);
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text });
+    if (!sent.ok) return { success: false, error: `ส่งตัวอย่าง "${label}" ไม่สำเร็จ: ${sent.error}` };
+  }
+  return { success: true };
 }
 
 // ---------- daily 05:00 approved bookings summary ----------
@@ -750,7 +777,12 @@ export type DailySummaryResult = {
   error?: string;
 };
 
-function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[] {
+function buildMockupDailySummaryRows(
+  startSec: number,
+  fees: Record<string, Record<string, RoomFeeInfo>>
+): DailySummaryBookingRow[] {
+  const small = fees.hybridLearning.internal;
+  const hall = fees.floor7.seminar;
   return [
     {
       id: "mock-1",
@@ -772,8 +804,8 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
       extra_details: JSON.stringify({ snack_times: { morning: "10:00" } }),
       items: [{ item_name: "อาหารว่างรอบเช้า", quantity: 25 }],
       payment_status: "verified",
-      deposit_thb: 7500,
-      group_due: 17750,
+      deposit_thb: small.deposit,
+      group_due: small.halfDayRate + small.deposit,
     },
     {
       id: "mock-2",
@@ -801,7 +833,7 @@ function buildMockupDailySummaryRows(startSec: number): DailySummaryBookingRow[]
         { item_name: "อาหารกลางวันบุฟเฟ่ต์", quantity: 320 },
       ],
       payment_status: "unpaid",
-      group_due: 35000,
+      group_due: hall.halfDayRate * 2 + hall.deposit,
     },
   ];
 }
@@ -891,7 +923,7 @@ export async function sendTelegramDailyApprovedSummary(
     }
 
     const isMockup = approvedTotal === 0 && pendingCount === 0;
-    const effectiveMeetings = isMockup ? buildMockupDailySummaryRows(startSec) : todayMeetings;
+    const effectiveMeetings = isMockup ? buildMockupDailySummaryRows(startSec, await getEffectiveRoomFeeCatalog(db)) : todayMeetings;
     const effectiveAdvance = isMockup ? [] : advanceSetups;
     const effectiveCount = effectiveMeetings.length + effectiveAdvance.length;
 
@@ -959,22 +991,35 @@ export async function sendTelegramMonthlySummary(
     if (!cfg) return { success: true, skipped: true };
 
     const monthKey = reportCurrentMonth(now);
-    const report = await getMonthlyReport(db, monthKey);
-    const used = report.rooms.filter((r) => r.count > 0);
-    const text = [
-      `📊 <b>สรุปการใช้ห้องประชุม ${esc(thaiMonthYearFull(monthKey))}</b>`,
-      `ข้อมูล ณ ${esc(formatThaiEpochDate(Math.floor(now.getTime() / 1000), true))} (รวมที่จองล่วงหน้าถึงสิ้นเดือน)`,
-      "",
-      `✅ อนุมัติ: <b>${report.total_bookings}</b> รายการ • ${report.total_hours.toLocaleString("th-TH")} ชม.`,
-      `❌ ยกเลิกการจอง: ${report.cancelled_count} รายการ`,
-      `💰 ยอดรวม: ฿${report.financial.grand_total_thb.toLocaleString("th-TH")}`,
-      ...(used.length > 0
-        ? ["", ...used.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
-        : []),
-    ].join("\n");
+    const text = monthlyText(monthKey, now, await getMonthlyReport(db, monthKey));
     const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: fitTelegramLimit(text) });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
     return { success: false, error: "ส่งสรุปรายเดือนเข้า Telegram ไม่สำเร็จ" };
   }
+}
+
+function monthlyText(
+  monthKey: string,
+  now: Date,
+  report: {
+    total_bookings: number;
+    total_hours: number;
+    cancelled_count: number;
+    financial: { grand_total_thb: number };
+    rooms: { room_id: string; room_name: string; count: number; hours: number }[];
+  }
+): string {
+  const used = report.rooms.filter((r) => r.count > 0);
+  return [
+    `📊 <b>สรุปการใช้ห้องประชุม ${esc(thaiMonthYearFull(monthKey))}</b>`,
+    `ข้อมูล ณ ${esc(formatThaiEpochDate(Math.floor(now.getTime() / 1000), true))} (รวมที่จองล่วงหน้าถึงสิ้นเดือน)`,
+    "",
+    `✅ อนุมัติ: <b>${report.total_bookings}</b> รายการ • ${report.total_hours.toLocaleString("th-TH")} ชม.`,
+    `❌ ยกเลิกการจอง: ${report.cancelled_count} รายการ`,
+    `💰 ยอดรวม: ฿${report.financial.grand_total_thb.toLocaleString("th-TH")}`,
+    ...(used.length > 0
+      ? ["", ...used.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
+      : []),
+  ].join("\n");
 }

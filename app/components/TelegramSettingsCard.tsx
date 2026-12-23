@@ -144,7 +144,7 @@ export function TelegramSettingsCard() {
                 className={btn}
               >
                 {busy === "test" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-500" />}
-                ทดสอบส่ง
+                ทดสอบส่งตัวอย่าง
               </button>
               <button
                 type="button"

@@ -1,11 +1,13 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramTestPing } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
+import { sendLineTestPing } from '../lib/line-service';
+import { saveRoomFeeOverrides } from '../lib/room-fees';
 import { TERMS_VERSION } from '../lib/terms';
 import { POST as bookingPOST } from '../app/api/bookings/route';
 import { PATCH as editPATCH } from '../app/api/admin/bookings/[id]/route';
@@ -110,5 +112,36 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     } finally {
       for (const k of Object.keys(env)) delete process.env[k];
     }
+  });
+
+  it('send-sample buttons use current prices, are marked as samples and record nothing', async () => {
+    const { db, texts } = await setup();
+    await saveRoomFeeOverrides(db, { aviation4: { seminar: { dailyRate: 8000, halfDayRate: 4321, deposit: 1234 } } });
+    const count = async (table: string) => (await db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).first<{ c: number }>())!.c;
+    const before = [await count('bookings'), await count('line_notifications')];
+
+    expect(await sendTelegramTestPing(db, 'admin')).toEqual({ success: true });
+    expect(texts).toHaveLength(4);
+    expect(texts.every((t) => t.includes('[ทดสอบ]'))).toBe(true);
+    expect(texts.join()).toContain('ROOM CHANGED');
+    expect(texts[0]).toContain('4,321'); // half-day rate from the override
+    expect(texts.join()).not.toContain('สมชาย'); // the real booking of this database never appears
+
+    const pushed: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      pushed.push(String(init?.body));
+      return new Response('{}', { status: 200 });
+    }));
+    Object.assign(process.env, { LINE_CHANNEL_ACCESS_TOKEN: 'line-token', LINE_GROUP_ID: 'group-1' });
+    try {
+      expect(await sendLineTestPing(db, 'admin')).toEqual({ success: true });
+    } finally {
+      delete process.env.LINE_CHANNEL_ACCESS_TOKEN;
+      delete process.env.LINE_GROUP_ID;
+    }
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toContain('[ทดสอบ]');
+    expect(pushed[0]).toContain('BK-SAMPLE-01');
+    expect([await count('bookings'), await count('line_notifications')]).toEqual(before);
   });
 });

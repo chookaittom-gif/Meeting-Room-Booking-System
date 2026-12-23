@@ -1,6 +1,7 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
 import { formatFoodAudience, notificationExtras, onlineMeetingUrl } from "./booking-extras";
 import { epochToBangkokDateStr } from "./calendar-rooms";
+import { buildSampleBooking } from "./sample-data";
 
 export const SITE_URL = "https://meeting-room-booking-system.chookait-tom.workers.dev";
 
@@ -1103,6 +1104,7 @@ export async function sendLinePendingNotification(
  * Sends a test ping message into the configured LINE group to verify connectivity.
  */
 export async function sendLineTestPing(
+  db: D1Database,
   testByAdmin: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -1111,68 +1113,17 @@ export async function sendLineTestPing(
       return { success: false, error: "ไม่พบการตั้งค่า LINE Token หรือ Group ID ในระบบ" };
     }
 
-    const now = new Date();
-    const bkkNow = new Date(now.getTime() + 7 * 3600 * 1000);
-    const timeStr = `${String(bkkNow.getUTCHours()).padStart(2, "0")}:${String(bkkNow.getUTCMinutes()).padStart(2, "0")}:${String(bkkNow.getUTCSeconds()).padStart(2, "0")} น.`;
-
-    const testPayload = {
-      type: "flex",
-      altText: "[ทดสอบระบบ] ทดสอบการเชื่อมต่อ LINE Messaging API สำเร็จ",
-      contents: {
-        type: "bubble",
-        size: "kilo",
-        header: {
-          type: "box",
-          layout: "vertical",
-          backgroundColor: "#059669", // Emerald
-          paddingAll: "16px",
-          contents: [
-            {
-              type: "text",
-              text: "ทดสอบการเชื่อมต่อ LINE สำเร็จ ✅",
-              weight: "bold",
-              color: "#ffffff",
-              size: "md",
-            },
-          ],
-        },
-        body: {
-          type: "box",
-          layout: "vertical",
-          spacing: "sm",
-          paddingAll: "16px",
-          contents: [
-            {
-              type: "text",
-              text: "ระบบจองห้องประชุม ม.สวนดุสิต ลำปาง",
-              weight: "bold",
-              size: "sm",
-              color: "#1e1e24",
-            },
-            {
-              type: "text",
-              text: `เวลาที่ทดสอบ: ${timeStr}`,
-              size: "xs",
-              color: "#52525b",
-            },
-            {
-              type: "text",
-              text: `ทดสอบโดย: ${testByAdmin}`,
-              size: "xs",
-              color: "#52525b",
-            },
-            {
-              type: "text",
-              text: "บอทสามารถส่งข้อความเข้ากลุ่มและพร้อมรับการแจ้งเตือนจริงแล้ว",
-              size: "xs",
-              color: "#059669",
-              margin: "sm",
-              wrap: true,
-            },
-          ],
-        },
-      },
-    };
+    // The same card a real booking produces, marked as a sample. Not queued or recorded.
+    const testPayload = buildLineFlexMessage(await buildSampleBooking(db)) as any;
+    testPayload.altText = `[ทดสอบ] ${testPayload.altText}`;
+    testPayload.contents.header.contents.unshift({
+      type: "text",
+      text: `[ทดสอบ] ข้อความตัวอย่าง ส่งโดย ${testByAdmin}`,
+      color: "#ffffff",
+      size: "xs",
+      weight: "bold",
+      wrap: true,
+    });
 
     const push = await pushLineMessage(token, groupId, testPayload);
     return push.ok ? { success: true } : { success: false, error: push.errorText ?? "" };

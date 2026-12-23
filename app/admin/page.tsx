@@ -474,7 +474,7 @@ export default function AdminDashboardPage() {
                     ? "border-[#582c83] bg-[#f5f0fa] text-[#582c83]"
                     : "border-[#582c83]/20 bg-white hover:bg-[#faf7fd] text-[#582c83]"
                 }`}
-                title="ตั้งค่าแจ้งเตือน LINE / Telegram / อีเมลและบัญชีโอนเงิน"
+                title="ตั้งค่าแจ้งเตือน LINE / Telegram / อีเมล"
               >
                 <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>ตั้งค่าแจ้งเตือน / อีเมล</span>
@@ -543,7 +543,7 @@ export default function AdminDashboardPage() {
               </span>
             </div>
             <p className="text-xs text-[#52525b] mt-0.5">
-              แจ้งเตือนเข้ากลุ่ม {lineSettings.groupId ? `(${lineSettings.groupId})` : ''} เมื่อมีคำขอจองใหม่ และเมื่ออนุมัติห้อง
+              แจ้งเตือนเข้ากลุ่ม {lineSettings.groupId ? `(${lineSettings.groupId})` : ''} เมื่อมีการจองใหม่ (อนุมัติทันที)
             </p>
           </div>
         </div>
@@ -566,7 +566,7 @@ export default function AdminDashboardPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:bg-[#f8f8fc] text-xs font-bold text-[#18181b] touch-target disabled:opacity-40 transition-colors shadow-2xs"
           >
             {isTestingPing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-500" />}
-            ทดสอบส่ง (Ping)
+            ทดสอบส่งตัวอย่าง
           </button>
 
           {/* Toggle Switch */}

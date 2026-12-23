@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "เฉพาะ Superadmin เท่านั้นที่จัดการการแจ้งเตือน LINE ได้" }, { status: 403 });
     }
 
-    const result = await sendLineTestPing(session.displayName || session.username);
+    const result = await sendLineTestPing(await getD1Database(), session.displayName || session.username);
     if (!result.success) {
       return NextResponse.json(
         { success: false, error: result.error || "ไม่สามารถส่งข้อความทดสอบได้" },
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "ส่งข้อความทดสอบเข้ากลุ่ม LINE สำเร็จแล้ว!",
+      message: "ส่งข้อความตัวอย่างเข้ากลุ่ม LINE สำเร็จแล้ว!",
     });
   } catch (err: any) {
     console.error("POST /api/admin/settings error:", err);

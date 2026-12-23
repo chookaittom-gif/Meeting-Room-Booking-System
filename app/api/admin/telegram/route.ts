@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
 
   const result = await sendTelegramTestPing(db, session.displayName || session.username);
   if (!result.success) return err(result.error || "ไม่สามารถส่งข้อความทดสอบได้", 400);
-  return NextResponse.json({ success: true, message: "ส่งข้อความทดสอบเข้า Telegram สำเร็จแล้ว!" });
+  return NextResponse.json({ success: true, message: "ส่งข้อความตัวอย่างเข้า Telegram สำเร็จแล้ว (จองใหม่, เปลี่ยนห้อง, สรุปรายวัน, สรุปรายเดือน)" });
 }
 
 // Remove token + chat id (superadmin)

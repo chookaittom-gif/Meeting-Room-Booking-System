@@ -20,7 +20,7 @@ async function authorize(req: NextRequest) {
     return {
       ok: false as const,
       error: NextResponse.json(
-        { error: "เฉพาะ Superadmin เท่านั้นที่จัดการการตั้งค่าอีเมลและบัญชีรับโอนเงินได้" },
+        { error: "เฉพาะ Superadmin เท่านั้นที่จัดการการตั้งค่าอีเมลได้" },
         { status: 403 }
       ),
     };
@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest) {
       success: true,
       email_notify_enabled: updated.email_notify_enabled,
       bank_info: updated.bank_info,
-      message: "บันทึกการตั้งค่าอีเมลและบัญชีโอนเงินเรียบร้อยแล้ว",
+      message: "บันทึกการตั้งค่าอีเมลเรียบร้อยแล้ว",
     });
   } catch (err) {
     console.error("PATCH /api/admin/email-settings error:", err);
