@@ -1,11 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramTestPing } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
+import { isMonthlyReportDay } from '../lib/report-pdf';
 import { sendLineTestPing } from '../lib/line-service';
 import { saveRoomFeeOverrides } from '../lib/room-fees';
 import { sendSampleEmails } from '../lib/email-samples';
@@ -61,6 +62,40 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('สรุปการใช้ห้องประชุม');
     expect(texts[0]).toContain('อนุมัติ: <b>1</b> รายการ');
+  });
+
+  it('the monthly PDF goes out as a file, and a failed render sends nothing', async () => {
+    const { db } = await setup();
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+    }));
+    const now = new Date(Date.UTC(2026, 11, 24, 22)); // 25 Dec 05:00 Bangkok
+    const render = async (month: string) => new TextEncoder().encode(`%PDF ${month}`);
+
+    expect(await sendTelegramMonthlyPdf(db, render, now, KEY, { test: true })).toEqual({ success: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toContain('/sendDocument');
+    expect(calls[0].init.headers).toBeUndefined();
+    const form = calls[0].init.body as FormData;
+    expect(form.get('chat_id')).toBe('-1001234567890');
+    expect(form.get('caption')).toContain('[ทดสอบ]');
+    const file = form.get('document') as File;
+    expect(file.name).toBe('monthly-report-2026-12.pdf');
+    expect(await file.text()).toBe('%PDF 2026-12');
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await sendTelegramMonthlyPdf(db, async () => { throw new Error('boom'); }, now, KEY);
+    expect(failed.success).toBe(false);
+    expect(calls).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it('the monthly report day is the 25th in Bangkok', () => {
+    expect(isMonthlyReportDay(Date.UTC(2026, 11, 23, 22))).toBe(false);
+    expect(isMonthlyReportDay(Date.UTC(2026, 11, 24, 22))).toBe(true);
+    expect(isMonthlyReportDay(Date.UTC(2026, 11, 25, 22))).toBe(false);
   });
 
   it('routes: one LINE, Telegram and email on booking; admin room change alerts once; booker can cancel', async () => {

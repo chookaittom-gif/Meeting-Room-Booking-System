@@ -28,7 +28,7 @@ export function TelegramSettingsCard() {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState("");
   const [chatId, setChatId] = useState("");
-  const [busy, setBusy] = useState<"" | "save" | "test" | "summary" | "toggle" | "delete">("");
+  const [busy, setBusy] = useState<"" | "save" | "test" | "summary" | "pdf" | "toggle" | "delete">("");
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = async () => {
@@ -155,6 +155,16 @@ export function TelegramSettingsCard() {
               >
                 {busy === "summary" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5 text-[#582c83]" />}
                 ทดสอบส่งสรุปวันนี้
+              </button>
+              <button
+                type="button"
+                onClick={() => run("pdf", () => call("POST", { action: "monthly_pdf" }))}
+                disabled={busy !== "" || !st.enabled || st.decrypt_failed}
+                className={btn}
+                title="ส่งไฟล์ PDF รายงานเดือนนี้ (ข้อมูลจริง) เข้ากลุ่ม ระบบส่งอัตโนมัติวันที่ 25 เวลา 05:00 น."
+              >
+                {busy === "pdf" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5 text-[#059669]" />}
+                ทดสอบส่งรายงานจริง
               </button>
               <button
                 type="button"

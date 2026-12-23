@@ -90,12 +90,13 @@ type TgResult = { ok: true; result: any } | { ok: false; error: string };
 
 // The request URL contains the bot token, so never surface fetch exceptions: map to fixed Thai messages.
 async function callTelegram(token: string, method: string, body: object = {}): Promise<TgResult> {
+  const upload = body instanceof FormData; // fetch sets the multipart boundary itself
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: upload ? undefined : { "Content-Type": "application/json" },
       // sendMessage: HTML formatting (all dynamic values go through esc()) and no auto link-preview card (the link lives in the inline button)
-      body: JSON.stringify(method === "sendMessage" ? { ...body, parse_mode: "HTML", link_preview_options: { is_disabled: true } } : body),
+      body: upload ? (body as FormData) : JSON.stringify(method === "sendMessage" ? { ...body, parse_mode: "HTML", link_preview_options: { is_disabled: true } } : body),
     });
     const data = (await res.json().catch(() => null)) as any;
     if (res.ok && data?.ok) return { ok: true, result: data.result };
@@ -955,6 +956,38 @@ export async function sendTelegramMonthlySummary(
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
     return { success: false, error: "ส่งสรุปรายเดือนเข้า Telegram ไม่สำเร็จ" };
+  }
+}
+
+/** The /report page of the current month as a PDF file; sent after the text summary. */
+export async function sendTelegramMonthlyPdf(
+  db: D1Database,
+  renderPdf: (monthKey: string) => Promise<Uint8Array>,
+  now: Date = new Date(),
+  encryptionSecretOverride?: string,
+  options: { test?: boolean } = {}
+): Promise<SendResult> {
+  try {
+    const cfg = await getSendConfig(db, encryptionSecretOverride);
+    if (!cfg) return { success: true, skipped: true };
+
+    const monthKey = reportCurrentMonth(now);
+    let pdf: Uint8Array;
+    try {
+      pdf = await renderPdf(monthKey);
+    } catch (e) {
+      console.error("[monthly-pdf] render failed", e instanceof Error ? e.message : "unknown");
+      return { success: false, error: "สร้างไฟล์ PDF รายงานไม่สำเร็จ" };
+    }
+
+    const form = new FormData();
+    form.append("chat_id", cfg.chatId);
+    form.append("caption", `${options.test ? "[ทดสอบ] " : ""}รายงานการใช้ห้องประชุม ${thaiMonthYearFull(monthKey)}`);
+    form.append("document", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), `monthly-report-${monthKey}.pdf`);
+    const sent = await callTelegram(cfg.token, "sendDocument", form);
+    return sent.ok ? { success: true } : { success: false, error: sent.error };
+  } catch {
+    return { success: false, error: "ส่งไฟล์รายงานเข้า Telegram ไม่สำเร็จ" };
   }
 }
 

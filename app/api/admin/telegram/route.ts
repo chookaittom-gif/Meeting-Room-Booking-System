@@ -11,7 +11,10 @@ import {
   setTelegramEnabled,
   sendTelegramTestPing,
   sendTelegramDailyApprovedSummary,
+  sendTelegramMonthlyPdf,
 } from "@/lib/telegram-service";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { renderReportPdf } from "@/lib/report-pdf";
 
 const err = (error: string, status: number, code?: string) => NextResponse.json({ error, code }, { status });
 
@@ -123,6 +126,19 @@ export async function POST(req: NextRequest) {
       count: res.count,
       message: `ส่งสรุปรายการจองวันนี้ (${res.count} รายการ) เข้า Telegram สำเร็จแล้ว`,
     });
+  }
+
+  if (body.action === "monthly_pdf") {
+    const res = await sendTelegramMonthlyPdf(
+      db,
+      async (month) => renderReportPdf((( await getCloudflareContext()).env as { BROWSER?: unknown }).BROWSER, month),
+      new Date(),
+      undefined,
+      { test: true }
+    );
+    if (!res.success) return err(res.error || "ไม่สามารถส่งไฟล์รายงานได้", 400);
+    if (res.skipped) return err("ยังไม่ได้ตั้งค่า หรือปิดการแจ้งเตือน Telegram อยู่", 400);
+    return NextResponse.json({ success: true, message: "ส่งไฟล์ PDF รายงานเดือนนี้เข้า Telegram สำเร็จแล้ว" });
   }
 
   const result = await sendTelegramTestPing(db, session.displayName || session.username);
