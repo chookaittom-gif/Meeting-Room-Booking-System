@@ -379,10 +379,11 @@ export function PublicCalendar() {
                       <button
                         type="button"
                         onClick={() => setDayModalData({ dateStr: dayDateStr, events: dayEvents })}
-                        aria-label={`วันที่ ${dayNum} มี ${dayEvents.length} รายการ`}
                         className="w-full flex-1 min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-md active:bg-[#f5f0fa]"
                       >
-                        <span className={dayBadgeClass} aria-hidden="true">{dayNum}</span>
+                        {/* name comes from content so it contains the visible numbers */}
+                        <span className="sr-only">วันที่</span>
+                        <span className={dayBadgeClass}>{dayNum}</span>
                         <span className="flex items-center justify-center gap-0.5" aria-hidden="true">
                           {dayEvents.slice(0, 3).map((ev) => (
                             <span
@@ -392,9 +393,11 @@ export function PublicCalendar() {
                             />
                           ))}
                         </span>
-                        <span className="text-[10px] font-bold text-[#582c83] leading-none" aria-hidden="true">
+                        <span className="sr-only">มี</span>
+                        <span className="text-[10px] font-bold text-[#582c83] leading-none">
                           {dayEvents.length}
                         </span>
+                        <span className="sr-only">รายการ</span>
                       </button>
                     ) : (
                       <div className="w-full flex-1 min-h-[44px] flex items-center justify-center">
