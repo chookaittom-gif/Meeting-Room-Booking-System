@@ -105,6 +105,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
   const [anchorDate, setAnchorDate] = useState<string>(() => getBangkokTodayStr());
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const hasUserChosenView = useRef(false);
+  const [isViewResolved, setIsViewResolved] = useState(false);
 
   const [miniMonth, setMiniMonth] = useState(() => getMonthFromDateStr(getBangkokTodayStr()));
   const [selectedRooms, setSelectedRooms] = useState<Set<RoomId>>(() => new Set(ALL_ROOM_IDS));
@@ -178,6 +179,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
     if (isNarrow && !hasUserChosenView.current) {
       setViewMode("day");
     }
+    setIsViewResolved(true);
   }, []);
 
   // Keep Bangkok current-time red indicator fresh every minute
@@ -413,7 +415,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
 
         <div className="grid grid-cols-7 text-center text-[11px] font-bold text-[#71717a] mb-1">
           {THAI_DAY_SHORT.map((d, i) => (
-            <div key={d} className={i === 0 ? "text-rose-500" : ""}>
+            <div key={d} className={i === 0 ? "text-rose-700" : ""}>
               {d}
             </div>
           ))}
@@ -726,11 +728,11 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
             <button
               type="button"
               onClick={() => setIsFilterOpen(true)}
-              aria-label="กรองห้องประชุมและเลือกวัน"
               className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#e4e2ea] bg-white hover:bg-[#f5f0fa] text-xs font-bold text-[#18181b] touch-target cursor-pointer whitespace-nowrap"
             >
               <SlidersHorizontal className="w-4 h-4 text-[#582c83]" aria-hidden="true" />
               กรอง ({selectedRooms.size}/6)
+              <span className="sr-only"> ห้องประชุมและเลือกวัน</span>
             </button>
 
             <div
@@ -764,7 +766,8 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
         </div>
 
         {/* Mobile 7-Day Strip (Day view only, < md) */}
-        {viewMode === "day" && (
+        {/* Also rendered before the viewport is known, so switching to day view on phones does not shift the page */}
+        {(viewMode === "day" || !isViewResolved) && (
           <div className="md:hidden space-y-2 pt-2 border-t border-[#e4e2ea]">
             <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {weekDates.map((d) => {
@@ -785,7 +788,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                         : "hover:bg-[#faf8fd] text-[#18181b]"
                     }`}
                   >
-                    <span className={`text-[10px] font-bold ${isActive ? "text-purple-100" : dow === 0 ? "text-rose-500" : "text-[#71717a]"}`}>
+                    <span className={`text-[10px] font-bold ${isActive ? "text-purple-100" : dow === 0 ? "text-rose-700" : "text-[#71717a]"}`}>
                       {THAI_DAY_SHORT[dow]}
                     </span>
                     <span className="text-xs tabular-nums leading-none">{dayNum}</span>
