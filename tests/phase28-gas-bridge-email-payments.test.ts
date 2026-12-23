@@ -807,13 +807,13 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
     expect(((await get.json()) as any).booking.days_total).toBe(3);
   });
 
-  it('28.6 computePaymentDeadline handles normal (+3d 23:59), near-event cap, same-day cap, and year rollover in Bangkok timezone', () => {
+  it('28.6 computePaymentDeadline handles normal (+3 working days 23:59), near-event cap, same-day cap, and year rollover in Bangkok timezone', () => {
     const bkkEpoch = (isoBkk: string) => Math.floor(Date.parse(isoBkk) / 1000);
     const bkkMs = (isoBkk: string) => Date.parse(isoBkk);
 
     expect(
       computePaymentDeadline(bkkEpoch('2026-12-25T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
-    ).toMatchObject({ dateText: '20 ธันวาคม 2569', timeText: '23:59 น.', capped: false });
+    ).toMatchObject({ dateText: '22 ธันวาคม 2569', timeText: '23:59 น.', capped: false });
 
     expect(
       computePaymentDeadline(bkkEpoch('2026-12-20T09:00:00+07:00'), bkkMs('2026-12-17T10:00:00+07:00'))
@@ -829,7 +829,7 @@ describe('Phase 28: GAS Bridge (Drive + 2-stage Email), Layout Upload & Payment 
 
     expect(
       computePaymentDeadline(bkkEpoch('2027-01-10T09:00:00+07:00'), bkkMs('2026-12-30T10:00:00+07:00'))
-    ).toMatchObject({ dateText: '2 มกราคม 2570', timeText: '23:59 น.', capped: false });
+    ).toMatchObject({ dateText: '4 มกราคม 2570', timeText: '23:59 น.', capped: false });
   });
 
   it('28.7 Round 1 email includes full Step 5 summary (project, phone, setup, seats, equipment, online, diet, snacks, cost breakdown, itemized table, invoice)', async () => {

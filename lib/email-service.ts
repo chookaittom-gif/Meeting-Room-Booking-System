@@ -122,41 +122,44 @@ const THAI_FULL_MONTHS = [
   "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
 ];
 
-/** Computes payment deadline in Asia/Bangkok (+3 calendar days at 23:59, capped before event start). */
+/**
+ * Payment deadline in Asia/Bangkok.
+ * Internal units: 3 days from the first day of use (or from approval, if approved later).
+ * External: 3 working days (Mon–Fri; public holidays unknown) after approval, but before the event.
+ * Cash closes at 16:30 (counter open daily), transfers at 23:59.
+ */
 export function computePaymentDeadline(
   startsAtEpoch: number,
   approvedAtMs = Date.now(),
-  meetingType?: string
+  meetingType?: string,
+  isCash = false
 ): { dateText: string; timeText: string; capped: boolean; overdue: boolean } {
-  const appBkk = new Date(approvedAtMs + BKK_OFFSET_MS);
+  const DAY = 86400000;
+  const appBkkMs = approvedAtMs + BKK_OFFSET_MS;
   const startBkkMs = startsAtEpoch * 1000 + BKK_OFFSET_MS;
-  const startBkk = new Date(startBkkMs);
-
-  const ay = appBkk.getUTCFullYear(), am = appBkk.getUTCMonth(), ad = appBkk.getUTCDate();
-  const sy = startBkk.getUTCFullYear(), sm = startBkk.getUTCMonth(), sd = startBkk.getUTCDate();
+  const appDay = Math.floor(appBkkMs / DAY) * DAY;
+  const startDay = Math.floor(startBkkMs / DAY) * DAY;
+  const cutoff = (isCash ? 16 * 60 + 30 : 23 * 60 + 59) * 60000;
 
   let deadlineMs: number;
   let capped = false;
   let overdue = false; // approved too late for the normal deadline: pay before the event starts
-  // Internal units: the end of the last working day (Mon–Fri; public holidays unknown) before the event.
-  let workDay = Date.UTC(sy, sm, sd - 1, 23, 59);
-  while ([0, 6].includes(new Date(workDay).getUTCDay())) workDay -= 86400000;
   if (meetingType === "internal") {
-    overdue = workDay < approvedAtMs + BKK_OFFSET_MS;
-    deadlineMs = overdue ? startBkkMs : workDay;
-    capped = true;
-  } else if (Date.UTC(sy, sm, sd) <= Date.UTC(ay, am, ad)) {
-    overdue = true;
-    deadlineMs = startBkkMs;
-    capped = true;
+    deadlineMs = Math.max(startDay, appDay) + 3 * DAY + cutoff;
   } else {
-    const normalEnd = Date.UTC(ay, am, ad + 3, 23, 59);
-    const dayBeforeEnd = Date.UTC(sy, sm, sd - 1, 23, 59);
-    if (dayBeforeEnd < normalEnd) {
-      deadlineMs = dayBeforeEnd;
-      capped = true;
-    } else {
+    let day = appDay;
+    for (let n = 0; n < 3; ) {
+      day += DAY;
+      if (![0, 6].includes(new Date(day).getUTCDay())) n++;
+    }
+    const normalEnd = day + cutoff;
+    const dayBeforeEnd = startDay - DAY + cutoff;
+    if (dayBeforeEnd >= normalEnd) {
       deadlineMs = normalEnd;
+    } else {
+      capped = true;
+      overdue = dayBeforeEnd < appBkkMs;
+      deadlineMs = overdue ? startBkkMs : dayBeforeEnd;
     }
   }
 
@@ -167,10 +170,14 @@ export function computePaymentDeadline(
 }
 
 /** One sentence shared by the email and the pay page. */
-export function paymentDeadlineText(startsAtEpoch: number, meetingType: string, approvedAtMs = Date.now()): string {
-  const { dateText, timeText, capped, overdue } = computePaymentDeadline(startsAtEpoch, approvedAtMs, meetingType);
+export function paymentDeadlineText(startsAtEpoch: number, meetingType: string, approvedAtMs = Date.now(), isCash = false): string {
+  const { dateText, timeText, capped, overdue } = computePaymentDeadline(startsAtEpoch, approvedAtMs, meetingType, isCash);
   if (overdue) return `ชำระก่อนเริ่มใช้งาน (${dateText} เวลา ${timeText})`;
-  const rule = meetingType === "internal" ? "ก่อนใช้ห้อง 1 วันทำการ" : capped ? "ก่อนวันใช้งาน" : "ภายใน 3 วันหลังการอนุมัติ";
+  const bkkDay = (ms: number) => Math.floor((ms + BKK_OFFSET_MS) / 86400000);
+  const rule =
+    meetingType === "internal"
+      ? bkkDay(approvedAtMs) > bkkDay(startsAtEpoch * 1000) ? "ภายใน 3 วันหลังการอนุมัติ" : "ภายใน 3 วันตั้งแต่วันเริ่มใช้อาคาร"
+      : capped ? "ก่อนวันใช้งาน" : "ภายใน 3 วันทำการหลังการอนุมัติ";
   return `${rule} (ครบกำหนดวันที่ ${dateText} เวลา ${timeText})`;
 }
 
@@ -182,11 +189,13 @@ function formatPaymentTerms(
 ): { html: string; text: string } {
   const title = hasDeposit ? "เงื่อนไขการชำระเงินมัดจำ" : "เงื่อนไขการชำระเงิน";
   const bullets = [
-    `กำหนดชำระ: ${paymentDeadlineText(startsAtEpoch, meetingType)}`,
+    `กำหนดชำระ: ${paymentDeadlineText(startsAtEpoch, meetingType, Date.now(), isCash)}`,
     isCash
       ? `ช่องทาง: ${CASH_PAYMENT_INFO}`
       : "การแจ้งหลักฐาน: อัปโหลดสลิปการโอนเงินในระบบจอง เพื่อยืนยันสิทธิ์การใช้ห้อง",
-    "กรณียกเลิก: หากไม่ชำระตามกำหนด ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น",
+    meetingType === "internal"
+      ? "หากไม่ชำระตามกำหนด ทางศูนย์ฯ จะติดตามทวงถามการชำระเงิน"
+      : "กรณียกเลิก: หากไม่ชำระตามกำหนด ทางศูนย์ฯ ขอสงวนสิทธิ์ยกเลิกการจองเพื่อคืนสิทธิ์ให้ผู้อื่น",
   ];
   const html = `<div style="margin-top:16px;padding:14px 16px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font-size:13px;color:#7c2d12;">
     <div style="font-weight:bold;margin-bottom:6px;">${escHtml(title)}</div>

@@ -72,12 +72,21 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
     expect(row).toEqual({ status: 'approved', activity_name: 'ชื่อใหม่' });
   });
 
-  it('internal payment deadline is the previous working day, or "before start" when already late', () => {
+  it('internal units pay within 3 days of the first day of use (cash closes 16:30)', () => {
     const t = (s: string) => Date.parse(s);
-    // Monday 2026-12-28 -> Friday 25th
-    expect(computePaymentDeadline(t('2026-12-28T09:00:00+07:00') / 1000, t('2026-12-20T10:00:00+07:00'), 'internal'))
-      .toMatchObject({ dateText: '25 ธันวาคม 2569', overdue: false });
-    expect(computePaymentDeadline(t('2026-12-28T09:00:00+07:00') / 1000, t('2026-12-26T10:00:00+07:00'), 'internal'))
-      .toMatchObject({ dateText: '28 ธันวาคม 2569', timeText: '09:00 น.', overdue: true });
+    const start = t('2026-12-28T09:00:00+07:00') / 1000;
+    expect(computePaymentDeadline(start, t('2026-12-20T10:00:00+07:00'), 'internal'))
+      .toMatchObject({ dateText: '31 ธันวาคม 2569', timeText: '23:59 น.', overdue: false });
+    expect(computePaymentDeadline(start, t('2026-12-20T10:00:00+07:00'), 'internal', true))
+      .toMatchObject({ dateText: '31 ธันวาคม 2569', timeText: '16:30 น.' });
+    // approved after the event started: count from the approval day
+    expect(computePaymentDeadline(start, t('2026-12-29T10:00:00+07:00'), 'internal'))
+      .toMatchObject({ dateText: '1 มกราคม 2570', overdue: false });
+  });
+
+  it('external cash approved after the counter closed on the eve pays before the start', () => {
+    const t = (s: string) => Date.parse(s);
+    expect(computePaymentDeadline(t('2026-12-18T09:00:00+07:00') / 1000, t('2026-12-17T17:00:00+07:00'), 'seminar', true))
+      .toMatchObject({ dateText: '18 ธันวาคม 2569', timeText: '09:00 น.', overdue: true });
   });
 });

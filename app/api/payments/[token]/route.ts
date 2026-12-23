@@ -109,7 +109,7 @@ export async function GET(
           payment_note: b.payment_note || "",
           payment_verified_at: b.payment_verified_at,
           payment_method: b.payment_method === "cash" ? "cash" : "transfer",
-          deadline_text: paymentDeadlineText(b.starts_at, b.meeting_type, approved ? approved.changed_at * 1000 : undefined),
+          deadline_text: paymentDeadlineText(b.starts_at, b.meeting_type, approved ? approved.changed_at * 1000 : undefined, b.payment_method === "cash"),
         },
         bank_info,
       },

@@ -341,7 +341,7 @@ export interface BookingInvoiceInput {
 }
 
 export type PaymentMethod = 'transfer' | 'cash';
-export const CASH_PAYMENT_INFO = 'ชำระเงินสดด้วยตนเองที่สำนักงานการบิน ชั้น 1 กับคุณนาถลดา ศรียะพันธ์';
+export const CASH_PAYMENT_INFO = 'ชำระเงินสดด้วยตนเองที่สำนักงานการบิน ชั้น 1 กับคุณนาถลดา ศรียะพันธ์ เปิดทุกวัน 08:30–16:30 น.';
 export type PaymentStatus = 'unpaid' | 'submitted' | 'verified' | 'rejected';
 
 export interface LayoutImageAttachment {
