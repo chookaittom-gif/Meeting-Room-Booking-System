@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `8829ad10-6d34-4211-96f6-59bcd6b99412` (commit `178aa6d`; ไม่มี migration; rollback: `npx wrangler rollback 0a93ee20-e486-4f1f-b184-70900724b1c6`; รายละเอียดใน งานล่าสุด)
+- **Latest Deployed Version**: `6df82f74-0bed-42e4-8880-87071b3082e5` (commit `ce5fc09`; ไม่มี migration; rollback: `npx wrangler rollback 8829ad10-6d34-4211-96f6-59bcd6b99412`; รายละเอียดใน งานล่าสุด)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -22,6 +22,7 @@
 - commit `178aa6d`: ปุ่มทดสอบ LINE ส่งการ์ดตัวอย่าง, Telegram ส่งตัวอย่าง 4 แบบ (จองใหม่/เปลี่ยนห้อง/รายวัน/รายเดือน) ขึ้นต้น [ทดสอบ] ราคาจากตารางปัจจุบัน (`lib/sample-data.ts`); หน้าตั้งค่าตัดช่องบัญชี/QR ออกจากจอ (ข้อมูลและ API ยังอยู่)
 - ตรวจแล้ว: typecheck PASS, lint PASS (มี warnings), test 358/358 PASS, UI local PASS (ไม่กดปุ่มส่ง)
 - Deploy: `8829ad10-6d34-4211-96f6-59bcd6b99412`; smoke อ่านอย่างเดียว PASS (หน้าสาธารณะ = 200, API admin ไม่ล็อกอิน = 401)
+- ต่อเนื่อง: commit `ce5fc09` อีเมลตัวอย่างใช้ราคาอาหารปัจจุบัน, test 359/359 PASS, Worker `6df82f74-0bed-42e4-8880-87071b3082e5`, smoke PASS
 - ยังไม่ได้ทดสอบ: การส่งจริงเข้า LINE/Telegram/อีเมล (ให้ผู้ดูแลกดปุ่มทดสอบบน production)
 
 ## ✅ ก่อนหน้า (23 ธันวาคม 2569) — จองแล้วอนุมัติทันที + อีเมลเดียว (deploy แล้ว)
