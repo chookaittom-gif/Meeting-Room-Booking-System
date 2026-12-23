@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `66d3d63f-f5b0-4085-890d-0680a9f2532d` (commit `af95a7b`; ไม่มี migration; rollback: `npx wrangler rollback 9ad26f68-f33a-42b4-b608-78f420828984`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `0be05890-f140-42c9-81a0-be8cb6342d47` (commit `050cc25`; ไม่มี migration; rollback: `npx wrangler rollback 66d3d63f-f5b0-4085-890d-0680a9f2532d`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -18,6 +18,8 @@
 ---
 
 ## ✅ งานล่าสุด (23 ธันวาคม 2569) — สรุป Telegram รายวัน: ตัวเลขคนอ่านชัดขึ้น (deploy แล้ว)
+
+- commit `050cc25`; Worker `0be05890-f140-42c9-81a0-be8cb6342d47`: บรรทัดอาหารแสดงครบทุกเมนู ไม่ตัดที่ 100 ตัวอักษร (บรรทัดโสตยังตัดตามเดิม); test 375/375, smoke ผ่าน
 
 - commit `af95a7b`; Worker `66d3d63f-f5b0-4085-890d-0680a9f2532d` · ถอยกลับ: `npx wrangler rollback 9ad26f68-f33a-42b4-b608-78f420828984`; smoke `/`, `/book`, `/admin` 200; ยังไม่ได้ดูข้อความจริงใน Telegram
 
