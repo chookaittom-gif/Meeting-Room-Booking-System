@@ -211,7 +211,7 @@ export function PublicCalendar() {
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] self-start sm:self-auto shrink-0 whitespace-nowrap">
             <button
               onClick={() => setViewMode("month")}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
