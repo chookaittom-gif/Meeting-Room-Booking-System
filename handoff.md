@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `bffd30c8-2a7e-42a9-bce5-5bf0f8619514` (commit `a238ddf`; ไม่มี migration; rollback: `npx wrangler rollback aaafcc0c-5c5b-4b8b-8720-cb14cf115904`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `22b97e98-b0e0-44f1-acff-f2836cb7a0bb` (commit `ee0199a`; ไม่มี migration; rollback: `npx wrangler rollback bffd30c8-2a7e-42a9-bce5-5bf0f8619514`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — ไอคอนช่องทางชำระเงินในหน้าสรุปการจอง (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — กำหนดชำระเงินใหม่ (deploy แล้ว)
+
+- commit `ee0199a`; Worker `22b97e98-b0e0-44f1-acff-f2836cb7a0bb` · ถอยกลับ: `npx wrangler rollback bffd30c8-2a7e-42a9-bce5-5bf0f8619514`; smoke `/`, `/book`, `/status`, `/pay` 200, token ปลอม 404
+- ค้าง (เล็กน้อย จาก code review): อีเมลหน่วยงานภายในแบบโอนยังมีวลี "เพื่อยืนยันสิทธิ์การใช้ห้อง"; เงินสดอนุมัติกระชั้นอาจได้กำหนดก่อนเคาน์เตอร์เปิด 08:30
+
+- ภายใน: 3 วันนับจากวันเริ่มใช้อาคาร (หรือจากวันอนุมัติถ้าอนุมัติทีหลัง); ภายนอก: 3 วันทำการ จ.–ศ. หลังอนุมัติ และไม่เกินวันก่อนใช้งาน (ไม่ข้ามวันหยุดนักขัตฤกษ์)
+- เวลาครบกำหนด: เงินสด 16:30 น. (ข้อความเงินสดเพิ่ม "เปิดทุกวัน 08:30–16:30 น."), โอน 23:59 น.; ใช้กับรายการที่อนุมัติแล้วด้วย (หน้าชำระเงินคำนวณสด)
+- ไฟล์: `lib/email-service.ts`, `lib/types.ts`, `app/api/payments/[token]/route.ts`, tests phase28/phase35; ไม่มี migration
+- ตรวจแล้ว: typecheck ผ่าน, lint มีเฉพาะ warning, test 373/373
+- ยังไม่ได้ตรวจ: อีเมล/หน้าชำระเงินของรายการจองจริง
+
+## ✅ ก่อนหน้า (23 ธันวาคม 2569) — ไอคอนช่องทางชำระเงินในหน้าสรุปการจอง (deploy แล้ว)
 
 - ขยายไอคอนเป็น 48px: commit `a238ddf`; Worker `bffd30c8-2a7e-42a9-bce5-5bf0f8619514` · ถอยกลับ: `npx wrangler rollback aaafcc0c-5c5b-4b8b-8720-cb14cf115904`; typecheck/lint ผ่าน, test 372/372, localhost 375px ไม่ล้น, production หน้า 5 ปุ่มสูง 57px รูปโหลดครบ
 - commit `e793dc4`; Worker `aaafcc0c-5c5b-4b8b-8720-cb14cf115904` · ถอยกลับ: `npx wrangler rollback 15d7dc15-0bf0-4d88-a4ea-ab4878fa86d0`
