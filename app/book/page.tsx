@@ -2531,14 +2531,14 @@ function BookingWizardContent() {
                     <p className="text-xs sm:text-sm font-bold text-[#582c83]" aria-hidden="true">ช่องทางชำระเงิน</p>
                     <div className="flex flex-wrap gap-2">
                       {([["transfer", "โอนเงิน"], ["cash", "เงินสด (ชำระด้วยตนเอง)"]] as const).map(([value, label]) => (
-                        <label key={value} className="min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border border-[#e6e2ea] bg-white text-sm font-semibold cursor-pointer">
+                        <label key={value} className="min-h-[44px] inline-flex items-center gap-2 px-3 py-1 rounded-xl border border-[#e6e2ea] bg-white text-sm font-semibold cursor-pointer">
                           <input
                             type="radio"
                             name="payment-method"
                             checked={(formData.payment_method ?? "transfer") === value}
                             onChange={() => updateFormData({ payment_method: value })}
                           />
-                          <img src={`/images/pay-${value}.webp`} alt="" width={44} height={36} />
+                          <img src={`/images/pay-${value}.webp`} alt="" width={58} height={48} />
                           {label}
                         </label>
                       ))}
