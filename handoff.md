@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `9ad26f68-f33a-42b4-b608-78f420828984` (commit `cef7194`; ไม่มี migration; rollback: `npx wrangler rollback 22b97e98-b0e0-44f1-acff-f2836cb7a0bb`; รายละเอียดที่ "งานล่าสุด")
+- **Latest Deployed Version**: `66d3d63f-f5b0-4085-890d-0680a9f2532d` (commit `af95a7b`; ไม่มี migration; rollback: `npx wrangler rollback 9ad26f68-f33a-42b4-b608-78f420828984`; รายละเอียดที่ "งานล่าสุด")
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — กำหนดชำระเงินใหม่ (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — สรุป Telegram รายวัน: ตัวเลขคนอ่านชัดขึ้น (deploy แล้ว)
+
+- commit `af95a7b`; Worker `66d3d63f-f5b0-4085-890d-0680a9f2532d` · ถอยกลับ: `npx wrangler rollback 9ad26f68-f33a-42b4-b608-78f420828984`; smoke `/`, `/book`, `/admin` 200; ยังไม่ได้ดูข้อความจริงใน Telegram
+
+- บรรทัดจำนวนคนแสดง `(ผู้เข้าร่วม N + ผู้จัดงาน N)`; บรรทัด "จัดอาหารให้" ไม่มีตัวเลขคนแล้ว (เหลือตัวเลข "ชุด" ที่บรรทัดอาหาร); อีเมล/LINE/Telegram แจ้งจองไม่เปลี่ยน
+- ไฟล์: `lib/booking-extras.ts`, `lib/telegram-service.ts`, `tests/phase35-notify-payment-method.test.ts`; typecheck ผ่าน, test 375/375
+
+## ✅ ก่อนหน้า (23 ธันวาคม 2569) — กำหนดชำระเงินใหม่ (deploy แล้ว)
 
 - commit `ee0199a`; Worker `22b97e98-b0e0-44f1-acff-f2836cb7a0bb` · ถอยกลับ: `npx wrangler rollback bffd30c8-2a7e-42a9-bce5-5bf0f8619514`; smoke `/`, `/book`, `/status`, `/pay` 200, token ปลอม 404
 - commit `cef7194`; Worker `9ad26f68-f33a-42b4-b608-78f420828984`: อีเมลหน่วยงานภายในแบบโอนตัดวลี "เพื่อยืนยันสิทธิ์การใช้ห้อง"; เงินสดที่ไม่มีเวลาเคาน์เตอร์เปิดก่อนงานเริ่ม แสดง "กรุณาติดต่อเจ้าหน้าที่…เพื่อนัดชำระ"; test 374/374, smoke ผ่าน
