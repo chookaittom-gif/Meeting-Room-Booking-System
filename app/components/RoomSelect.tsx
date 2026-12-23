@@ -57,6 +57,7 @@ export function RoomSelect({
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const listboxId = useId();
   const titleId = useId();
+  const valueId = useId();
 
   useEffect(() => {
     setMounted(true);
@@ -384,7 +385,7 @@ export function RoomSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        aria-labelledby={labelledBy}
+        aria-labelledby={labelledBy ? `${labelledBy} ${valueId}` : undefined}
         aria-required={required || undefined}
         onClick={() => (open ? closePanel(false) : openPanel())}
         onKeyDown={handleTriggerKeyDown}
@@ -392,7 +393,7 @@ export function RoomSelect({
           size === "sm" ? "px-3 py-2" : "px-3.5 py-2.5"
         } ${open ? "border-[#582c83]" : "border-[#e4e2ea] hover:border-[#c7c0d6]"}`}
       >
-        <span className="flex-1 min-w-0">
+        <span id={valueId} className="flex-1 min-w-0">
           <span
             className={`block whitespace-normal break-words leading-snug text-[#18181b] ${
               size === "sm" ? "text-xs font-medium" : "text-sm font-bold"

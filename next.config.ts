@@ -5,7 +5,8 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 initOpenNextCloudflareForDev();
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Streaming metadata puts <meta name="description"> in <body>; block on it for every user agent.
+  htmlLimitedBots: /.*/,
 };
 
 export default nextConfig;

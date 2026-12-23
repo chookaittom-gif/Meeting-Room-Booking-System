@@ -340,7 +340,7 @@ export function PublicCalendar() {
           {/* Days of week header */}
           <div className="grid grid-cols-7 border-b border-[#e4e2ea] text-center text-xs font-bold text-[#52525b] bg-[#f8f8fc]">
             {["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"].map((d, i) => (
-              <div key={i} className={`py-2.5 ${i === 0 ? "text-rose-600" : ""}`}>
+              <div key={i} className={`py-2.5 ${i === 0 ? "text-rose-700" : ""}`}>
                 {d}
               </div>
             ))}

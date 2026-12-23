@@ -387,7 +387,7 @@ export function AdminCalendarPanel({
             <>
               <div className="grid grid-cols-7 border-b border-[#e4e2ea] text-center text-xs font-bold text-[#52525b] bg-[#faf9fd]">
                 {THAI_DAY_SHORT.map((d, i) => (
-                  <div key={d} className={`py-2.5 ${i === 0 ? "text-rose-600" : ""}`}>
+                  <div key={d} className={`py-2.5 ${i === 0 ? "text-rose-700" : ""}`}>
                     {d}
                   </div>
                 ))}
