@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, ROOM_LIST, baseBookingCode, safeAdminNext, tableLayoutName } from "@/lib/types";
+import { BookingStatus, ROOM_LIST, baseBookingCode, safeAdminNext } from "@/lib/types";
 import { AdminCalendarPanel, AdminCalendarBooking, AdminCalendarViewMode } from "@/app/components/AdminCalendarPanel";
 import { getBangkokTodayStr, getMonthGridDateStrs, getWeekDateStrs } from "@/lib/calendar-rooms";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
@@ -18,7 +18,7 @@ import { useAlertDialog } from "@/app/components/AlertDialog";
 import { Pagination } from "@/app/components/Pagination";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
-import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
+import { groupFoodTotal } from "@/lib/day-menu";
 import {
   ShieldCheck,
   LogOut,
@@ -861,9 +861,6 @@ export default function AdminDashboardPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="md:col-span-2 space-y-2">
                     <h3 className="font-extrabold text-base sm:text-lg text-[#1e1e24]">{b.activity_name}</h3>
-                    {b.project_name && (
-                      <p className="text-xs text-[#595963] font-medium">โครงการ: {b.project_name}</p>
-                    )}
                     <div className="text-xs text-[#1e1e24] font-medium flex flex-wrap items-center gap-3 pt-1">
                       <span className="flex items-center gap-1.5 text-[#582c83] font-bold">
                         <Clock className="w-3.5 h-3.5 text-[#582c83]" />
@@ -873,54 +870,12 @@ export default function AdminDashboardPage() {
                       </span>
                       <span className="text-gray-300">•</span>
                       <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count} = รวม {b.attendees_count + b.staff_count} คน</span>
-                      <span className="text-gray-300">•</span>
-                      <span>ผังโต๊ะ: <strong className="text-[#1e1e24]">{tableLayoutName(b.table_layout)}</strong></span>
                     </div>
-                    {menusDiffer(b.day_menus) && (
-                      <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs space-y-1.5">
-                        <div className="flex items-center gap-1.5 font-bold text-amber-900">
-                          <Utensils className="w-3.5 h-3.5 text-amber-700" />
-                          <span>อาหาร/เครื่องดื่ม (เมนูต่างกันรายวัน):</span>
-                        </div>
-                        {b.day_menus.map((m: any) => (
-                          <div key={m.day_index} className="flex flex-wrap items-center gap-1.5">
-                            <strong className="text-amber-900">วันที่ {m.day_index}:</strong>
-                            {m.items.length === 0 ? (
-                              <span className="text-amber-800/80">ไม่มีอาหาร/เครื่องดื่ม</span>
-                            ) : (
-                              m.items.map((item: any, idx: number) => (
-                                <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-950 font-medium">
-                                  {item.item_name} <strong className="ml-1 text-amber-800">× {item.quantity}</strong>
-                                </span>
-                              ))
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {!menusDiffer(b.day_menus) && b.items && b.items.length > 0 && (
-                      <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs">
-                        <div className="flex items-center gap-1.5 font-bold text-amber-900 mb-1">
-                          <Utensils className="w-3.5 h-3.5 text-amber-700" />
-                          <span>รายการอาหาร/เครื่องดื่ม ({b.items.length} รายการ):</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 text-xs">
-                          {b.items.map((item: any, idx: number) => (
-                            <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-amber-200 text-amber-950 font-medium">
-                              {item.item_name} <strong className="ml-1 text-amber-800">× {item.quantity}</strong>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* Coordinator & Price */}
                   <div className="bg-[#faf8fd] rounded-2xl p-3.5 border border-[#e6e2ea] space-y-1.5 text-xs">
                     <span className="font-bold text-[#582c83] block">ผู้ประสานงาน:</span>
-                    {b.organization_name && (
-                      <p className="text-[#595963]">หน่วยงาน: <span className="font-semibold text-[#1e1e24]">{b.organization_name}</span></p>
-                    )}
                     <p className="font-bold text-[#1e1e24]">{b.coordinator_name}</p>
                     <p className="flex items-center gap-1 text-[#595963]">
                       <Phone className="w-3 h-3 text-[#582c83]" />
@@ -928,61 +883,15 @@ export default function AdminDashboardPage() {
                         {b.coordinator_phone}
                       </a>
                     </p>
-                    {b.coordinator_line_id && (
-                      <p className="flex items-center gap-1 text-[#595963]">
-                        <MessageSquare className="w-3 h-3 text-emerald-600" />
-                        LINE: {b.coordinator_line_id}
-                      </p>
-                    )}
-                    {b.coordinator_email && (
-                      <p className="text-[#595963] break-all">
-                        อีเมล: <a href={`mailto:${b.coordinator_email}`} className="hover:underline text-[#582c83] font-semibold relative before:absolute before:-inset-3.5 before:content-['']">{b.coordinator_email}</a>
-                      </p>
-                    )}
-                    <div className="pt-2 border-t border-[#e6e2ea] space-y-1">
-                      {b.room_fee_thb ? (
-                        <>
-                          <div className="flex justify-between items-center text-xs">
-                            <span className="text-[#595963]">{(b.days_total || 1) > 1 ? `ค่าห้อง (${b.room_fee_thb.toLocaleString()} × ${b.days_total} วัน):` : "ค่าห้องจ่ายรายวัน:"}</span>
-                            <span className="font-semibold text-[#1e1e24]">{(b.room_fee_thb * (b.days_total || 1)).toLocaleString()} บาท</span>
-                          </div>
-                          <div className="flex justify-between items-center text-xs">
-                            <span className="text-amber-800 font-medium">เงินมัดจำ:</span>
-                            <span className="font-bold text-amber-700">{(b.deposit_thb || 0).toLocaleString()} บาท{(b.days_total || 1) > 1 ? " (ครั้งเดียว)" : ""}</span>
-                          </div>
-                          {groupFoodTotal(b) > 0 && (
-                            <div className="flex justify-between items-center text-xs">
-                              <span className="text-[#595963]">{(b.days_total || 1) > 1 ? (menusDiffer(b.day_menus) ? `ค่าอาหาร/เครื่องดื่ม (รวม ${b.days_total} วัน):` : `ค่าอาหาร/เครื่องดื่ม (${b.total_price_thb.toLocaleString()} × ${b.days_total} วัน):`) : "ค่าอาหาร/เครื่องดื่ม:"}</span>
-                              <span className="font-semibold text-[#1e1e24]">{groupFoodTotal(b).toLocaleString()} บาท</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between items-center font-bold pt-1 border-t border-dashed border-[#e6e2ea]">
-                            <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น:</span>
-                            <span className="text-[#582c83] text-sm font-black">{(b.room_fee_thb * (b.days_total || 1) + groupFoodTotal(b)).toLocaleString()} บาท</span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex justify-between items-center font-bold">
-                          <span className="text-[#595963]">ยอดรวม (VAT):</span>
-                          <span className="text-[#582c83] text-sm font-black">{groupFoodTotal(b).toLocaleString()} บาท</span>
-                        </div>
-                      )}
+                    <div className="pt-2 border-t border-[#e6e2ea] flex justify-between items-center font-bold">
+                      <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น:</span>
+                      <span className="text-[#582c83] text-sm font-black">{((b.room_fee_thb || 0) * (b.days_total || 1) + groupFoodTotal(b)).toLocaleString()} บาท</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Actions row */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#e6e2ea]">
-                  <button
-                    onClick={() => {
-                      setSelectedBookingDetails(b);
-                    }}
-                    className="text-xs font-bold text-[#582c83] hover:underline flex items-center gap-1.5 touch-target transition-colors"
-                  >
-                    <Utensils className="w-3.5 h-3.5 text-[#582c83]" />
-                    ดูรายการอาหาร/ของว่าง ({b.items?.length || 0} รายการ) และประวัติ
-                  </button>
-
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-[#e6e2ea]">
                   <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto sm:ml-auto">
                   <a
                     href={`/calendar?date=${new Date((b.starts_at + 7 * 3600) * 1000).toISOString().slice(0, 10)}&code=${encodeURIComponent(baseBookingCode(b.booking_code))}&open=1`}

@@ -23,16 +23,16 @@ function fmtMoney(n: number): string {
   return (n || 0).toLocaleString();
 }
 
-// ขนาดตัวอักษรชุดเดียว ใช้ร่วมกันทั้งหน้าเว็บและงานพิมพ์ (TH Sarabun New)
+// ขนาดตัวอักษร: ค่าจริงอยู่ในตัวแปร CSS ด้านล่าง (งานพิมพ์ใช้ pt, หน้าจอใช้ px ที่เล็กกว่า)
 const SZ = {
-  body: "14pt",
-  title: "18pt",
-  subtitle: "16pt",
-  h2: "16pt",
-  table: "12pt",
-  annex: "12pt",
-  small: "12pt",
-  meta: "12pt",
+  body: "var(--rs-body)",
+  title: "var(--rs-title)",
+  subtitle: "var(--rs-heading)",
+  h2: "var(--rs-heading)",
+  table: "var(--rs-small)",
+  annex: "var(--rs-small)",
+  small: "var(--rs-small)",
+  meta: "var(--rs-small)",
 };
 
 const SHEET_FONT = "'TH Sarabun New','TH SarabunPSK','TH Sarabun',sans-serif";
@@ -76,6 +76,8 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
             padding-bottom: 2.5mm;
           }
         }
+        .report-sheet { --rs-body: 14pt; --rs-title: 18pt; --rs-heading: 16pt; --rs-small: 12pt; }
+        @media screen { .report-sheet { --rs-body: 14px; --rs-title: 18px; --rs-heading: 16px; --rs-small: 12px; } }
         .report-sheet th { overflow-wrap: normal; word-break: keep-all; text-align: center; vertical-align: middle; line-height: 1.4; }
         .report-sheet h2 { break-after: avoid; page-break-after: avoid; }
         .report-sheet section h2 { padding-top: 5px; }
