@@ -286,11 +286,12 @@ export function PublicCalendar() {
           </div>
 
           {/* Tablet / Desktop (>= 640px): filter chips */}
-          <div className="hidden sm:flex flex-wrap items-center gap-2">
-            <span className="font-bold text-[#18181b] flex items-center gap-1">
+          <div className="hidden sm:grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2">
+            <span className="min-h-[44px] font-bold text-[#18181b] flex items-center gap-1">
               <Filter className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
               กรองตามห้อง:
             </span>
+            <div className="flex flex-wrap gap-2">
             {ROOM_FILTER_OPTIONS.map((rf) => (
               <button
                 key={rf.id}
@@ -304,8 +305,10 @@ export function PublicCalendar() {
                 {rf.label}
               </button>
             ))}
+            </div>
 
-            <span className="font-bold text-[#18181b] ml-2">สถานะ:</span>
+            <span className="min-h-[44px] font-bold text-[#18181b] flex items-center">สถานะ:</span>
+            <div className="flex flex-wrap gap-2">
             {STATUS_FILTER_OPTIONS.map((sf) => (
               <button
                 key={sf.id}
@@ -322,6 +325,7 @@ export function PublicCalendar() {
                 {sf.label}
               </button>
             ))}
+            </div>
           </div>
         </div>
       </div>
