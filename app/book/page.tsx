@@ -2538,6 +2538,7 @@ function BookingWizardContent() {
                             checked={(formData.payment_method ?? "transfer") === value}
                             onChange={() => updateFormData({ payment_method: value })}
                           />
+                          <img src={`/images/pay-${value}.webp`} alt="" width={44} height={36} />
                           {label}
                         </label>
                       ))}
