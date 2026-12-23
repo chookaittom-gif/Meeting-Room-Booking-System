@@ -25,14 +25,14 @@ function fmtMoney(n: number): string {
 
 // ขนาดตัวอักษรชุดเดียว ใช้ร่วมกันทั้งหน้าเว็บและงานพิมพ์ (TH Sarabun New)
 const SZ = {
-  body: "16pt",
-  title: "20pt",
-  subtitle: "18pt",
-  h2: "18pt",
-  table: "14pt",
-  annex: "14pt",
-  small: "14pt",
-  meta: "14pt",
+  body: "14pt",
+  title: "18pt",
+  subtitle: "16pt",
+  h2: "16pt",
+  table: "12pt",
+  annex: "12pt",
+  small: "12pt",
+  meta: "12pt",
 };
 
 const SHEET_FONT = "'TH Sarabun New','TH SarabunPSK','TH Sarabun',sans-serif";
@@ -70,7 +70,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           @top-right {
             content: "หน้า " counter(page) " / " counter(pages);
             font-family: 'TH Sarabun New', 'TH SarabunPSK', 'TH Sarabun', sans-serif;
-            font-size: 14pt;
+            font-size: 12pt;
             color: #333;
             vertical-align: bottom;
             padding-bottom: 2.5mm;
@@ -386,9 +386,9 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                     <div style={{ color: "#444" }}>
                       {formatThaiEpochTime(b.starts_at)} – {formatThaiEpochTime(b.ends_at)}
                     </div>
-                    <div style={{ color: "#555", fontSize: "0.9em" }}>{tierLabel}</div>
+                    <div style={{ color: "#555" }}>{tierLabel}</div>
                     {formatSetupTime(b) && (
-                      <div style={{ color: "#666", fontSize: "0.9em" }}>เข้าจัดเตรียม {formatSetupTime(b)}</div>
+                      <div style={{ color: "#666" }}>เข้าจัดเตรียม {formatSetupTime(b)}</div>
                     )}
                   </td>
                   <td style={annexTdStyle}>{b.room_name}</td>
@@ -415,7 +415,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   <td style={{ ...annexTdStyle, textAlign: "right", fontWeight: "600" }}>
                     <div>{fmtMoney(b.total_amount_thb)}</div>
                     {(b.deposit_thb || 0) > 0 && (
-                      <div style={{ color: "#582c83", fontSize: "0.88em", fontWeight: "normal" }}>
+                      <div style={{ color: "#582c83", fontWeight: "normal" }}>
                         มัดจำ {fmtMoney(b.deposit_thb)}
                       </div>
                     )}
@@ -433,7 +433,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                 <td style={{ ...annexTdStyle, textAlign: "right", color: "#582c83" }}>
                   <div>{fmtMoney(approvedBookings.reduce((sum, b) => sum + (b.total_amount_thb || 0), 0))}</div>
                   {report.financial.deposit_thb > 0 && (
-                    <div style={{ fontSize: "0.82em", fontWeight: "normal" }}>
+                    <div style={{ fontWeight: "normal" }}>
                       มัดจำรวม {fmtMoney(report.financial.deposit_thb)}
                     </div>
                   )}

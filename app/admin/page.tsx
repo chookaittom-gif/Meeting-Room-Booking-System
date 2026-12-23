@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BookingStatus, ROOM_LIST, baseBookingCode, safeAdminNext } from "@/lib/types";
+import { BookingStatus, ROOM_LIST, baseBookingCode, safeAdminNext, tableLayoutName } from "@/lib/types";
 import { AdminCalendarPanel, AdminCalendarBooking, AdminCalendarViewMode } from "@/app/components/AdminCalendarPanel";
 import { getBangkokTodayStr, getMonthGridDateStrs, getWeekDateStrs } from "@/lib/calendar-rooms";
 import { AdminNotificationBell } from "@/app/components/AdminNotificationBell";
@@ -874,7 +874,7 @@ export default function AdminDashboardPage() {
                       <span className="text-gray-300">•</span>
                       <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count} = รวม {b.attendees_count + b.staff_count} คน</span>
                       <span className="text-gray-300">•</span>
-                      <span>ผังโต๊ะ: <strong className="text-[#1e1e24]">{b.table_layout}</strong></span>
+                      <span>ผังโต๊ะ: <strong className="text-[#1e1e24]">{tableLayoutName(b.table_layout)}</strong></span>
                     </div>
                     {menusDiffer(b.day_menus) && (
                       <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs space-y-1.5">

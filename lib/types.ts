@@ -19,6 +19,11 @@ export const TABLE_LAYOUT_CATALOG: readonly TableLayoutMeta[] = [
   { id: 'hollow_square', name: 'Hollow Square (โต๊ะสี่เหลี่ยมล้อมวง)', desc: 'ประชุมร่วมหลายหน่วยงาน ตัวแทนนักศึกษา/สโมสร' },
 ];
 
+/** Thai name of a stored table layout id */
+export function tableLayoutName(id: string): string {
+  return TABLE_LAYOUT_CATALOG.find((l) => l.id === id)?.name ?? id;
+}
+
 export interface Room {
   id: string;
   name: string;

@@ -3,7 +3,7 @@
 /** Full booking view. Admin/superadmin manage from here. */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BookingStatus, lunchHeadcountForItem, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode } from "@/lib/types";
+import { BookingStatus, lunchHeadcountForItem, isMeetingTypeAllowedForRoom, getRoomName, resolveRoomRateTier, baseBookingCode, tableLayoutName } from "@/lib/types";
 import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
 import { actionLabel } from "@/app/components/AuditPanel";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
@@ -328,47 +328,53 @@ export default function BookingDetailModal({
                 {/* Left Column: Financial, Meeting Type, Organization/Extra, Payment */}
                 <div className="lg:col-span-5 space-y-4 min-w-0">
                   {/* Financial Summary */}
-                  {selectedBookingDetails.room_fee_thb ? (
-                    <div className="p-4 bg-[#faf7fd] rounded-2xl border border-[#e6e2ea] space-y-2.5 text-sm">
-                      <h4 className="font-bold text-[#582c83]">สรุปยอดค่าบริการ</h4>
+                  <div className="p-4 bg-[#faf7fd] rounded-2xl border border-[#e6e2ea] space-y-2.5 text-sm">
+                    <h4 className="font-bold text-[#582c83]">สรุปยอดค่าบริการ</h4>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-[#595963]">
+                        {modalDays > 1
+                          ? `ค่าห้อง (${roomTierText} ${(selectedBookingDetails.room_fee_thb || 0).toLocaleString()} × ${modalDays} วัน):`
+                          : `ค่าห้อง (${roomTierText}):`}
+                      </span>
+                      <span className="font-bold text-[#1e1e24] shrink-0">{modalRoomTotal.toLocaleString()} บาท</span>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-amber-800 font-medium">เงินมัดจำการจองห้อง:</span>
+                      <span className="font-bold text-amber-700 shrink-0">
+                        {(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{modalDays > 1 ? " (ครั้งเดียว)" : ""}
+                      </span>
+                    </div>
+                    {modalFoodTotal > 0 && (
                       <div className="flex justify-between items-center gap-2">
                         <span className="text-[#595963]">
                           {modalDays > 1
-                            ? `ค่าห้อง (${roomTierText} ${selectedBookingDetails.room_fee_thb.toLocaleString()} × ${modalDays} วัน):`
-                            : `ค่าห้อง (${roomTierText}):`}
+                            ? menusDiffer(selectedBookingDetails.day_menus)
+                              ? `ค่าอาหารและเครื่องดื่ม (รวม ${modalDays} วัน):`
+                              : `ค่าอาหารและเครื่องดื่ม (${selectedBookingDetails.total_price_thb.toLocaleString()} × ${modalDays} วัน):`
+                            : "ค่าอาหารและเครื่องดื่ม:"}
                         </span>
-                        <span className="font-bold text-[#1e1e24] shrink-0">{modalRoomTotal.toLocaleString()} บาท</span>
+                        <span className="font-bold text-[#1e1e24] shrink-0">{modalFoodTotal.toLocaleString()} บาท</span>
                       </div>
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="text-amber-800 font-medium">เงินมัดจำการจองห้อง:</span>
-                        <span className="font-bold text-amber-700 shrink-0">
-                          {(selectedBookingDetails.deposit_thb || 0).toLocaleString()} บาท{modalDays > 1 ? " (ครั้งเดียว)" : ""}
-                        </span>
-                      </div>
-                      {modalFoodTotal > 0 && (
-                        <div className="flex justify-between items-center gap-2">
-                          <span className="text-[#595963]">
-                            {modalDays > 1
-                              ? menusDiffer(selectedBookingDetails.day_menus)
-                                ? `ค่าอาหารและเครื่องดื่ม (รวม ${modalDays} วัน):`
-                                : `ค่าอาหารและเครื่องดื่ม (${selectedBookingDetails.total_price_thb.toLocaleString()} × ${modalDays} วัน):`
-                              : "ค่าอาหารและเครื่องดื่ม:"}
-                          </span>
-                          <span className="font-bold text-[#1e1e24] shrink-0">{modalFoodTotal.toLocaleString()} บาท</span>
-                        </div>
-                      )}
-                      <div className="pt-2.5 border-t border-[#e6e2ea] flex justify-between items-center gap-2 text-base font-black">
-                        <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
-                        <span className="text-[#582c83] shrink-0">{modalGrandTotal.toLocaleString()} บาท</span>
-                      </div>
+                    )}
+                    <div className="pt-2.5 border-t border-[#e6e2ea] flex justify-between items-center gap-2 text-base font-black">
+                      <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
+                      <span className="text-[#582c83] shrink-0">{modalGrandTotal.toLocaleString()} บาท</span>
                     </div>
-                  ) : null}
+                  </div>
 
                   {/* Event type (admin/superadmin can correct it while pending) */}
                   <div className="space-y-2.5 p-4 rounded-2xl border border-[#e6e2ea] bg-white text-sm">
                     <p>
                       <span className="font-bold text-[#582c83]">ประเภทงาน:</span>{" "}
                       <span className="font-semibold text-[#1e1e24]">{MEETING_TYPE_LABELS[selectedBookingDetails.meeting_type] ?? selectedBookingDetails.meeting_type}</span>
+                    </p>
+                    <p>
+                      <span className="font-bold text-[#582c83]">ผังโต๊ะ:</span>{" "}
+                      <span className="font-semibold text-[#1e1e24]">{tableLayoutName(selectedBookingDetails.table_layout)}</span>
+                    </p>
+                    <p>
+                      <span className="font-bold text-[#582c83]">ที่นั่ง:</span>{" "}
+                      <span className="font-semibold text-[#1e1e24]">VVIP {selectedBookingDetails.vvip_seats || 0} · VIP {selectedBookingDetails.vip_seats || 0}</span>
                     </p>
                     {selectedBookingDetails.meeting_type === "internal" && selectedBookingDetails.status === "pending" && (
                       <p className="text-xs sm:text-sm text-amber-800">ตรวจสอบว่าเป็นหน่วยงานภายในจริง หากไม่ใช่ให้เปลี่ยนเป็นอัตราปกติ</p>
