@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `56fe9c26-a0fa-4689-9c44-b7d8ab12be87` (commit `a8693b8`)
+- **Latest Deployed Version**: `4d02925f-dd8a-4aca-aa03-6a1a8e6f4ba3` (commit `6ed8376`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — แก้ 3 ข้อ Lighthouse บน `/calendar` (deploy แล้ว)
+## ✅ งานล่าสุด (23 ธันวาคม 2569) — ลดขนาดตัวอักษรรายงาน และเพิ่มผังโต๊ะ/ที่นั่งในหน้ารายละเอียดคำขอ (deploy แล้ว)
+- **Deploy**: Version `4d02925f-dd8a-4aca-aa03-6a1a8e6f4ba3` (commit `6ed8376`), rollback `56fe9c26-a0fa-4689-9c44-b7d8ab12be87`
+- `MonthlyReportSheet.tsx`: เนื้อความ 14pt, ชื่อรายงาน 18pt, หัวข้อ 16pt, ตาราง/หมายเหตุ 12pt (บนจอและ PDF; ผู้ใช้เลือกให้เล็กกว่า 16pt ของหนังสือราชการ)
+- `BookingDetailModal.tsx`: แสดงผังโต๊ะ (ชื่อไทย) และ VVIP/VIP; กล่องสรุปยอดแสดงแม้ค่าห้องเป็น 0. `admin/page.tsx` ใช้ชื่อผังโต๊ะแทนรหัส (`tableLayoutName` ใน `lib/types.ts`)
+- **ตรวจ**: typecheck, `npm run lint`, 351 unit, 15 e2e ผ่าน; local ตรวจ modal/การ์ด/PDF จริง; production smoke `/`, `/report`, `/admin` 200, API admin 401, ขนาดฟอนต์ใน `/report` ตรง (ไม่ได้ login production)
+- ผู้ใช้ยืนยันว่า `BK-202612-HAE3` ยอด 0 บาทเป็นข้อมูลเก่า ไม่ต้องแก้
+
+## ก่อนหน้า (23 ธันวาคม 2569) — แก้ 3 ข้อ Lighthouse บน `/calendar` (deploy แล้ว)
 - **Deploy**: Version `56fe9c26-a0fa-4689-9c44-b7d8ab12be87` (commit `a8693b8`), rollback `124e0aac-0434-47d3-b92f-2ed0ce1a41f3`
 - `CalendarWorkspace.tsx`: "อา" ใช้ `text-rose-700`; ปุ่ม "กรอง" ตั้งชื่อจากเนื้อหา (`sr-only`); render แถบ 7 วันไว้ก่อนรู้ขนาดจอ เพื่อไม่ให้หน้าขยับตอนสลับเป็นมุมมองวันบนมือถือ
 - **ตรวจ**: typecheck/lint/351 unit/15 e2e ผ่าน; Lighthouse mobile `/calendar` local และ production 100 ทุกหมวด 0 ข้อตก
