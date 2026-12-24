@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54` (commit `afdb7ec`)
+- **Latest Deployed Version**: `c1562362-ec2a-4159-b5b0-79efee73eb8a` (commit `087950a`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — รายการคำขอแอดมินเรียงตามวันใช้ห้อง (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ส่ง PDF รายเดือนวันที่ 30 และเพิ่มรายละเอียดข้อความแก้ไขใบจอง (deploy แล้ว)
+- **Deploy**: Version `c1562362-ec2a-4159-b5b0-79efee73eb8a` (commit `087950a`), rollback `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54`
+- PDF รายงานส่งวันที่ 30 เวลา 05:00 (ก.พ. ใช้วันสิ้นเดือน); ตัดข้อความสรุปรายเดือนออก ส่งแค่ PDF จึงถ้าสร้าง PDF ไม่สำเร็จ กลุ่มจะไม่ได้รับอะไรในรอบรายเดือน
+- ข้อความ ROOM CHANGED / EDITED เพิ่มกิจกรรม หน่วยงาน ห้อง วันเวลา ยอดรวม และปุ่มดูปฏิทิน/รายละเอียด; สรุปประจำวันและการแจ้งผู้จองคงเดิม
+- **ไฟล์**: `worker.ts`, `lib/report-pdf.ts`, `lib/telegram-service.ts`, route `admin/bookings/[id]` และ `admin/telegram`, `TelegramSettingsCard.tsx`, test สองไฟล์
+- **ตรวจ**: typecheck, lint (มีแต่ warning), 362 test ผ่าน; e2e NOT RUN; production `/`, `/calendar`, `/report`, `/admin/login` 200, `/api/admin/telegram` ไม่ login 401
+- **รอผล**: ไฟล์ PDF เข้ากลุ่ม 30 ธ.ค. 05:00; ยังไม่ได้ดูข้อความเปลี่ยนห้องแบบใหม่บน Telegram จริง
+
+## ก่อนหน้า (24 ธันวาคม 2569) — รายการคำขอแอดมินเรียงตามวันใช้ห้อง (deploy แล้ว)
 
 - **Deploy**: Version `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54` (commit `afdb7ec`), rollback `629bc0d0-f4d4-421f-9b06-7288d7c36e3b` ไม่มี migration
 - **เปลี่ยน**: งานที่ยังไม่จบอยู่บนสุด (ใกล้ถึงก่อน) แล้วตามด้วยงานที่จบแล้ว (เพิ่งจบก่อน); งานหลายวันนับจบเมื่อวันสุดท้ายจบ; รายการยกเลิกเรียงปนตามวัน; CSV และปฏิทินคงเดิม
