@@ -29,7 +29,7 @@ import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 interface AdminEditBookingModalProps {
   booking: any;
   onClose: () => void;
-  onSaved: (updatedBooking: any) => void;
+  onSaved: (updatedBooking: any, warning?: string) => void;
 }
 
 const MEETING_TYPE_OPTIONS: { value: MeetingType; label: string }[] = [
@@ -301,7 +301,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
         setErrorMsg(data?.error || `บันทึกข้อมูลไม่สำเร็จ (รหัส ${res.status})`);
         return;
       }
-      onSaved(data.booking);
+      onSaved(data.booking, data.warning);
     } catch (err: any) {
       setErrorMsg(
         err?.name === "AbortError"

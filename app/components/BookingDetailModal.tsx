@@ -670,9 +670,10 @@ export default function BookingDetailModal({
         <AdminEditBookingModal
           booking={editingBooking}
           onClose={() => setEditingBooking(null)}
-          onSaved={() => {
+          onSaved={(_, warning) => {
             setEditingBooking(null);
             void refresh();
+            if (warning) void dialog.alert({ title: "บันทึกแล้ว โปรดตรวจสอบ", message: warning, confirmLabel: "รับทราบ", cancelLabel: "" });
           }}
         />
       )}

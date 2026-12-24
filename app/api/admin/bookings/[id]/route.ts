@@ -54,14 +54,16 @@ export async function PATCH(
       allowApproved: true,
     });
     const updatedBooking = await getAdminBookingById(db, result.leadId);
-    // The group only hears about a new room or a new date/time.
-    if (result.status === "approved" && (result.roomChange || result.timeChange)) {
-      await sendTelegramEditedNotification(db, result.leadId, { byAdmin: session.username, roomChange: result.roomChange, timeChange: result.timeChange });
+    // The group hears about a new room or date/time, and about other work details only for today.
+    const detailChanges = result.todayAffected ? result.detailChanges : undefined;
+    if (result.status === "approved" && (result.roomChange || result.timeChange || detailChanges)) {
+      await sendTelegramEditedNotification(db, result.leadId, { byAdmin: session.username, roomChange: result.roomChange, timeChange: result.timeChange, setupCleared: result.setupCleared, detailChanges });
     }
 
     return NextResponse.json({
       success: true,
       booking: updatedBooking,
+      ...(result.snackWarning && { warning: result.snackWarning }),
     });
   } catch (err: any) {
     if (err instanceof ValidationError) {

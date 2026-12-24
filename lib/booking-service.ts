@@ -1,4 +1,4 @@
-import { speakerCount, foodGroupsOf, foodAudienceLabel } from './booking-extras';
+import { speakerCount, foodGroupsOf, foodAudienceLabel, formatSnackTimes } from './booking-extras';
 import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName, FOOD_GROUPS, FoodAudience } from './types';
 import { formatThaiEpochDate, formatThaiEpochTime } from './date-utils';
 import { getEffectiveFoodCatalog } from './food-catalog';
@@ -1067,13 +1067,33 @@ export type RoomChange = { from: string; to: string; feeFrom: number; feeTo: num
  * excluding the booking's own group, and logs the summary in booking_status_history without
  * sending external notifications until approval.
  */
+/** What the kitchen and setup staff work from, besides room and time. */
+export type DetailChanges = { people?: boolean; layout?: boolean; equipment?: boolean; food?: boolean };
+
+/** Compares what the messages show: items and other. Empty JSON, "" and notes-only edits are not changes. */
+function equipmentKey(raw: string | null | undefined): string {
+  if (!raw) return '';
+  let items = '';
+  let other = raw;
+  try {
+    const p = JSON.parse(raw);
+    if (p && typeof p === 'object') {
+      items = Array.isArray(p.items) ? p.items.join(', ') : '';
+      other = p.other || '';
+    }
+  } catch {
+    // plain text
+  }
+  return items || other ? `${items}|${other}` : '';
+}
+
 export async function updatePendingBooking(
   db: D1Database,
   bookingId: string,
   payload: UpdatePendingBookingPayload,
   changedByAdminId: string,
   { allowApproved = false }: { allowApproved?: boolean } = {}
-): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: RoomChange; timeChange?: string }> {
+): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: RoomChange; timeChange?: string; detailChanges?: DetailChanges; todayAffected: boolean; setupCleared: boolean; snackWarning?: string }> {
   if (!payload || typeof payload !== 'object') {
     throw new ValidationError('ข้อมูลการแก้ไขไม่ถูกต้อง');
   }
@@ -1271,10 +1291,16 @@ export async function updatePendingBooking(
       extraChanges.push(`ผู้รับ${name}: ${foodAudienceLabel(stored)} → ${foodAudienceLabel(next)}`);
     }
     if (updateItems) {
+      const served = new Set(checkedItems.map((it) => foodCatalog[it.item_code].category));
+      // A serving time without snacks would still be announced in the morning summary
+      if (extra.snack_times && !served.has('snack')) {
+        delete extra.snack_times;
+        updateExtraDetails = true;
+        extraChanges.push('ล้างเวลาเสิร์ฟอาหารว่าง (ไม่มีอาหารว่าง)');
+      }
       // Drop the audience of a meal that was removed, so messages do not announce it
       const audience = extra.food_audience;
       if (audience) {
-        const served = new Set(checkedItems.map((it) => foodCatalog[it.item_code].category));
         for (const meal of ['lunch', 'snack'] as const) {
           if (audience[meal] && !served.has(meal)) {
             delete audience[meal];
@@ -1383,6 +1409,43 @@ export async function updatePendingBooking(
     );
   }
   const reason = `แก้ไขข้อมูลใบจองโดยผู้ดูแล: ${changes.length > 0 ? changes.join(' | ') : 'อัปเดตรายละเอียดใบจอง'}`.slice(0, MAX_REASON);
+
+  // Menus may differ per day, so compare every day's items before they are replaced
+  let itemsChanged = false;
+  if (updateItems && fromStatus === 'approved') {
+    const { results: oldItems } = await db
+      .prepare('SELECT booking_id, item_code, quantity FROM booking_items WHERE booking_id IN (SELECT id FROM bookings WHERE id = ? OR booking_group_id = ?)')
+      .bind(leadId, leadId)
+      .all<{ booking_id: string; item_code: string; quantity: number }>();
+    const key = (list: { item_code: string; quantity: number }[]) => list.map((i) => `${i.item_code}:${i.quantity}`).sort().join();
+    itemsChanged = (groupRows ?? []).some((r) => key((oldItems ?? []).filter((i) => i.booking_id === r.id)) !== key(checkedItems));
+  }
+  const detail: DetailChanges = {
+    ...((lead.attendees_count !== payload.attendees_count || lead.staff_count !== payload.staff_count || speakersBefore !== speakersAfter) && { people: true }),
+    ...(lead.table_layout !== payload.table_layout && { layout: true }),
+    ...(equipmentKey(lead.equipment_needed) !== equipmentKey(equipmentRaw) && { equipment: true }),
+    ...((itemsChanged || dietCleared || audienceTrimmed || extraChanges.some((c) => c.startsWith('ผู้รับ'))) && { food: true }),
+  };
+
+  // The 05:00 summary has already gone out for a day that is today, so its readers need telling
+  const nowSec = Math.floor(Date.now() / 1000);
+  const bangkokDay = (t: number) => Math.floor((t + 7 * 3600) / 86400);
+  const isToday = (t: number) => bangkokDay(t) === bangkokDay(nowSec);
+  const todayAffected =
+    (nowSec + 7 * 3600) % 86400 >= 5 * 3600 &&
+    (groupRows ?? []).some((r) => {
+      const offset = ((r.day_index ?? 1) - 1) * 86400;
+      const meetingAhead = isToday(payload.starts_at + offset) && payload.ends_at + offset > nowSec;
+      return meetingAhead || (!startsChanged && !!r.setup_starts_at && isToday(r.setup_starts_at));
+    });
+  const setupCleared = startsChanged && (groupRows ?? []).some((r) => !!r.setup_starts_at);
+
+  // Snack times are not editable here: when the clock time moves, ask the admin to check them
+  const clock = (t: number) => (t + 7 * 3600) % 86400;
+  const snackText =
+    clock(lead.starts_at) !== clock(payload.starts_at) || clock(lead.ends_at) !== clock(payload.ends_at)
+      ? formatSnackTimes({ extra_details: nextExtraDetails ?? (updateExtraDetails ? null : lead.extra_details) })
+      : null;
 
   // Single O(1) guard (10 bound params regardless of days_total)
   const guard =
@@ -1507,7 +1570,7 @@ export async function updatePendingBooking(
     throw new StatusTransitionError('ไม่สามารถแก้ไขข้อมูลใบจองได้ กรุณาลองใหม่อีกครั้ง');
   }
 
-  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id, feeFrom: lead.room_fee_thb ?? 0, feeTo: roomFee, deposit } }), ...(timeChange && { timeChange }) };
+  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id, feeFrom: lead.room_fee_thb ?? 0, feeTo: roomFee, deposit } }), ...(timeChange && { timeChange }), ...(Object.keys(detail).length > 0 && { detailChanges: detail }), todayAffected, setupCleared, ...(snackText && { snackWarning: `เวลาเสิร์ฟอาหารว่างยังเป็น ${snackText} กรุณาตรวจสอบกับผู้จอง` }) };
 }
 
 export class BookingNotFoundError extends Error {

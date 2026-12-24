@@ -24,7 +24,7 @@ import {
   onlineMeetingUrl } from "./booking-extras";
 import { RoomFeeInfo } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
-import type { RoomChange } from "./booking-service";
+import type { RoomChange, DetailChanges } from "./booking-service";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
 import { getMonthlyReport, reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
 
@@ -381,7 +381,7 @@ function closedText(b: BookingWithDetails, info: ClosedInfo): string {
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
-export type EditedInfo = { byAdmin: string; roomChange?: RoomChange; timeChange?: string };
+export type EditedInfo = { byAdmin: string; roomChange?: RoomChange; timeChange?: string; detailChanges?: DetailChanges; setupCleared?: boolean };
 
 // Closed notices carry a status; what is left is an edit.
 const isEdited = (k: ClosedInfo | EditedInfo): k is EditedInfo => !("status" in k);
@@ -419,13 +419,28 @@ export const sendTelegramPendingNotification = (db: D1Database, bookingId: strin
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
-/** A superadmin moved an approved booking to another room or another date/time. */
+/** An approved booking moved, or one happening today changed after the morning summary. */
 function editedText(b: BookingWithDetails, info: EditedInfo): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const room = (id: string) => esc(ROOM_NAMES[id] || id);
   const rc = info.roomChange;
+  const d = info.detailChanges;
+  const details = d
+    ? [
+        "",
+        "✏️ <b>ข้อมูลที่เปลี่ยน (ค่าปัจจุบัน)</b>",
+        ...(d.people ? [`👥 จำนวนคน: ${headcountText(b)}`] : []),
+        ...(d.layout ? [`🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`] : []),
+        ...(d.equipment ? [`🎤 อุปกรณ์: ${esc(parseEquipment(b))}`] : []),
+        ...(d.food ? [...cateringLines(b), ...(formatFoodAudience(b) ? [`🍽️ จัดอาหารให้: ${esc(formatFoodAudience(b))}`] : [])] : []),
+      ]
+    : [];
   return [
-    rc ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "🗓️ <b>RESCHEDULED · เลื่อนวันหรือเวลา</b>",
+    rc
+      ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>"
+      : info.timeChange
+        ? "🗓️ <b>RESCHEDULED · เลื่อนวันหรือเวลา</b>"
+        : "✏️ <b>UPDATED · แก้ไขรายการวันนี้</b>",
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
     "",
     `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
@@ -434,6 +449,8 @@ function editedText(b: BookingWithDetails, info: EditedInfo): string {
     `📅 วันที่: ${esc(dateStr)}`,
     `⏰ เวลา: ${esc(timeStr)}`,
     ...(info.timeChange ? [`↪️ เดิม → ใหม่: ${esc(info.timeChange)}`] : []),
+    ...(info.setupCleared ? ["⚠️ เวลาจัดเตรียมเดิมถูกยกเลิก โปรดยืนยันใหม่"] : []),
+    ...details,
     ...(rc ? [`💵 ค่าห้อง/วัน: ฿${rc.feeFrom.toLocaleString("th-TH")} → ฿${rc.feeTo.toLocaleString("th-TH")} (มัดจำ ฿${rc.deposit.toLocaleString("th-TH")})`] : []),
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,

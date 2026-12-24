@@ -71,6 +71,53 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
     expect(texts[0]).toContain('เดิม → ใหม่:');
   });
 
+  it('detail edits are flagged for notice only on the day itself, after the 05:00 summary', async () => {
+    const { db, booking, texts } = await setup();
+    const edit = (change: object) => updatePendingBooking(db, booking.id, { ...payload(), ...change } as never, 'admin', { allowApproved: true });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime((start - 86400) * 1000); // the day before
+      expect((await edit({ attendees_count: 11 })).todayAffected).toBe(false);
+      vi.setSystemTime((start - 5 * 3600) * 1000); // 04:00, the summary is still to come
+      expect((await edit({ attendees_count: 12 })).todayAffected).toBe(false);
+      vi.setSystemTime((start - 3600) * 1000); // 08:00
+      expect((await edit({ attendees_count: 12, coordinator_phone: '0899999999' })).detailChanges).toBeUndefined();
+      // The booking form stores empty equipment as JSON; the edit form sends "". Notes are not shown in messages.
+      await db.prepare('UPDATE bookings SET equipment_needed = ? WHERE id = ?').bind('{"items":[],"other":"","notes":""}', booking.id).run();
+      expect((await edit({ attendees_count: 12, equipment_needed: '' })).detailChanges).toBeUndefined();
+      expect((await edit({ attendees_count: 12, equipment_needed: '{"items":[],"other":"","notes":"x"}' })).detailChanges).toBeUndefined();
+      const res = await edit({ attendees_count: 13, table_layout: 'ushape', items: [{ item_code: 'tea1', quantity: 15 }] });
+      expect(res.todayAffected).toBe(true);
+      expect(res.detailChanges).toEqual({ people: true, layout: true, food: true });
+      await sendTelegramEditedNotification(db, res.leadId, { byAdmin: 'admin', detailChanges: res.detailChanges });
+      expect(texts[0]).toContain('UPDATED');
+      expect(texts[0]).toContain('จำนวนคน:');
+      expect(texts[0]).toContain('อาหาร/เครื่องดื่ม:');
+      expect(texts[0]).not.toContain('อุปกรณ์:');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moving a booking clears setup time and asks to check snack times; removing snacks drops them', async () => {
+    const { db, texts } = await setup();
+    const { booking } = await createBookingAtomic(db, {
+      ...payload(), room_id: 'floor2', table_layout: 'ushape', setup_starts_at: start - 3600,
+      items: [{ item_code: 'tea1', quantity: 12 }], extra_details: { snack_times: { morning: '10:30' } },
+    });
+    const base = { ...payload(), room_id: 'floor2', table_layout: 'ushape', items: undefined };
+    const edit = (change: object) => updatePendingBooking(db, booking.id, { ...base, ...change } as never, 'admin', { allowApproved: true });
+    const moved = await edit({ starts_at: start + 3600, ends_at: start + 4 * 3600 });
+    expect(moved.setupCleared).toBe(true);
+    expect(moved.snackWarning).toContain('เช้า 10:30');
+    await sendTelegramEditedNotification(db, moved.leadId, { byAdmin: 'admin', timeChange: moved.timeChange, setupCleared: moved.setupCleared });
+    expect(texts.at(-1)).toContain('เวลาจัดเตรียมเดิมถูกยกเลิก');
+    const removed = await edit({ starts_at: start + 3600, ends_at: start + 4 * 3600, items: [] });
+    expect(removed.snackWarning).toBeUndefined();
+    const row = await db.prepare('SELECT extra_details FROM bookings WHERE id = ?').bind(booking.id).first<{ extra_details: string | null }>();
+    expect(row?.extra_details ?? '').not.toContain('snack_times');
+  });
+
   it('the monthly summary counts approved bookings of the current month', async () => {
     const { db, texts } = await setup();
     expect(await sendTelegramMonthlySummary(db, new Date((start + 15 * 86400) * 1000), KEY)).toEqual({ success: true });
@@ -162,6 +209,28 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
       expect(edited.status).toBe(200);
       expect(to('api.telegram.org')).toHaveLength(1);
       expect(to('api.telegram.org')[0].body).toContain('ROOM CHANGED');
+
+      // On the day itself the route also reports work details, but still not contact edits
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime((start - 3600) * 1000);
+        const late = await createSessionToken({ adminId: 'a2', username: 'admin2', displayName: 'ผู้ดูแล', role: 'admin' });
+        const editToday = (change: object) => editPATCH(
+          new NextRequest(`http://localhost/api/admin/bookings/${booking.id}`, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie: `admin_session=${late}` },
+            body: JSON.stringify({ ...body, items: undefined, room_id: 'floor2', ...change }),
+          }),
+          { params: Promise.resolve({ id: booking.id }) }
+        );
+        sent.length = 0;
+        expect((await editToday({ coordinator_phone: '0888888888' })).status).toBe(200);
+        expect(to('api.telegram.org')).toHaveLength(0);
+        expect((await editToday({ attendees_count: 11 })).status).toBe(200);
+        expect(to('api.telegram.org')).toHaveLength(1);
+        expect(to('api.telegram.org')[0].body).toContain('UPDATED');
+      } finally {
+        vi.useRealTimers();
+      }
 
       const cancelled = await selfCancel(new NextRequest('http://localhost/api/bookings/self-cancel', {
         method: 'POST', body: JSON.stringify({ code: booking.booking_code, phone_last4: '5678', reason: 'ติดภารกิจ' }),
