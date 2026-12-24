@@ -26,7 +26,7 @@ import {
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
-import { reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
+import { getMonthlyReport, reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
 
 // ---------- settings (system_settings key/value, no schema change) ----------
 
@@ -496,6 +496,16 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
     ["จองใหม่", approvedText(booking)],
     ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id } })],
     ...buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows).map((m): [string, string] => ["สรุปรายวัน", m]),
+    [
+      "สรุปรายเดือน",
+      monthlyText(reportCurrentMonth(new Date()), new Date(), {
+        total_bookings: 3,
+        total_hours: 9,
+        cancelled_count: 1,
+        financial: { grand_total_thb: booking.room_fee_thb! * 3 },
+        rooms: [{ room_id: booking.room_id, room_name: booking.room_id, count: 3, hours: 9 }],
+      }),
+    ],
   ];
   for (const [label, body] of samples) {
     const text = fitTelegramLimit(`🧪 <b>[ทดสอบ] ข้อความตัวอย่าง</b> ส่งโดย ${esc(byAdmin)}\n${body}`);
@@ -933,7 +943,26 @@ export async function sendTelegramDailyApprovedSummary(
   }
 }
 
-/** The /report page of the current month as a PDF file; sent by the cron on isMonthlyReportDay. */
+/** Sent by the cron on isMonthlyReportDay: room usage for the current month, approved bookings only. */
+export async function sendTelegramMonthlySummary(
+  db: D1Database,
+  now: Date = new Date(),
+  encryptionSecretOverride?: string
+): Promise<SendResult> {
+  try {
+    const cfg = await getSendConfig(db, encryptionSecretOverride);
+    if (!cfg) return { success: true, skipped: true };
+
+    const monthKey = reportCurrentMonth(now);
+    const text = monthlyText(monthKey, now, await getMonthlyReport(db, monthKey));
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: fitTelegramLimit(text) });
+    return sent.ok ? { success: true } : { success: false, error: sent.error };
+  } catch {
+    return { success: false, error: "ส่งสรุปรายเดือนเข้า Telegram ไม่สำเร็จ" };
+  }
+}
+
+/** The /report page of the current month as a PDF file; sent after the text summary. */
 export async function sendTelegramMonthlyPdf(
   db: D1Database,
   renderPdf: (monthKey: string) => Promise<Uint8Array>,
@@ -965,3 +994,27 @@ export async function sendTelegramMonthlyPdf(
   }
 }
 
+function monthlyText(
+  monthKey: string,
+  now: Date,
+  report: {
+    total_bookings: number;
+    total_hours: number;
+    cancelled_count: number;
+    financial: { grand_total_thb: number };
+    rooms: { room_id: string; room_name: string; count: number; hours: number }[];
+  }
+): string {
+  const used = report.rooms.filter((r) => r.count > 0);
+  return [
+    `📊 <b>สรุปการใช้ห้องประชุม ${esc(thaiMonthYearFull(monthKey))}</b>`,
+    `ข้อมูล ณ ${esc(formatThaiEpochDate(Math.floor(now.getTime() / 1000), true))} (รวมที่จองล่วงหน้าถึงสิ้นเดือน)`,
+    "",
+    `✅ อนุมัติ: <b>${report.total_bookings}</b> รายการ • ${report.total_hours.toLocaleString("th-TH")} ชม.`,
+    `❌ ยกเลิกการจอง: ${report.cancelled_count} รายการ`,
+    `💰 ยอดรวม: ฿${report.financial.grand_total_thb.toLocaleString("th-TH")}`,
+    ...(used.length > 0
+      ? ["", ...used.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
+      : []),
+  ].join("\n");
+}

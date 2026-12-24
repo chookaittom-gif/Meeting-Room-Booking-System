@@ -146,7 +146,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     calls.length = 0;
     expect((await POST(req('POST', adminToken, {}))).status).toBe(403);
     expect((await POST(req('POST', superToken, {}))).status).toBe(200);
-    expect(calls).toHaveLength(3); // new booking, room change, daily summary
+    expect(calls).toHaveLength(4); // new booking, room change, daily and monthly samples
     expect(calls.every((c) => c.body.text.includes('[ทดสอบ]'))).toBe(true);
     expect((await DELETE(req('DELETE', superToken, {}))).status).toBe(200);
     expect((await status()).configured).toBe(false);

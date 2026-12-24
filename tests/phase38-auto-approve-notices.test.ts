@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
@@ -57,6 +57,14 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
     expect(texts[0]).toContain('กิจกรรม: <b>ทดสอบ</b>');
     expect(texts[0]).toContain('📅 วันที่:');
     expect(texts[0]).not.toContain('• ห้อง:'); // the room is not repeated in the change list
+  });
+
+  it('the monthly summary counts approved bookings of the current month', async () => {
+    const { db, texts } = await setup();
+    expect(await sendTelegramMonthlySummary(db, new Date((start + 15 * 86400) * 1000), KEY)).toEqual({ success: true });
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain('สรุปการใช้ห้องประชุม');
+    expect(texts[0]).toContain('อนุมัติ: <b>1</b> รายการ');
   });
 
   it('the monthly PDF goes out as a file, and a failed render sends nothing', async () => {
@@ -250,7 +258,7 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
     const before = [await count('bookings'), await count('line_notifications')];
 
     expect(await sendTelegramTestPing(db, 'admin')).toEqual({ success: true });
-    expect(texts).toHaveLength(3);
+    expect(texts).toHaveLength(4);
     expect(texts.every((t) => t.includes('[ทดสอบ]'))).toBe(true);
     expect(texts.join()).toContain('ROOM CHANGED');
     expect(texts[0]).toContain('4,321'); // half-day rate from the override

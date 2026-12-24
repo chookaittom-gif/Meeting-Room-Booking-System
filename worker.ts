@@ -1,6 +1,6 @@
 // @ts-ignore generated at build time by opennextjs-cloudflare
 import openNextHandler from "./.open-next/worker.js";
-import { sendTelegramDailyApprovedSummary, sendTelegramMonthlyPdf } from "./lib/telegram-service";
+import { sendTelegramDailyApprovedSummary, sendTelegramMonthlySummary, sendTelegramMonthlyPdf } from "./lib/telegram-service";
 import { isMonthlyReportDay, renderReportPdf } from "./lib/report-pdf";
 
 interface WorkerEnv {
@@ -45,7 +45,9 @@ const worker = {
     if (!isMonthlyReportDay(controller.scheduledTime)) return;
     ctx.waitUntil(
       (async () => {
-        // The PDF is the heavy step: run it last so a CPU-limit kill cannot take the daily summary with it.
+        const text = await sendTelegramMonthlySummary(env.DB, now, env.TELEGRAM_ENCRYPTION_KEY);
+        console.log("[cron:monthly-summary]", text);
+        // The PDF is the heavy step: run it last so a CPU-limit kill cannot take the text messages with it.
         await daily;
         const file = await sendTelegramMonthlyPdf(
           env.DB,
