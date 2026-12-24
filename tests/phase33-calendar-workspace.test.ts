@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, onTestFinished } from "vitest";
 import { NextRequest } from "next/server";
 import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from "./sqlite-d1-adapter";
 import { setTestDatabase } from "../lib/db";
@@ -138,6 +138,9 @@ describe("Phase 33: Calendar Workspace API & Helper Tests", () => {
   });
 
   it("preserves existing ?month=YYYY-MM behavior and status filtering", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T00:00:00+07:00"));
+    onTestFinished(() => { vi.useRealTimers(); });
     const start = bangkokDateToStartEpoch("2026-12-24") + 9 * 3600;
     const { booking } = await createBookingAtomic(db, {
       request_key: "p33-month-1",
