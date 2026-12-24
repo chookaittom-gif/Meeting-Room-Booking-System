@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `7a57b79e-4295-485e-a6aa-be6579a8f943` (commit `b29563d`)
+- **Latest Deployed Version**: `ca0a3c66-287a-402c-b62a-f501cf6e73df` (commit `c18efa0`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,14 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ลดภาพเคลื่อนไหว และลบภาพที่ไม่ได้ใช้ (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `ca0a3c66-287a-402c-b62a-f501cf6e73df` (commit `c18efa0`), rollback `7a57b79e-4295-485e-a6aa-be6579a8f943`
+- โหมดลดการเคลื่อนไหว: การเลื่อน/ขยายเปลี่ยนทันที แต่ยังจางสีได้และไอคอนโหลดยังหมุน (`app/globals.css`)
+- ลบ `public/images/meeting-room.png` และ `.jpg`; `pay-*.webp` ยังใช้อยู่ (อ้างผ่าน `pay-${value}.webp`)
+- สวิตช์ตั้งค่าไม่ต้องแก้: พื้นที่กด 44px อยู่แล้ว
+- **ตรวจ**: typecheck, lint, 365 unit, 15 e2e ผ่าน; เทียบ computed style แบบเปิด/ปิด reduced motion แล้ว; production หน้าหลัก 5 หน้า 200
+- **ค้าง**: ย้ายสีเป็นค่าสีกลาง (แยกรอบ), เลื่อนหน้าแบบ smooth ที่สั่งจาก JavaScript ยังไม่ปิด, ผลทดสอบ iPhone จริงรายข้อยังไม่ได้บันทึก
 
 ## ✅ งานล่าสุด (24 ธันวาคม 2569) — แก้ UI ตามผล audit และ logout (deploy แล้ว, ปิดงาน)
 - **Deploy**: Version `7a57b79e-4295-485e-a6aa-be6579a8f943` (commit `ecd5d34`, `fda3be1`, `b29563d`), rollback `4775f012-8b9c-4c78-afbf-2d11a7655dcc` (ไม่มี migration)
