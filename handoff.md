@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `419b5e0d-21e0-46ab-9220-9b95f7636277` (commit `413df53`)
+- **Latest Deployed Version**: `fce1d169-4792-4a7c-9940-7b1bcc6b6994` (commit `a7d8bda`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — ติ๊กวิทยากรและกรอกจำนวนได้ในหน้าอาหาร (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — วิทยากรอยู่ในจำนวนผู้เข้าร่วม + แก้รหัสจองถูกตัดท้าย (deploy แล้ว)
+
+- **Deploy**: Version `fce1d169-4792-4a7c-9940-7b1bcc6b6994` (commits `d1bb253`, `a7d8bda`), rollback `419b5e0d-21e0-46ab-9220-9b95f7636277` ไม่มี migration (**rollback จะกลับไปนับวิทยากรแบบบวกเพิ่ม**)
+- **กติกาใหม่ (ผู้ใช้ยืนยัน)**: รวม = ผู้เข้าร่วม + เจ้าหน้าที่; ผู้เข้าร่วมในรายการกลุ่ม = จำนวนที่กรอก − วิทยากร; ความจุห้อง/ผังเทียบกับจำนวนที่กรอก; วิทยากรต้องไม่เกินผู้เข้าร่วม; กรอกที่หน้า 1 ที่เดียว (หน้า 3/4 มีลิงก์เมื่อเป็น 0) แทนช่องที่เพิ่มในรอบก่อน
+- production ก่อน deploy มีใบจองที่ระบุวิทยากร 0 ใบ (อ่านอย่างเดียว) จึงไม่ต้องแก้ข้อมูล
+- **บั๊กที่เจอจากการทดสอบ**: `baseBookingCode` ตัด `BK-202612-D234` เหลือ `BK-202612` ทำให้ค้นสถานะ/ยกเลิกเองไม่ได้ (เป็นสาเหตุที่น่าจะทำให้ phase17 ล้มแบบสุ่ม ยังไม่ได้ยืนยันจาก log)
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 359/359, E2E 15/15 (ใช้ Chrome ในเครื่องผ่าน config ชั่วคราว), สคริปต์ flow local 61 ข้อ PASS (จอง/หลายวัน/ซ้อน/แก้ไข/ยกเลิก/สิทธิ์ staff-admin-superadmin), UI local หน้า 1/3/5 + หลายวันแยกเมนู + 375px + หน้าแอดมิน
+- **ยังไม่ได้ตรวจ**: ส่ง Telegram/LINE/อีเมลจริง, ยกเลิก/แก้ใบจองจริงบน production
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — ติ๊กวิทยากรและกรอกจำนวนได้ในหน้าอาหาร (deploy แล้ว)
 
 - **Deploy**: Version `419b5e0d-21e0-46ab-9220-9b95f7636277` (commit `413df53`), rollback `ff4d5241-9d15-418b-b143-f66e099ab43e` ไม่มี migration
 - สาเหตุ: ช่อง "เฉพาะวิทยากร" ถูกปิดเมื่อจำนวนเป็น 0 และมีช่องกรอกเฉพาะหน้า 1; ตอนนี้หน้า 3/4 ติ๊กได้ (ใส่ 1 คนก่อน) และมีช่องจำนวน
