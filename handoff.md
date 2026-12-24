@@ -1700,7 +1700,7 @@
   - `pathaithep`: ไผทเทพ ตุทานนท์ (Role: `admin`)
   - `nathlada`: นาถลดา ศรียะพันธ์ (Role: `admin`)
 - **Session Duration**: 8 ชั่วโมง (ตรวจจับอัตโนมัติในเบื้องหลัง พร้อมกล่องแจ้งเตือนและส่งกลับหน้า Login)
-- **Latest Deployed Version**: `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54` (commit `afdb7ec`)
+- **Latest Deployed Version**: `fcd8c6f0-220e-4131-a746-60cdf19909ae` (Commit: `0126b21`)
 
 ---
 
