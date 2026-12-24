@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `b452cb09-03b1-4e16-a05e-58416ed20fd9` (commit `e93c058`)
+- **Latest Deployed Version**: `328d7873-f887-4f3a-a98b-38814fa25076` (commit `51619a2`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,15 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — แก้บั๊กข้อความเปลี่ยนห้องจากผลรีวิว (deploy แล้ว, ปิดงาน)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — กลุ่ม Telegram แจ้งแค่ อนุมัติ / เปลี่ยนห้อง / ยกเลิก / เลื่อนวันเวลา (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `328d7873-f887-4f3a-a98b-38814fa25076` (commit `51619a2`), rollback `b452cb09-03b1-4e16-a05e-58416ed20fd9`
+- การแก้ใบจองที่ไม่เปลี่ยนห้องหรือวันเวลาไม่แจ้งกลุ่มแล้ว; ข้อความเลื่อนวันใช้หัว "RESCHEDULED" พร้อมวันเวลาเดิม → ใหม่; ตัดข้อความ "ไม่อนุมัติ" (เรียกไม่ได้อยู่แล้ว)
+- เว็บไม่ได้แก้: "รออนุมัติ" ซ่อนอยู่แล้วเมื่อจำนวนเป็น 0; ค่า `pending`/`rejected` ใน DB คงเดิม (production ตอนตรวจ: อนุมัติ 6 รายการ สถานะอื่น 0)
+- **ไฟล์**: route `admin/bookings/[id]`, `lib/booking-service.ts` (`timeChange`), `lib/telegram-service.ts`, `tests/phase38-auto-approve-notices.test.ts`
+- **ตรวจ**: typecheck, lint, 364 unit, 15 e2e ผ่าน; production `/`, `/calendar`, `/report`, `/admin/login` 200, `/api/admin/telegram` ไม่ login 401
+- **รอผล**: รอบ cron 30 ธ.ค. 05:00; ยังไม่ได้ดูข้อความเปลี่ยนห้อง/เลื่อนวันจริงบน Telegram
+
+## ก่อนหน้า (24 ธันวาคม 2569) — แก้บั๊กข้อความเปลี่ยนห้องจากผลรีวิว (deploy แล้ว, ปิดงาน)
 - **Deploy**: Version `b452cb09-03b1-4e16-a05e-58416ed20fd9` (commit `e93c058`), rollback `0e8333d5-33f6-4dc5-b720-4f274e06f4b6`
 - ค่าห้องเดิม → ใหม่แสดงทุกครั้ง (เดิมหายเมื่อราคาเท่ากันหรือเหตุผลเกิน 500 ตัวอักษร); ข้อความเปลี่ยนห้องไม่แสดงเบอร์ผู้ประสานงาน ผังห้อง อาหาร (รายการแก้ไขเหลือเฉพาะวันเวลาเดิม → ใหม่)
 - **ไฟล์**: `lib/booking-service.ts` (`RoomChange`), `lib/telegram-service.ts`, `tests/phase38-auto-approve-notices.test.ts`
