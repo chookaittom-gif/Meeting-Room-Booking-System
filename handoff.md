@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `71f417dd-d6d6-4bc2-93e7-a376517ca353` (commit `6cee566`)
+- **Latest Deployed Version**: `ff4d5241-9d15-418b-b143-f66e099ab43e` (commit `201ac6f`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,19 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — แอดมินแก้จำนวนวิทยากรและกลุ่มรับอาหารได้ (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — เหตุผลยกเลิกใน Telegram, คำเตือนผังนับวิทยากร, ยกเลิกเองไม่ติดสลิป (deploy แล้ว)
+
+- **Deploy**: Version `ff4d5241-9d15-418b-b143-f66e099ab43e` (commit `201ac6f`), rollback `71f417dd-d6d6-4bc2-93e7-a376517ca353` ไม่มี migration
+- Telegram แสดงเหตุผลยกเลิก (ตัดที่ 500 ตัวอักษร) ทั้งแอดมินและผู้จองยกเลิก; LINE ไม่แจ้งตอนยกเลิกเหมือนเดิม (ผู้ใช้ยืนยัน)
+- คำเตือนความจุตามผังโต๊ะนับผู้เข้าร่วม+วิทยากร ทั้งหน้าจองและหน้า "แก้ไขข้อมูล" (เตือนอย่างเดียว)
+- ผู้จองยกเลิกเองได้แม้มีสลิป/ยืนยันรับเงินเดิม คงกติกาล่วงหน้า 1 วันและต้องใส่เหตุผล; การคืนเงินจัดการนอกระบบ (การไม่อนุมัติใบที่อนุมัติแล้วยังบล็อกเมื่อรับเงินแล้วเหมือนเดิม)
+- **ไฟล์**: `lib/telegram-service.ts`, `lib/status-lookup.ts`, `lib/booking-service.ts`, `app/api/bookings/self-cancel/route.ts`, `app/book/page.tsx`, `app/components/AdminEditBookingModal.tsx`, tests (phase10, phase35)
+- **ตรวจ**: typecheck PASS, lint PASS, test 358/358 PASS, UI local คำเตือนผังทั้งสองหน้า PASS, หน้าจอง 375px ไม่ล้นแนวนอน; production smoke 5 หน้า = 200, self-cancel ไม่ใส่เหตุผล = 400
+- **ยังไม่ได้ตรวจบน production**: ยกเลิกจริงและข้อความ Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — แอดมินแก้จำนวนวิทยากรและกลุ่มรับอาหารได้ (deploy แล้ว)
 
 - **Deploy**: Version `71f417dd-d6d6-4bc2-93e7-a376517ca353` (commit `6cee566`), rollback `bfde7649-ff20-4376-8d2f-b777211fd7b1` ไม่มี migration
 - หน้า "แก้ไขข้อมูล": เพิ่มช่องวิทยากร (นับรวมความจุห้อง) และตัวเลือกกลุ่มรับอาหารต่อมื้อ บันทึกใน `extra_details` พร้อมประวัติก่อน → หลัง; จำนวนชุดอาหารและราคาไม่ปรับอัตโนมัติ
