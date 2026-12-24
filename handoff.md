@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `328d7873-f887-4f3a-a98b-38814fa25076` (commit `51619a2`)
+- **Latest Deployed Version**: `3b9437a6-5e5c-4458-ae89-9338c9baf056` (commit `b700665`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — กลุ่ม Telegram แจ้งแค่ อนุมัติ / เปลี่ยนห้อง / ยกเลิก / เลื่อนวันเวลา (deploy แล้ว, ปิดงาน)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ตัดแจ้งกลุ่มตอนเปลี่ยนประเภทงาน จากผลรีวิว (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `3b9437a6-5e5c-4458-ae89-9338c9baf056` (commit `b700665`), rollback `328d7873-f887-4f3a-a98b-38814fa25076`
+- รีวิวพบว่าเปลี่ยนประเภทงานของใบจองที่ยังรออนุมัติยังแจ้งกลุ่ม ขัดกับ 4 แบบที่ตกลง จึงตัดออก (การเปลี่ยนประเภทและคิดค่าห้องใหม่ยังทำงานเหมือนเดิม)
+- **ไฟล์**: route `bookings/[id]/meeting-type`, `lib/telegram-service.ts`, `tests/phase10-telegram.test.ts`, `tests/phase38-auto-approve-notices.test.ts` (เพิ่มเทสต์ route: แก้เบอร์โทรไม่แจ้งกลุ่ม)
+- **ตรวจ**: typecheck, lint, 362 unit, 15 e2e ผ่าน; production `/`, `/calendar`, `/report`, `/admin/login` 200, `/api/admin/telegram` และ `PATCH .../meeting-type` ไม่ login 401
+- **ไม่แก้** (ไม่มีข้อมูลจริง): แถว `rejected` เก่าในตัวกรองปฏิทินและกราฟสถิติ; ข้อความเลื่อนวันของใบจองหลายวันแสดง "เดิม → ใหม่" เฉพาะวันแรก
+
+## ก่อนหน้า (24 ธันวาคม 2569) — กลุ่ม Telegram แจ้งแค่ อนุมัติ / เปลี่ยนห้อง / ยกเลิก / เลื่อนวันเวลา (deploy แล้ว, ปิดงาน)
 - **Deploy**: Version `328d7873-f887-4f3a-a98b-38814fa25076` (commit `51619a2`), rollback `b452cb09-03b1-4e16-a05e-58416ed20fd9`
 - การแก้ใบจองที่ไม่เปลี่ยนห้องหรือวันเวลาไม่แจ้งกลุ่มแล้ว; ข้อความเลื่อนวันใช้หัว "RESCHEDULED" พร้อมวันเวลาเดิม → ใหม่; ตัดข้อความ "ไม่อนุมัติ" (เรียกไม่ได้อยู่แล้ว)
 - เว็บไม่ได้แก้: "รออนุมัติ" ซ่อนอยู่แล้วเมื่อจำนวนเป็น 0; ค่า `pending`/`rejected` ใน DB คงเดิม (production ตอนตรวจ: อนุมัติ 6 รายการ สถานะอื่น 0)
