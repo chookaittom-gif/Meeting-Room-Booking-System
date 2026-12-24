@@ -150,6 +150,37 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     }
   });
 
+  it('LINE, Telegram and email all show speakers and the chosen meal groups', async () => {
+    const env = { TELEGRAM_ENCRYPTION_KEY: KEY, LINE_CHANNEL_ACCESS_TOKEN: 'line-token', LINE_GROUP_ID: 'group-1',
+      GAS_BRIDGE_URL: 'https://script.google.com/macros/s/fake/exec', GAS_BRIDGE_SECRET: 'gas-secret' };
+    Object.assign(process.env, env);
+    try {
+      const db = createMemoryD1Database();
+      applyAllMigrations(db);
+      setTestDatabase(db);
+      await saveTelegramConfig(db, '123456789:' + 'A'.repeat(35), '-1001234567890', 'bot', KEY);
+      const sent: { url: string; body: string }[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        sent.push({ url: String(url), body: String(init?.body) });
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+      }));
+      const body = {
+        ...payload(), organization_name: 'หน่วยงานทดสอบ', coordinator_email: 'a@example.com', accept_terms: true, terms_version: TERMS_VERSION,
+        attendees_count: 50, staff_count: 5, items: [{ item_code: 'boxed', quantity: 8 }],
+        extra_details: { speaker_count: 3, food_audience: { lunch: ['organizers', 'speakers'] } },
+      };
+      const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
+      expect(created.status).toBeLessThan(300);
+      for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
+        const text = sent.filter((c) => c.url.includes(host)).map((c) => c.body).join();
+        expect(text, host).toContain('ผู้จัดงาน + วิทยากร');
+        expect(text, host).toContain('รวม 58 คน');
+      }
+    } finally {
+      for (const k of Object.keys(env)) delete process.env[k];
+    }
+  });
+
   it('the sample email uses the current food prices', async () => {
     const { db } = await setup();
     await db.prepare("INSERT OR REPLACE INTO system_settings (key, value, updated_at) VALUES ('food_catalog_overrides', ?, 0)")

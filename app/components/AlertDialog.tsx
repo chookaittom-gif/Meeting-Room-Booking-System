@@ -57,12 +57,17 @@ export function useAlertDialog() {
 
 function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (confirmed: boolean, text?: string) => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const danger = dialog.tone === "danger";
   const [text, setText] = useState("");
   const missingText = !!dialog.inputLabel && !text.trim();
 
+  // Focus once on open: a parent re-render must not steal focus from the text field.
   useEffect(() => {
-    cancelRef.current?.focus();
+    (inputRef.current ?? cancelRef.current)?.focus();
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -113,6 +118,7 @@ function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (conf
               {dialog.inputLabel} <span className="text-rose-600">*</span>
             </span>
             <textarea
+              ref={inputRef}
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={300}

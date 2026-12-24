@@ -270,7 +270,7 @@ function BookingWizardContent() {
           <div className="text-center space-y-1.5">
             <h1 className="text-xl sm:text-2xl font-black text-[#1e1e24]">เลือกประเภทผู้ขอใช้สถานที่</h1>
             <p className="text-xs sm:text-sm text-[#595963]">
-              กรุณาเลือกประเภทหน่วยงานก่อนกรอกแบบฟอร์ม เพื่อคำนวณอัตราค่าบริการและสิทธิ์ได้อย่างถูกต้อง
+              กรุณาเลือกประเภทหน่วยงานก่อนกรอกแบบฟอร์ม เพื่อใช้สิทธิ์ได้อย่างถูกต้อง
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
