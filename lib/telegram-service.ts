@@ -355,17 +355,14 @@ export function approvedText(b: BookingWithDetails): string {
   );
 }
 
-export type ClosedInfo = { status: "rejected" | "cancelled"; wasApproved: boolean; byAdmin: string; reason?: string };
+export type ClosedInfo = { status: "cancelled"; wasApproved: boolean; byAdmin: string; reason?: string };
 
-/** Rejected / cancelled: short notice with no booker contact details. */
+/** Cancelled: short notice with no booker contact details. */
 function closedText(b: BookingWithDetails, info: ClosedInfo): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
-  const title =
-    info.status === "rejected"
-      ? "🔴 <b>REJECTED · ไม่อนุมัติคำขอจอง</b>"
-      : info.wasApproved
-        ? "⚫ <b>CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว</b>"
-        : "⚫ <b>CANCELLED · ยกเลิกคำขอจอง</b>";
+  const title = info.wasApproved
+    ? "⚫ <b>CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว</b>"
+    : "⚫ <b>CANCELLED · ยกเลิกคำขอจอง</b>";
   // Cap keeps the message under Telegram's 4096-char limit.
   const reason = (info.reason ?? "").trim().slice(0, 500);
   return [
@@ -418,7 +415,10 @@ function typeChangedText(
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
-export type EditedInfo = { byAdmin: string; summary: string; roomChange?: RoomChange };
+export type EditedInfo = { byAdmin: string; roomChange?: RoomChange; timeChange?: string };
+
+// Closed notices carry a status, type changes the previous type; what is left is an edit.
+const isEdited = (k: ClosedInfo | TypeChangeInfo | EditedInfo): k is EditedInfo => !("status" in k) && !("from" in k);
 
 async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo | EditedInfo): Promise<SendResult> {
   try {
@@ -429,7 +429,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
     if (!booking) return { success: false, error: `Booking not found: ${bookingId}` };
 
     await attachGroupMenus(db, booking);
-    if (kind === "approved" || kind === "pending" || "summary" in kind) {
+    if (kind === "approved" || kind === "pending" || isEdited(kind)) {
       await attachBookingItems(db, booking);
     }
 
@@ -439,7 +439,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         ? { text: pendingText(booking), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
         : kind === "approved"
           ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
-          : "summary" in kind
+          : isEdited(kind)
             ? { text: editedText(booking, kind), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
             : "status" in kind
               ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code, dateStr) }
@@ -455,19 +455,13 @@ export const sendTelegramPendingNotification = (db: D1Database, bookingId: strin
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
-/** A superadmin edited an already approved booking: current details, then what changed. */
+/** A superadmin moved an approved booking to another room or another date/time. */
 function editedText(b: BookingWithDetails, info: EditedInfo): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const room = (id: string) => esc(ROOM_NAMES[id] || id);
   const rc = info.roomChange;
-  // A room change states rooms and fee on their own lines; of the stored summary it keeps only the old date/time,
-  // so coordinator, layout and catering edits stay out of the group.
-  const changes = info.summary
-    .replace(/^แก้ไขข้อมูลใบจองโดยผู้ดูแล: /, "")
-    .split(" | ")
-    .filter((c) => !rc || c.startsWith("วันเวลา: "));
   return [
-    info.roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
+    rc ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "🗓️ <b>RESCHEDULED · เลื่อนวันหรือเวลา</b>",
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
     "",
     `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
@@ -475,9 +469,9 @@ function editedText(b: BookingWithDetails, info: EditedInfo): string {
     rc ? `🏢 ห้อง: ${room(rc.from)} → <b>${room(rc.to)}</b>` : `🏢 ห้อง: ${room(b.room_id)}`,
     `📅 วันที่: ${esc(dateStr)}`,
     `⏰ เวลา: ${esc(timeStr)}`,
+    ...(info.timeChange ? [`↪️ เดิม → ใหม่: ${esc(info.timeChange)}`] : []),
     ...(rc ? [`💵 ค่าห้อง/วัน: ฿${rc.feeFrom.toLocaleString("th-TH")} → ฿${rc.feeTo.toLocaleString("th-TH")} (มัดจำ ฿${rc.deposit.toLocaleString("th-TH")})`] : []),
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
-    ...(changes.length > 0 ? ["", "📝 สิ่งที่แก้ไข:", ...changes.map((c) => `• ${esc(c)}`)] : []),
     `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
   ].join("\n");
 }
@@ -499,7 +493,7 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
   const daily = buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows);
   const samples: [string, string, object?][] = [
     ["จองใหม่", approvedText(booking), bookingButtons],
-    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id, feeFrom: booking.room_fee_thb ?? 0, feeTo: booking.room_fee_thb ?? 0, deposit: booking.deposit_thb ?? 0 } }), bookingButtons],
+    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, roomChange: { from: "floor2", to: booking.room_id, feeFrom: booking.room_fee_thb ?? 0, feeTo: booking.room_fee_thb ?? 0, deposit: booking.deposit_thb ?? 0 } }), bookingButtons],
     ...daily.map((m, i): [string, string, object?] => [
       "สรุปรายวัน",
       m,

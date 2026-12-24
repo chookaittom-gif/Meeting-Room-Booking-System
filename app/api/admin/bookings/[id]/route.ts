@@ -54,8 +54,9 @@ export async function PATCH(
       allowApproved: true,
     });
     const updatedBooking = await getAdminBookingById(db, result.leadId);
-    if (result.status === "approved") {
-      await sendTelegramEditedNotification(db, result.leadId, { byAdmin: session.username, summary: result.summary, roomChange: result.roomChange });
+    // The group only hears about a new room or a new date/time.
+    if (result.status === "approved" && (result.roomChange || result.timeChange)) {
+      await sendTelegramEditedNotification(db, result.leadId, { byAdmin: session.username, roomChange: result.roomChange, timeChange: result.timeChange });
     }
 
     return NextResponse.json({

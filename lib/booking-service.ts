@@ -1073,7 +1073,7 @@ export async function updatePendingBooking(
   payload: UpdatePendingBookingPayload,
   changedByAdminId: string,
   { allowApproved = false }: { allowApproved?: boolean } = {}
-): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: RoomChange }> {
+): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: RoomChange; timeChange?: string }> {
   if (!payload || typeof payload !== 'object') {
     throw new ValidationError('ข้อมูลการแก้ไขไม่ถูกต้อง');
   }
@@ -1356,12 +1356,12 @@ export async function updatePendingBooking(
   ).filter(([, before, after]) => after !== undefined && (before ?? '') !== (after ?? ''));
   if (otherFields.length > 0) changes.push(`แก้ไข: ${otherFields.map(([label]) => label).join(', ')}`);
   if (lead.room_id !== payload.room_id) changes.push(`ห้อง: ${getRoomName(lead.room_id)} → ${getRoomName(payload.room_id)}`);
-  if (lead.starts_at !== payload.starts_at || lead.ends_at !== payload.ends_at) {
-    changes.push(
-      `วันเวลา: ${formatThaiEpochDate(lead.starts_at, false)} ${formatThaiEpochTime(lead.starts_at)}–${formatThaiEpochTime(lead.ends_at)} → ` +
-      `${formatThaiEpochDate(payload.starts_at, false)} ${formatThaiEpochTime(payload.starts_at)}–${formatThaiEpochTime(payload.ends_at)}`
-    );
-  }
+  const timeChange =
+    lead.starts_at !== payload.starts_at || lead.ends_at !== payload.ends_at
+      ? `${formatThaiEpochDate(lead.starts_at, false)} ${formatThaiEpochTime(lead.starts_at)}–${formatThaiEpochTime(lead.ends_at)} → ` +
+        `${formatThaiEpochDate(payload.starts_at, false)} ${formatThaiEpochTime(payload.starts_at)}–${formatThaiEpochTime(payload.ends_at)}`
+      : undefined;
+  if (timeChange) changes.push(`วันเวลา: ${timeChange}`);
   if (startsChanged && lead.setup_starts_at) changes.push('ล้างเวลาเข้าจัดเตรียมเดิม');
   if (lead.meeting_type !== payload.meeting_type) {
     changes.push(`ประเภท: ${MEETING_TYPE_SHORT[lead.meeting_type]} → ${MEETING_TYPE_SHORT[payload.meeting_type]}`);
@@ -1507,7 +1507,7 @@ export async function updatePendingBooking(
     throw new StatusTransitionError('ไม่สามารถแก้ไขข้อมูลใบจองได้ กรุณาลองใหม่อีกครั้ง');
   }
 
-  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id, feeFrom: lead.room_fee_thb ?? 0, feeTo: roomFee, deposit } }) };
+  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id, feeFrom: lead.room_fee_thb ?? 0, feeTo: roomFee, deposit } }), ...(timeChange && { timeChange }) };
 }
 
 export class BookingNotFoundError extends Error {

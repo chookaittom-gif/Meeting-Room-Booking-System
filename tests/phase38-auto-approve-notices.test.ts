@@ -51,15 +51,24 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
     const { db, booking, texts } = await setup();
     const res = await updatePendingBooking(db, booking.id, { ...payload(), room_id: 'floor2', coordinator_phone: '0899999999', table_layout: 'ushape' } as never, 'admin', { allowApproved: true });
     expect(res.roomChange).toMatchObject({ from: 'floor7', to: 'floor2' });
-    await sendTelegramEditedNotification(db, res.leadId, { byAdmin: 'admin', summary: res.summary, roomChange: res.roomChange });
+    await sendTelegramEditedNotification(db, res.leadId, { byAdmin: 'admin', roomChange: res.roomChange, timeChange: res.timeChange });
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('ROOM CHANGED');
     expect(texts[0]).toContain('กิจกรรม: <b>ทดสอบ</b>');
     expect(texts[0]).toContain('📅 วันที่:');
-    expect(texts[0]).not.toContain('• ห้อง:'); // the room is not repeated in the change list
     expect(texts[0]).toContain('💵 ค่าห้อง/วัน:'); // shown even when both rooms cost the same
     expect(texts[0]).not.toContain('0899999999');
     expect(texts[0]).not.toContain('ผังห้อง');
+  });
+
+  it('a time change is reported as old and new, and only room or time changes are reported', async () => {
+    const { db, booking, texts } = await setup();
+    const same = await updatePendingBooking(db, booking.id, { ...payload(), coordinator_phone: '0899999999' } as never, 'admin', { allowApproved: true });
+    expect([same.roomChange, same.timeChange]).toEqual([undefined, undefined]);
+    const moved = await updatePendingBooking(db, booking.id, { ...payload(), starts_at: start + 3600, ends_at: start + 4 * 3600 } as never, 'admin', { allowApproved: true });
+    await sendTelegramEditedNotification(db, moved.leadId, { byAdmin: 'admin', timeChange: moved.timeChange });
+    expect(texts[0]).toContain('RESCHEDULED');
+    expect(texts[0]).toContain('เดิม → ใหม่:');
   });
 
   it('the monthly summary counts approved bookings of the current month', async () => {
