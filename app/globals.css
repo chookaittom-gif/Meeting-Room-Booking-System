@@ -86,9 +86,12 @@
 
   /* Floor rule 7: reduced motion */
   @media (prefers-reduced-motion: reduce) {
+    /* Movement and resizing jump; colour and opacity still fade, spinners still spin. */
     *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
+      transition-property: color, background-color, border-color, box-shadow, opacity !important;
+    }
+    .animate-ping {
+      animation: none !important;
     }
   }
 }
