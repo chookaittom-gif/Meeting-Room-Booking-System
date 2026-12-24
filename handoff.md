@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ac33214d-af6c-4407-a73a-5c3df150949f` (commit `d583305`)
+- **Latest Deployed Version**: `f29a92bb-dc47-4374-85bf-ea77d91a8079` (commit `8e29590`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — สรุปยอดคนหน้า 1 + ข้อความยอดคนตรงกันทุกช่องทาง (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ช่องวิทยากรอยู่คู่กับช่องผู้จัดงาน (deploy แล้ว)
+
+- **Deploy**: Version `f29a92bb-dc47-4374-85bf-ea77d91a8079` (commit `8e29590`), rollback `ac33214d-af6c-4407-a73a-5c3df150949f` ไม่มี migration
+- **แก้**: หน้า 1 ช่องจำนวนผู้เข้าร่วมเต็มแถว ทำให้ "วิทยากร" กับ "เจ้าหน้าที่/ผู้จัดงาน" อยู่แถวเดียวกัน; ยังเป็นคนละกลุ่ม วิธีนับและราคาคงเดิม (ผู้ใช้ยืนยัน)
+- **ตัดสินใจ**: สรุปประจำวันใน Telegram บรรทัด "จัดอาหารให้" ไม่ใส่จำนวนคนตามเดิม
+- **ไฟล์**: `app/book/page.tsx`, `tests/phase38-auto-approve-notices.test.ts` (ตรวจอีเมล/LINE/Telegram อนุมัติ + สรุปประจำวัน สองมื้อคนละกลุ่ม)
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 360/360, UI local หน้า 1 ที่ 1024px และ 375px, production `/` และ `/book` ตอบ 200
+- **NOT RUN**: ส่งอีเมล/LINE/Telegram จริง (ผู้ใช้ตกลงให้ตรวจด้วย test)
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — สรุปยอดคนหน้า 1 + ข้อความยอดคนตรงกันทุกช่องทาง (deploy แล้ว)
 
 - **Deploy**: Version `ac33214d-af6c-4407-a73a-5c3df150949f` (commits `131b894`, `d583305`), rollback `fce1d169-4792-4a7c-9940-7b1bcc6b6994` ไม่มี migration
 - **แก้**: ช่องวิทยากรอยู่ต่อจากผู้เข้าร่วม + บรรทัดสรุปยอดหน้า 1; ชื่อกลุ่มเป็น "ผู้เข้าร่วมทั่วไป"; อีเมล/LINE/Telegram ใช้ `headcountText` (`จำนวนคน: รวม N คน (ผู้เข้าร่วมทั่วไป … + วิทยากร … + ผู้จัดงาน …)`); หน้าเว็บใช้คำ "ผู้จัดงาน" แทน "เจ้าหน้าที่" ในยอดแยกกลุ่ม; วิธีนับและราคาคงเดิม
