@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `d56a2d1f-84b2-472d-946d-2c2446f14581` (commit `c82a1eb`)
+- **Latest Deployed Version**: `31ce3f54-59ff-42bf-af85-665487ebb928` (commit `cd8a94a`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — บรรทัดจัดอาหารระบุ "ผู้จัดงาน (ไม่รวมวิทยากร)" (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ช่องผู้จัดงานกับวิทยากรกรอกแยกกัน (deploy แล้ว)
+
+- **Deploy**: Version `31ce3f54-59ff-42bf-af85-665487ebb928` (commit `cd8a94a`), rollback `d56a2d1f-84b2-472d-946d-2c2446f14581` ไม่มี migration
+- **เปลี่ยน**: หน้าจองและหน้าแก้ไขของผู้ดูแลกรอก ผู้เข้าร่วม / ผู้จัดงาน (ไม่รวมวิทยากร) / วิทยากร ซึ่งบวกกันตรง ๆ; การเก็บข้อมูลคงเดิม (`staff_count` รวมวิทยากร, `speaker_count` อยู่ใน `extra_details`) ใบจองเดิมไม่ต้องแปลง
+- **ไฟล์**: `app/book/page.tsx`, `app/components/AdminEditBookingModal.tsx`
+- **ตรวจ**: typecheck PASS, lint PASS, test 361/361; บนเครื่อง 50+5+5 = 60, ช่องติ๊กหน้า 3 ผู้จัดงาน 5 กดได้, แก้ไขโดยผู้ดูแล 6+5 เก็บเป็น 11; production หน้า 1 = 60
+- **ยังไม่ได้ตรวจ**: ส่งอีเมล/LINE/Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — บรรทัดจัดอาหารระบุ "ผู้จัดงาน (ไม่รวมวิทยากร)" (deploy แล้ว)
 
 - **Deploy**: Version `d56a2d1f-84b2-472d-946d-2c2446f14581` (commit `c82a1eb`), rollback `300d5c02-8cda-4134-ae24-33b7c083676f` ไม่มี migration
 - **เปลี่ยน**: เมื่อมีวิทยากรและเลือกจัดอาหารให้ผู้จัดงานโดยไม่รวมวิทยากร บรรทัด "จัดอาหารให้" (LINE/Telegram/อีเมล, รายละเอียดใบจอง, สรุปหน้า 5) เติม `(ไม่รวมวิทยากร)`; ประวัติการแก้ไขคงคำเดิม
