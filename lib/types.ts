@@ -370,6 +370,13 @@ export const FOOD_AUDIENCE_LABELS: Record<'all' | FoodGroup, string> = {
   speakers: 'เฉพาะวิทยากร',
 };
 
+/** Checkbox names for the meal groups: several can be ticked, so none says "only". */
+export const FOOD_CHIP_LABELS: Record<FoodGroup, string> = {
+  participants: 'ผู้เข้าร่วมทั่วไป',
+  organizers: 'ผู้จัดงาน/เจ้าหน้าที่',
+  speakers: 'วิทยากร',
+};
+
 export interface BookingExtraDetails {
   food_audience?: { lunch?: FoodAudience; snack?: FoodAudience };
   /** Speakers are part of the attendee count. */

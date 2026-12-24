@@ -18,6 +18,7 @@ import {
   resolveRoomRateTier,
   FOOD_GROUPS,
   FOOD_AUDIENCE_LABELS,
+  FOOD_CHIP_LABELS,
   type FoodAudience,
   type FoodGroup,
 } from "@/lib/types";
@@ -727,7 +728,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                               if (next.length > 0) setPickedGroups((prev) => ({ ...prev, [meal]: next })); // at least one group stays
                             }}
                           />
-                          {g === "organizers" && groupCount.speakers > 0 ? "ผู้จัดงาน/เจ้าหน้าที่ (ไม่รวมวิทยากร)" : FOOD_AUDIENCE_LABELS[g]} ({groupCount[g].toLocaleString()} คน)
+                          {g === "organizers" && groupCount.speakers > 0 ? `${FOOD_CHIP_LABELS[g]} (ไม่รวมวิทยากร)` : FOOD_CHIP_LABELS[g]} ({groupCount[g].toLocaleString()} คน)
                         </label>
                       );
                     })}

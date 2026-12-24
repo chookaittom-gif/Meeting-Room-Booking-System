@@ -11,7 +11,7 @@ import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, B
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FoodGroup, FOOD_GROUPS, FOOD_AUDIENCE_LABELS } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FoodGroup, FOOD_GROUPS, FOOD_AUDIENCE_LABELS, FOOD_CHIP_LABELS } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -538,7 +538,7 @@ function BookingWizardContent() {
         <div className="flex flex-wrap gap-2">
           {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setAudience(kind, "all"))}
           {FOOD_GROUPS.filter((g) => g !== "speakers" || speakers > 0).map((g) =>
-            chip(g, g === "organizers" && speakers > 0 ? "ผู้จัดงาน/เจ้าหน้าที่ (ไม่รวมวิทยากร)" : FOOD_AUDIENCE_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
+            chip(g, g === "organizers" && speakers > 0 ? `${FOOD_CHIP_LABELS[g]} (ไม่รวมวิทยากร)` : FOOD_CHIP_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
               const next = picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g];
               if (next.length > 0) setAudience(kind, toAudience(next)); // at least one group stays
             })
@@ -1492,12 +1492,12 @@ function BookingWizardContent() {
                   aria-describedby="speaker-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="speaker-hint" className="text-xs text-[#595963]">กรอกแยกจากผู้จัดงาน ทุกช่องบวกกันได้ไม่เกิน {maxCapacity} คน</p>
+                <p id="speaker-hint" className="text-xs text-[#595963]">กรอกแยกจากผู้จัดงาน</p>
               </div>
 
               {seatedPeople > 0 && (
                 <p role="status" className="sm:col-span-2 rounded-xl bg-[#f5f0fa] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#582c83]">
-                  {peopleBreakdown({ attendees_count: seatedPeople, staff_count: Number(formData.staff_count) || 0, extra_details: JSON.stringify({ speaker_count: speakers }) })} = รวม {totalPeople.toLocaleString()} คน
+                  {peopleBreakdown({ attendees_count: seatedPeople, staff_count: Number(formData.staff_count) || 0, extra_details: JSON.stringify({ speaker_count: speakers }) })} = รวม {totalPeople.toLocaleString()} คน (สูงสุด {maxCapacity.toLocaleString()})
                 </p>
               )}
 
