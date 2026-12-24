@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `d54ae88f-41f9-42e4-9888-a10c920f5520` (commit `01090b9`)
+- **Latest Deployed Version**: `0e8333d5-33f6-4dc5-b720-4f274e06f4b6` (commit `2df1935`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,13 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — คืนข้อความสรุปรายเดือนคู่กับ PDF (deploy แล้ว, ปิดงาน)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ข้อความตัวอย่าง Telegram มีปุ่มเหมือนข้อความจริง (deploy แล้ว)
+- **Deploy**: Version `0e8333d5-33f6-4dc5-b720-4f274e06f4b6` (commit `2df1935`), rollback `d54ae88f-41f9-42e4-9888-a10c920f5520`
+- ตัวอย่างจองใหม่/เปลี่ยนห้องมีปุ่มปฏิทินและรายละเอียด, สรุปรายวันมีปุ่มปฏิทินวันนี้, สรุปรายเดือนไม่มีปุ่ม (ของจริงก็ไม่มี); ใบจองตัวอย่างไม่มีในระบบ ปุ่มรายละเอียดจึงเปิดไม่พบรายการ
+- **ไฟล์**: `lib/telegram-service.ts`, `tests/phase10-telegram.test.ts`
+- **ตรวจ**: typecheck, lint, 363 unit ผ่าน; e2e NOT RUN (แก้ฝั่ง server เท่านั้น); production `/`, `/calendar`, `/report`, `/admin/login` 200, `/api/admin/telegram` ไม่ login 401; ยังไม่ได้กดส่งตัวอย่างจริงเข้ากลุ่ม
+
+## ก่อนหน้า (24 ธันวาคม 2569) — คืนข้อความสรุปรายเดือนคู่กับ PDF (deploy แล้ว, ปิดงาน)
 - **Deploy**: Version `d54ae88f-41f9-42e4-9888-a10c920f5520` (commit `01090b9`), rollback `c1562362-ec2a-4159-b5b0-79efee73eb8a`
 - วันที่ 30 เวลา 05:00 (ก.พ. วันสิ้นเดือน) ส่งข้อความ "สรุปการใช้ห้องประชุม" แล้วตามด้วย PDF (แทนที่ข้อ "ตัดข้อความสรุปรายเดือน" ในรายการก่อนหน้า)
 - **ไฟล์**: `worker.ts`, `lib/telegram-service.ts`, route `admin/telegram`, `TelegramSettingsCard.tsx`, test สองไฟล์
