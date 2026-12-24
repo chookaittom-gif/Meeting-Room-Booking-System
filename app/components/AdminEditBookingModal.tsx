@@ -13,6 +13,7 @@ import {
   type TableLayout,
   getRoomFixedLayout,
   getRoomCapacity,
+  getLayoutCapacity,
   isMeetingTypeAllowedForRoom,
   resolveRoomRateTier,
   FOOD_GROUPS,
@@ -197,6 +198,8 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
     speakers: Math.floor(Number(speakersCount) || 0),
   };
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
+  const seatedPeople = groupCount.participants + groupCount.speakers;
+  const layoutCap = getLayoutCapacity(roomId, tableLayout);
   const presenceChanged =
     (groupCount.participants > 0) !== ((booking.attendees_count ?? 0) > 0) ||
     (groupCount.organizers > 0) !== ((booking.staff_count ?? 0) > 0) ||
@@ -591,6 +594,12 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
               </div>
             </div>
             <p className="text-xs text-[#595963]">ความจุห้องนับผู้เข้าร่วมรวมวิทยากร (ไม่เกิน {roomCapacity} คน)</p>
+            {layoutCap !== undefined && seatedPeople > layoutCap && (
+              <p role="status" className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <span>ผู้เข้าร่วมและวิทยากร {seatedPeople} คน เกินความจุแนะนำของผังนี้ ({layoutCap} คน) ยังบันทึกได้</span>
+              </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor="edit-layout" className="block text-xs font-bold text-[#1e1e24]">รูปแบบผังโต๊ะ</label>

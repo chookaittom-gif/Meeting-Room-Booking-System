@@ -866,8 +866,9 @@ export async function updateBookingStatus(
   toStatus: BookingStatus,
   changedByAdminId: string,
   reason?: string,
-  { requireUnpaid = false, allowRejectApproved = false }: { requireUnpaid?: boolean; allowRejectApproved?: boolean } = {}
+  { allowRejectApproved = false }: { allowRejectApproved?: boolean } = {}
 ): Promise<void> {
+  let requireUnpaid = false;
   // Validate allowed transitions
   if (fromStatus === 'pending') {
     if (!['approved', 'rejected', 'cancelled'].includes(toStatus)) {
@@ -902,7 +903,7 @@ export async function updateBookingStatus(
 
   // One transaction. Every statement is guarded by the lead still being in `fromStatus`,
   // so the lead is updated last.
-  // Checked inside the transaction so a slip uploaded at the same moment blocks the self-cancel.
+  // Checked inside the transaction so money recorded at the same moment blocks the reject.
   const unpaid = requireUnpaid
     ? " AND payment_slip_uploaded_at IS NULL AND IFNULL(payment_status, 'unpaid') != 'verified'"
     : '';

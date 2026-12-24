@@ -48,11 +48,10 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
     ]);
   });
 
-  it('self-cancel is refused on the day of use and after a slip was sent', async () => {
+  it('self-cancel is refused on the day of use, but not because of an old slip or payment', async () => {
     const paid = (await createBookingAtomic(db, payload())).booking;
     await db.prepare("UPDATE bookings SET payment_status = 'submitted', payment_slip_uploaded_at = 1 WHERE id = ?").bind(paid.id).run();
-    expect((await cancel(paid.booking_code)).status).toBe(409);
-    await expect(updateBookingStatus(db, paid.id, 'pending', 'cancelled', 'booker', 'x', { requireUnpaid: true })).rejects.toThrow();
+    expect((await cancel(paid.booking_code)).status).toBe(200);
 
     const soon = (await createBookingAtomic(db, payload({ starts_at: at(3), ends_at: at(3) + 3 * 3600 }))).booking;
     await db.prepare('UPDATE bookings SET starts_at = ? WHERE id = ?').bind(Math.floor(Date.now() / 1000), soon.id).run();

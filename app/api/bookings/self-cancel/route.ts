@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     if (!row) return NextResponse.json({ error: LOOKUP_NOT_FOUND_MESSAGE }, { status: 404 });
 
     const reason = `ผู้จองยกเลิกเอง: ${note}`;
-    await updateBookingStatus(db, row.id, row.status, "cancelled", "booker", reason, { requireUnpaid: true });
+    await updateBookingStatus(db, row.id, row.status, "cancelled", "booker", reason);
 
     await sendTelegramClosedNotification(db, row.id, {
       status: "cancelled",

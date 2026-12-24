@@ -367,9 +367,8 @@ function closedText(b: BookingWithDetails, info: ClosedInfo): string {
       : info.wasApproved
         ? "⚫ <b>CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว</b>"
         : "⚫ <b>CANCELLED · ยกเลิกคำขอจอง</b>";
-  // Cancel reasons stay in the booking history; the group message shows rejection reasons only.
   // Cap keeps the message under Telegram's 4096-char limit.
-  const reason = info.status === "rejected" ? (info.reason ?? "").trim().slice(0, 500) : "";
+  const reason = (info.reason ?? "").trim().slice(0, 500);
   return [
     title,
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,

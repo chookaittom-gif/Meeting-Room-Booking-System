@@ -288,14 +288,14 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(text.replace(/\D/g, '')).not.toContain('0891234567');
   });
 
-  it('10.12 cancelling a pending request and an approved booking are labelled differently, with no reason line', async () => {
+  it('10.12 cancelling a pending request and an approved booking are labelled differently, with the reason', async () => {
     await save();
     const a = await createId();
     calls.length = 0;
     expect((await setStatus(a, 'pending', 'cancelled', 'ยกเลิกคำขอ')).status).toBe(200);
     expect(tgSends()).toHaveLength(1);
     expect(tgSends()[0].body.text).toContain('CANCELLED · ยกเลิกคำขอจอง');
-    expect(tgSends()[0].body.text).not.toContain('เหตุผล');
+    expect(tgSends()[0].body.text).toContain('📝 เหตุผล: ยกเลิกคำขอ');
 
     const b = await createId();
     expect((await setStatus(b, 'pending', 'approved')).status).toBe(200);

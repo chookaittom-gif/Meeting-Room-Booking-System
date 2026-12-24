@@ -1692,7 +1692,7 @@ function BookingWizardContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {TABLE_LAYOUT_CATALOG.filter((item) => !fixedLayout || item.id === fixedLayout).map((item) => {
                   const cap = getLayoutCapacity(formData.room_id, item.id);
-                  const overCap = cap !== undefined && formData.attendees_count > cap;
+                  const overCap = cap !== undefined && seatedPeople > cap;
                   const selected = formData.table_layout === item.id;
                   return (
                     <label
@@ -1760,7 +1760,7 @@ function BookingWizardContent() {
                       {overCap && (
                         <p className="text-xs font-medium text-amber-800 mt-2 flex items-start gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-                          <span>ผู้เข้าร่วม {formData.attendees_count} คน เกินความจุผังนี้ (ยังเลือกจองได้)</span>
+                          <span>ผู้เข้าร่วมและวิทยากร {seatedPeople} คน เกินความจุผังนี้ (ยังเลือกจองได้)</span>
                         </p>
                       )}
                     </label>
@@ -1769,12 +1769,12 @@ function BookingWizardContent() {
               </div>
               {(() => {
                 const selectedCap = getLayoutCapacity(formData.room_id, formData.table_layout);
-                if (selectedCap === undefined || formData.attendees_count <= selectedCap) return null;
+                if (selectedCap === undefined || seatedPeople <= selectedCap) return null;
                 return (
                   <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
                     <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      หมายเหตุ: จำนวนผู้เข้าร่วม ({formData.attendees_count} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
+                      หมายเหตุ: จำนวนผู้เข้าร่วมและวิทยากร ({seatedPeople} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
                     </span>
                   </div>
                 );

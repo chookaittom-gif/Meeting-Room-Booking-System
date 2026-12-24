@@ -36,16 +36,14 @@ export interface PublicBookingStatus {
   payment_method: 'transfer' | 'cash';
 }
 
-/** Booker may cancel until the day before (Bangkok date), while no slip was sent and nothing is paid. */
+/** Booker may cancel until the day before (Bangkok date). Money is settled off-system, so it does not block. */
 export function canSelfCancel(
-  b: { status: string; starts_at: number; payment_status?: string | null; payment_slip_uploaded_at?: number | null },
+  b: { status: string; starts_at: number },
   nowSec = Math.floor(Date.now() / 1000)
 ): boolean {
   const bkkDay = (sec: number) => Math.floor((sec + 7 * 3600) / 86400);
   return (
     (b.status === 'pending' || b.status === 'approved') &&
-    !b.payment_slip_uploaded_at &&
-    b.payment_status !== 'verified' &&
     bkkDay(nowSec) < bkkDay(b.starts_at)
   );
 }
