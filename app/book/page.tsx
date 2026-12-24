@@ -337,6 +337,8 @@ function BookingWizardContent() {
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
   const speakers = Math.max(0, Math.floor(Number(formData.speaker_count) || 0));
+  // staff_count is stored with speakers inside it; the form asks for the two separately.
+  const otherStaff = Math.max(0, (Number(formData.staff_count) || 0) - speakers);
   const seatedPeople = Number(formData.attendees_count) || 0; // general attendees only
   const totalPeople = seatedPeople + (Number(formData.staff_count) || 0); // counted against room capacity
   const groupCount = groupCounts(seatedPeople, Number(formData.staff_count) || 0, speakers);
@@ -663,10 +665,6 @@ function BookingWizardContent() {
       }
       if (totalPeople > maxCapacity) {
         setErrorMsg(`จำนวนคนรวม (${totalPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
-        return false;
-      }
-      if (speakers > (Number(formData.staff_count) || 0)) {
-        setErrorMsg("จำนวนวิทยากรต้องไม่เกินจำนวนผู้จัดงาน/เจ้าหน้าที่ (รวมวิทยากรแล้ว)");
         return false;
       }
       if (!formData.booking_date) {
@@ -1464,22 +1462,22 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="staff-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนผู้จัดงาน/เจ้าหน้าที่ (คน)</label>
+                <label htmlFor="staff-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">ผู้จัดงาน/เจ้าหน้าที่ ไม่รวมวิทยากร (คน)</label>
                 <input
                   id="staff-count"
                   type="number"
                   min={0}
-                  value={formData.staff_count || ""}
+                  value={otherStaff || ""}
                   placeholder="เช่น 5"
-                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) })}
+                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) + speakers })}
                   aria-describedby="staff-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="staff-hint" className="text-xs text-[#595963]">รวมวิทยากรแล้ว นับรวมในความจุห้อง (รวมทุกคนไม่เกิน {maxCapacity} คน)</p>
+                <p id="staff-hint" className="text-xs text-[#595963]">ผู้ดูแลงาน ทีมงาน และเจ้าหน้าที่</p>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="speaker-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">ในจำนวนนี้เป็นวิทยากร (คน)</label>
+                <label htmlFor="speaker-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนวิทยากร (คน)</label>
                 <input
                   id="speaker-count"
                   type="number"
@@ -1487,11 +1485,14 @@ function BookingWizardContent() {
                   max={1000}
                   value={formData.speaker_count || ""}
                   placeholder="ไม่มีให้เว้นว่าง"
-                  onChange={(e) => changeCounts({ speaker_count: Number(e.target.value) })}
+                  onChange={(e) => {
+                    const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                    changeCounts({ speaker_count: n, staff_count: otherStaff + n });
+                  }}
                   aria-describedby="speaker-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="speaker-hint" className="text-xs text-[#595963]">เป็นส่วนหนึ่งของผู้จัดงาน ไม่บวกเพิ่ม</p>
+                <p id="speaker-hint" className="text-xs text-[#595963]">กรอกแยกจากผู้จัดงาน ทุกช่องบวกกันได้ไม่เกิน {maxCapacity} คน</p>
               </div>
 
               {seatedPeople > 0 && (

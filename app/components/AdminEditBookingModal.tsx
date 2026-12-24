@@ -98,7 +98,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
   const [coordinatorEmail, setCoordinatorEmail] = useState<string>(booking.coordinator_email || "");
   const [coordinatorLineId, setCoordinatorLineId] = useState<string>(booking.coordinator_line_id || "");
   const [attendeesCount, setAttendeesCount] = useState<string>(String(booking.attendees_count ?? 1));
-  const [staffCount, setStaffCount] = useState<string>(String(booking.staff_count ?? 0));
+  const [staffCount, setStaffCount] = useState<string>(String(Math.max(0, (booking.staff_count ?? 0) - speakerCount(booking))));
   const [speakersCount, setSpeakersCount] = useState<string>(String(speakerCount(booking)));
   const storedAudience = parseExtraDetails(booking.extra_details)?.food_audience;
   // null = the admin has not touched that meal's groups
@@ -194,8 +194,10 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
 
   const attendees = Math.floor(Number(attendeesCount) || 0);
   const speakers = Math.floor(Number(speakersCount) || 0);
-  const totalPeople = attendees + Math.floor(Number(staffCount) || 0);
-  const groupCount = groupCounts(attendees, Math.floor(Number(staffCount) || 0), speakers);
+  // The field holds organizers without speakers; storage keeps speakers inside staff_count.
+  const staffTotal = Math.floor(Number(staffCount) || 0) + speakers;
+  const totalPeople = attendees + staffTotal;
+  const groupCount = groupCounts(attendees, staffTotal, speakers);
   const countsBefore = groupCounts(booking.attendees_count ?? 0, booking.staff_count ?? 0, speakerCount(booking));
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
   const layoutCap = getLayoutCapacity(roomId, tableLayout);
@@ -271,7 +273,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       coordinator_email: coordinatorEmail.trim(),
       coordinator_line_id: coordinatorLineId.trim(),
       attendees_count: Math.floor(Number(attendeesCount)),
-      staff_count: Math.floor(Number(staffCount) || 0),
+      staff_count: staffTotal,
       table_layout: tableLayout,
       vvip_seats: Math.floor(Number(vvipSeats) || 0),
       vip_seats: Math.floor(Number(vipSeats) || 0),
@@ -541,7 +543,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="edit-staff" className="block text-xs font-bold text-[#1e1e24]">ผู้จัดงาน/เจ้าหน้าที่</label>
+                <label htmlFor="edit-staff" className="block text-xs font-bold text-[#1e1e24]">ผู้จัดงาน (ไม่รวมวิทยากร)</label>
                 <input
                   id="edit-staff"
                   type="number"
@@ -553,7 +555,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร (อยู่ในผู้จัดงาน)</label>
+                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร</label>
                 <input
                   id="edit-speakers"
                   type="number"
@@ -589,7 +591,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
             </div>
-            <p className="text-xs text-[#595963]">ผู้จัดงาน/เจ้าหน้าที่รวมวิทยากรแล้ว (ผู้เข้าร่วม + ผู้จัดงาน ไม่เกิน {roomCapacity} คน)</p>
+            <p className="text-xs text-[#595963]">ผู้จัดงานไม่รวมวิทยากร ทุกช่องจำนวนคนบวกกันได้ไม่เกิน {roomCapacity} คน</p>
             {layoutCap !== undefined && totalPeople > layoutCap && (
               <p role="status" className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
