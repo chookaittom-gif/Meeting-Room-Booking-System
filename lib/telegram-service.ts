@@ -26,7 +26,7 @@ import {
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
-import { getMonthlyReport, reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
+import { reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
 
 // ---------- settings (system_settings key/value, no schema change) ----------
 
@@ -417,8 +417,9 @@ function typeChangedText(
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
+export type EditedInfo = { byAdmin: string; summary: string; roomChange?: { from: string; to: string } };
 
-async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo): Promise<SendResult> {
+async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo | EditedInfo): Promise<SendResult> {
   try {
     const cfg = await getSendConfig(db);
     if (!cfg) return { success: true, skipped: true };
@@ -427,7 +428,7 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
     if (!booking) return { success: false, error: `Booking not found: ${bookingId}` };
 
     await attachGroupMenus(db, booking);
-    if (kind === "approved" || kind === "pending") {
+    if (kind === "approved" || kind === "pending" || "summary" in kind) {
       await attachBookingItems(db, booking);
     }
 
@@ -437,6 +438,8 @@ async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pend
         ? { text: pendingText(booking), reply_markup: pendingKeyboard(booking.booking_code, dateStr) }
         : kind === "approved"
           ? { text: approvedText(booking), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
+          : "summary" in kind
+            ? { text: editedText(booking, kind), reply_markup: approvedKeyboard(booking.booking_code, dateStr) }
             : "status" in kind
               ? { text: closedText(booking, kind), reply_markup: closedKeyboard(booking.booking_code, dateStr) }
               : { text: typeChangedText(booking, kind, await getEffectiveRoomFeeCatalog(db)), reply_markup: pendingKeyboard(booking.booking_code, dateStr) };
@@ -451,32 +454,33 @@ export const sendTelegramPendingNotification = (db: D1Database, bookingId: strin
 export const sendTelegramApprovedNotification = (db: D1Database, bookingId: string) => sendBookingMessage(db, bookingId, "approved");
 export const sendTelegramClosedNotification = (db: D1Database, bookingId: string, info: ClosedInfo) => sendBookingMessage(db, bookingId, info);
 
-function editedText(bookingCode: string, byAdmin: string, summary: string, roomChange?: { from: string; to: string }): string {
+/** A superadmin edited an already approved booking: current details, then what changed. */
+function editedText(b: BookingWithDetails, info: EditedInfo): string {
+  const { dateStr, timeStr } = formatBookingSchedule(b);
+  const room = (id: string) => esc(ROOM_NAMES[id] || id);
+  // The room has its own line, so drop its entry from the stored edit summary.
+  const changes = info.summary
+    .replace(/^แก้ไขข้อมูลใบจองโดยผู้ดูแล: /, "")
+    .split(" | ")
+    .filter((c) => !(info.roomChange && c.startsWith("ห้อง: ")));
   return [
-    roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
-    `🔖 รหัสการจอง: ${esc(bookingCode)}`,
-    ...(roomChange
-      ? [`🏢 <b>${esc(ROOM_NAMES[roomChange.from] || roomChange.from)}</b> → <b>${esc(ROOM_NAMES[roomChange.to] || roomChange.to)}</b>`]
-      : []),
-    esc(summary),
-    `👤 ผู้ดำเนินการ: ${esc(byAdmin)}`,
+    info.roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
+    `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
+    "",
+    `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
+    ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
+    info.roomChange
+      ? `🏢 ห้อง: ${room(info.roomChange.from)} → <b>${room(info.roomChange.to)}</b>`
+      : `🏢 ห้อง: ${room(b.room_id)}`,
+    `📅 วันที่: ${esc(dateStr)}`,
+    `⏰ เวลา: ${esc(timeStr)}`,
+    `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
+    ...(changes.length > 0 ? ["", "📝 สิ่งที่แก้ไข:", ...changes.map((c) => `• ${esc(c)}`)] : []),
+    `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
   ].join("\n");
 }
 
-/** A superadmin edited an already approved booking. */
-export async function sendTelegramEditedNotification(
-  db: D1Database,
-  bookingCode: string,
-  byAdmin: string,
-  summary: string,
-  roomChange?: { from: string; to: string }
-): Promise<SendResult> {
-  const cfg = await getSendConfig(db);
-  if (!cfg) return { success: true, skipped: true };
-  const text = fitTelegramLimit(editedText(bookingCode, byAdmin, summary, roomChange));
-  const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text });
-  return sent.ok ? { success: true } : { success: false, error: sent.error };
-}
+export const sendTelegramEditedNotification = (db: D1Database, bookingId: string, info: EditedInfo) => sendBookingMessage(db, bookingId, info);
 
 export const sendTelegramTypeChangedNotification = (db: D1Database, bookingId: string, info: TypeChangeInfo) => sendBookingMessage(db, bookingId, info);
 
@@ -490,18 +494,8 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
   const rows = buildMockupDailySummaryRows(todayStart, await getEffectiveRoomFeeCatalog(db));
   const samples: [string, string][] = [
     ["จองใหม่", approvedText(booking)],
-    ["เปลี่ยนห้อง", editedText(booking.booking_code, byAdmin, "ข้อมูลตัวอย่าง", { from: "floor2", to: booking.room_id })],
+    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id } })],
     ...buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows).map((m): [string, string] => ["สรุปรายวัน", m]),
-    [
-      "สรุปรายเดือน",
-      monthlyText(reportCurrentMonth(new Date()), new Date(), {
-        total_bookings: 3,
-        total_hours: 9,
-        cancelled_count: 1,
-        financial: { grand_total_thb: booking.room_fee_thb! * 3 },
-        rooms: [{ room_id: booking.room_id, room_name: booking.room_id, count: 3, hours: 9 }],
-      }),
-    ],
   ];
   for (const [label, body] of samples) {
     const text = fitTelegramLimit(`🧪 <b>[ทดสอบ] ข้อความตัวอย่าง</b> ส่งโดย ${esc(byAdmin)}\n${body}`);
@@ -939,26 +933,7 @@ export async function sendTelegramDailyApprovedSummary(
   }
 }
 
-/** Sent by the cron on the 25th: room usage for the current month, approved bookings only. */
-export async function sendTelegramMonthlySummary(
-  db: D1Database,
-  now: Date = new Date(),
-  encryptionSecretOverride?: string
-): Promise<SendResult> {
-  try {
-    const cfg = await getSendConfig(db, encryptionSecretOverride);
-    if (!cfg) return { success: true, skipped: true };
-
-    const monthKey = reportCurrentMonth(now);
-    const text = monthlyText(monthKey, now, await getMonthlyReport(db, monthKey));
-    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: fitTelegramLimit(text) });
-    return sent.ok ? { success: true } : { success: false, error: sent.error };
-  } catch {
-    return { success: false, error: "ส่งสรุปรายเดือนเข้า Telegram ไม่สำเร็จ" };
-  }
-}
-
-/** The /report page of the current month as a PDF file; sent after the text summary. */
+/** The /report page of the current month as a PDF file; sent by the cron on isMonthlyReportDay. */
 export async function sendTelegramMonthlyPdf(
   db: D1Database,
   renderPdf: (monthKey: string) => Promise<Uint8Array>,
@@ -990,27 +965,3 @@ export async function sendTelegramMonthlyPdf(
   }
 }
 
-function monthlyText(
-  monthKey: string,
-  now: Date,
-  report: {
-    total_bookings: number;
-    total_hours: number;
-    cancelled_count: number;
-    financial: { grand_total_thb: number };
-    rooms: { room_id: string; room_name: string; count: number; hours: number }[];
-  }
-): string {
-  const used = report.rooms.filter((r) => r.count > 0);
-  return [
-    `📊 <b>สรุปการใช้ห้องประชุม ${esc(thaiMonthYearFull(monthKey))}</b>`,
-    `ข้อมูล ณ ${esc(formatThaiEpochDate(Math.floor(now.getTime() / 1000), true))} (รวมที่จองล่วงหน้าถึงสิ้นเดือน)`,
-    "",
-    `✅ อนุมัติ: <b>${report.total_bookings}</b> รายการ • ${report.total_hours.toLocaleString("th-TH")} ชม.`,
-    `❌ ยกเลิกการจอง: ${report.cancelled_count} รายการ`,
-    `💰 ยอดรวม: ฿${report.financial.grand_total_thb.toLocaleString("th-TH")}`,
-    ...(used.length > 0
-      ? ["", ...used.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
-      : []),
-  ].join("\n");
-}

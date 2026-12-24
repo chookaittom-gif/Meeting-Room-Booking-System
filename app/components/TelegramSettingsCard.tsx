@@ -103,7 +103,7 @@ export function TelegramSettingsCard() {
     ? [st.bot_username && `บอท @${st.bot_username}`, st.chat_id && `กลุ่ม ${st.chat_id}`, st.token_last4 && `Token ••••${st.token_last4}`, st.updated_at && `อัปเดตล่าสุด ${formatThaiEpochDate(st.updated_at, false)}`]
         .filter(Boolean)
         .join(" · ")
-    : "แจ้งเตือนเข้ากลุ่ม Telegram เมื่อจองสำเร็จ เปลี่ยนห้อง ยกเลิก สรุปทุกเช้า และสรุปรายเดือน";
+    : "แจ้งเตือนเข้ากลุ่ม Telegram เมื่อจองสำเร็จ เปลี่ยนห้อง ยกเลิก สรุปทุกเช้า และรายงาน PDF รายเดือน";
 
   return (
     <div className="card p-4 sm:p-5 bg-white border border-[#e4e2ea] space-y-4">
@@ -161,7 +161,7 @@ export function TelegramSettingsCard() {
                 onClick={() => run("pdf", () => call("POST", { action: "monthly_pdf" }))}
                 disabled={busy !== "" || !st.enabled || st.decrypt_failed}
                 className={btn}
-                title="ส่งไฟล์ PDF รายงานเดือนนี้ (ข้อมูลจริง) เข้ากลุ่ม ระบบส่งอัตโนมัติวันที่ 25 เวลา 05:00 น."
+                title="ส่งไฟล์ PDF รายงานเดือนนี้ (ข้อมูลจริง) เข้ากลุ่ม ระบบส่งอัตโนมัติวันที่ 30 (ก.พ. วันสิ้นเดือน) เวลา 05:00 น."
               >
                 {busy === "pdf" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5 text-[#059669]" />}
                 ทดสอบส่งรายงานจริง

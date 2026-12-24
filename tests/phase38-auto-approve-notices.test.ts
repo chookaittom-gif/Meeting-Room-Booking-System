@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
@@ -25,7 +25,7 @@ const payload = (): CreateBookingPayload => ({
   table_layout: 'classroom', vvip_seats: 0, vip_seats: 0, starts_at: start, ends_at: start + 3 * 3600, items: [],
 });
 
-describe('Phase 38: auto approval, room change alert, monthly summary', () => {
+describe('Phase 38: auto approval, room change alert, monthly report', () => {
   afterEach(() => { vi.unstubAllGlobals(); delete process.env.TELEGRAM_ENCRYPTION_KEY; });
 
   async function setup() {
@@ -51,17 +51,12 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     const { db, booking, texts } = await setup();
     const res = await updatePendingBooking(db, booking.id, { ...payload(), room_id: 'floor2' } as never, 'admin', { allowApproved: true });
     expect(res.roomChange).toEqual({ from: 'floor7', to: 'floor2' });
-    await sendTelegramEditedNotification(db, booking.booking_code, 'admin', res.summary, res.roomChange);
+    await sendTelegramEditedNotification(db, res.leadId, { byAdmin: 'admin', summary: res.summary, roomChange: res.roomChange });
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('ROOM CHANGED');
-  });
-
-  it('the monthly summary counts approved bookings of the current month', async () => {
-    const { db, texts } = await setup();
-    expect(await sendTelegramMonthlySummary(db, new Date((start + 15 * 86400) * 1000), KEY)).toEqual({ success: true });
-    expect(texts).toHaveLength(1);
-    expect(texts[0]).toContain('สรุปการใช้ห้องประชุม');
-    expect(texts[0]).toContain('อนุมัติ: <b>1</b> รายการ');
+    expect(texts[0]).toContain('กิจกรรม: <b>ทดสอบ</b>');
+    expect(texts[0]).toContain('📅 วันที่:');
+    expect(texts[0]).not.toContain('• ห้อง:'); // the room is not repeated in the change list
   });
 
   it('the monthly PDF goes out as a file, and a failed render sends nothing', async () => {
@@ -92,10 +87,14 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     vi.restoreAllMocks();
   });
 
-  it('the monthly report day is the 25th in Bangkok', () => {
-    expect(isMonthlyReportDay(Date.UTC(2026, 11, 23, 22))).toBe(false);
-    expect(isMonthlyReportDay(Date.UTC(2026, 11, 24, 22))).toBe(true);
-    expect(isMonthlyReportDay(Date.UTC(2026, 11, 25, 22))).toBe(false);
+  it('the monthly report day is the 30th in Bangkok, or the last day of February', () => {
+    const at5am = (y: number, m: number, d: number) => isMonthlyReportDay(Date.UTC(y, m - 1, d - 1, 22));
+    expect(at5am(2026, 12, 25)).toBe(false);
+    expect(at5am(2026, 12, 30)).toBe(true);
+    expect(at5am(2026, 12, 31)).toBe(false);
+    expect(at5am(2027, 2, 28)).toBe(true);
+    expect(at5am(2028, 2, 28)).toBe(false);
+    expect(at5am(2028, 2, 29)).toBe(true);
   });
 
   it('routes: one LINE, Telegram and email on booking; admin room change alerts once; booker can cancel', async () => {
@@ -251,7 +250,7 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
     const before = [await count('bookings'), await count('line_notifications')];
 
     expect(await sendTelegramTestPing(db, 'admin')).toEqual({ success: true });
-    expect(texts).toHaveLength(4);
+    expect(texts).toHaveLength(3);
     expect(texts.every((t) => t.includes('[ทดสอบ]'))).toBe(true);
     expect(texts.join()).toContain('ROOM CHANGED');
     expect(texts[0]).toContain('4,321'); // half-day rate from the override

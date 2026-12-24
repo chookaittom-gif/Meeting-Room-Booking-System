@@ -1,8 +1,10 @@
 import { SITE_URL } from "./line-service";
 
-/** The cron fires 22:00 UTC (05:00 Bangkok); monthly files go out on the Bangkok 25th. */
+/** The cron fires 22:00 UTC (05:00 Bangkok); monthly files go out on the Bangkok 30th (last day of February). */
 export function isMonthlyReportDay(epochMs: number): boolean {
-  return new Date(epochMs + 7 * 3600 * 1000).getUTCDate() === 25;
+  const bkk = new Date(epochMs + 7 * 3600 * 1000);
+  const lastDay = new Date(Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth() + 1, 0)).getUTCDate();
+  return bkk.getUTCDate() === Math.min(30, lastDay);
 }
 
 /** Prints the public /report page with Cloudflare Browser Run, so the file matches what "save as PDF" gives. */

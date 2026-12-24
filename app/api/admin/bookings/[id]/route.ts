@@ -55,9 +55,7 @@ export async function PATCH(
     });
     const updatedBooking = await getAdminBookingById(db, result.leadId);
     if (result.status === "approved") {
-      await sendTelegramEditedNotification(db, updatedBooking?.booking_code ?? result.leadId, session.username, result.summary, result.roomChange).catch((e) =>
-        console.error("Telegram edit notification error:", e)
-      );
+      await sendTelegramEditedNotification(db, result.leadId, { byAdmin: session.username, summary: result.summary, roomChange: result.roomChange });
     }
 
     return NextResponse.json({
