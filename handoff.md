@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `c1562362-ec2a-4159-b5b0-79efee73eb8a` (commit `087950a`)
+- **Latest Deployed Version**: `d54ae88f-41f9-42e4-9888-a10c920f5520` (commit `01090b9`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — ส่ง PDF รายเดือนวันที่ 30 และเพิ่มรายละเอียดข้อความแก้ไขใบจอง (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — คืนข้อความสรุปรายเดือนคู่กับ PDF (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `d54ae88f-41f9-42e4-9888-a10c920f5520` (commit `01090b9`), rollback `c1562362-ec2a-4159-b5b0-79efee73eb8a`
+- วันที่ 30 เวลา 05:00 (ก.พ. วันสิ้นเดือน) ส่งข้อความ "สรุปการใช้ห้องประชุม" แล้วตามด้วย PDF (แทนที่ข้อ "ตัดข้อความสรุปรายเดือน" ในรายการก่อนหน้า)
+- **ไฟล์**: `worker.ts`, `lib/telegram-service.ts`, route `admin/telegram`, `TelegramSettingsCard.tsx`, test สองไฟล์
+- **ตรวจ**: typecheck, lint, 363 unit, 15 e2e ผ่าน; production `/`, `/calendar`, `/report`, `/admin/login` 200, `/api/admin/telegram` ไม่ login 401
+- **รอผล**: รอบ cron จริง 30 ธ.ค. 05:00 (PDF ผ่าน cron ยังไม่เคยพิสูจน์; ถ้าไม่มีไฟล์ ให้กดปุ่ม "ทดสอบส่งรายงานจริง")
+
+## ก่อนหน้า (24 ธันวาคม 2569) — ส่ง PDF รายเดือนวันที่ 30 และเพิ่มรายละเอียดข้อความแก้ไขใบจอง (deploy แล้ว)
 - **Deploy**: Version `c1562362-ec2a-4159-b5b0-79efee73eb8a` (commit `087950a`), rollback `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54`
 - PDF รายงานส่งวันที่ 30 เวลา 05:00 (ก.พ. ใช้วันสิ้นเดือน); ตัดข้อความสรุปรายเดือนออก ส่งแค่ PDF จึงถ้าสร้าง PDF ไม่สำเร็จ กลุ่มจะไม่ได้รับอะไรในรอบรายเดือน
 - ข้อความ ROOM CHANGED / EDITED เพิ่มกิจกรรม หน่วยงาน ห้อง วันเวลา ยอดรวม และปุ่มดูปฏิทิน/รายละเอียด; สรุปประจำวันและการแจ้งผู้จองคงเดิม
