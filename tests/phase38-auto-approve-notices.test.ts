@@ -49,14 +49,17 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
 
   it('an admin room change on an approved booking sends one room-change message', async () => {
     const { db, booking, texts } = await setup();
-    const res = await updatePendingBooking(db, booking.id, { ...payload(), room_id: 'floor2' } as never, 'admin', { allowApproved: true });
-    expect(res.roomChange).toEqual({ from: 'floor7', to: 'floor2' });
+    const res = await updatePendingBooking(db, booking.id, { ...payload(), room_id: 'floor2', coordinator_phone: '0899999999', table_layout: 'ushape' } as never, 'admin', { allowApproved: true });
+    expect(res.roomChange).toMatchObject({ from: 'floor7', to: 'floor2' });
     await sendTelegramEditedNotification(db, res.leadId, { byAdmin: 'admin', summary: res.summary, roomChange: res.roomChange });
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('ROOM CHANGED');
     expect(texts[0]).toContain('กิจกรรม: <b>ทดสอบ</b>');
     expect(texts[0]).toContain('📅 วันที่:');
     expect(texts[0]).not.toContain('• ห้อง:'); // the room is not repeated in the change list
+    expect(texts[0]).toContain('💵 ค่าห้อง/วัน:'); // shown even when both rooms cost the same
+    expect(texts[0]).not.toContain('0899999999');
+    expect(texts[0]).not.toContain('ผังห้อง');
   });
 
   it('the monthly summary counts approved bookings of the current month', async () => {

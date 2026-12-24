@@ -25,6 +25,7 @@ import {
   onlineMeetingUrl } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
 import { getEffectiveRoomFeeCatalog } from "./room-fees";
+import type { RoomChange } from "./booking-service";
 import { formatThaiEpochDate, formatThaiEpochTime } from "./date-utils";
 import { getMonthlyReport, reportCurrentMonth, thaiMonthYearFull } from "./monthly-report";
 
@@ -417,7 +418,7 @@ function typeChangedText(
 // ---------- senders (all non-throwing; callers wrap them as non-blocking anyway) ----------
 
 type SendResult = { success: boolean; skipped?: boolean; error?: string };
-export type EditedInfo = { byAdmin: string; summary: string; roomChange?: { from: string; to: string } };
+export type EditedInfo = { byAdmin: string; summary: string; roomChange?: RoomChange };
 
 async function sendBookingMessage(db: D1Database, bookingId: string, kind: "pending" | "approved" | ClosedInfo | TypeChangeInfo | EditedInfo): Promise<SendResult> {
   try {
@@ -458,22 +459,23 @@ export const sendTelegramClosedNotification = (db: D1Database, bookingId: string
 function editedText(b: BookingWithDetails, info: EditedInfo): string {
   const { dateStr, timeStr } = formatBookingSchedule(b);
   const room = (id: string) => esc(ROOM_NAMES[id] || id);
-  // The room has its own line, so drop its entry from the stored edit summary.
+  const rc = info.roomChange;
+  // A room change states rooms and fee on their own lines; of the stored summary it keeps only the old date/time,
+  // so coordinator, layout and catering edits stay out of the group.
   const changes = info.summary
     .replace(/^แก้ไขข้อมูลใบจองโดยผู้ดูแล: /, "")
     .split(" | ")
-    .filter((c) => !(info.roomChange && c.startsWith("ห้อง: ")));
+    .filter((c) => !rc || c.startsWith("วันเวลา: "));
   return [
     info.roomChange ? "🔁 <b>ROOM CHANGED · เปลี่ยนห้องประชุม</b>" : "✏️ <b>EDITED · แก้ไขใบจองที่อนุมัติแล้ว</b>",
     `🔖 รหัสการจอง: ${esc(b.booking_code)}`,
     "",
     `📌 กิจกรรม: <b>${esc(b.activity_name)}</b>`,
     ...(b.organization_name ? [`🏛️ หน่วยงาน: ${esc(b.organization_name)}`] : []),
-    info.roomChange
-      ? `🏢 ห้อง: ${room(info.roomChange.from)} → <b>${room(info.roomChange.to)}</b>`
-      : `🏢 ห้อง: ${room(b.room_id)}`,
+    rc ? `🏢 ห้อง: ${room(rc.from)} → <b>${room(rc.to)}</b>` : `🏢 ห้อง: ${room(b.room_id)}`,
     `📅 วันที่: ${esc(dateStr)}`,
     `⏰ เวลา: ${esc(timeStr)}`,
+    ...(rc ? [`💵 ค่าห้อง/วัน: ฿${rc.feeFrom.toLocaleString("th-TH")} → ฿${rc.feeTo.toLocaleString("th-TH")} (มัดจำ ฿${rc.deposit.toLocaleString("th-TH")})`] : []),
     `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
     ...(changes.length > 0 ? ["", "📝 สิ่งที่แก้ไข:", ...changes.map((c) => `• ${esc(c)}`)] : []),
     `👤 ผู้ดำเนินการ: ${esc(info.byAdmin)}`,
@@ -497,7 +499,7 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
   const daily = buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows);
   const samples: [string, string, object?][] = [
     ["จองใหม่", approvedText(booking), bookingButtons],
-    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id } }), bookingButtons],
+    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id, feeFrom: booking.room_fee_thb ?? 0, feeTo: booking.room_fee_thb ?? 0, deposit: booking.deposit_thb ?? 0 } }), bookingButtons],
     ...daily.map((m, i): [string, string, object?] => [
       "สรุปรายวัน",
       m,

@@ -1059,6 +1059,8 @@ const MEETING_TYPE_SHORT: Record<MeetingType, string> = {
   internal: 'หน่วยงานภายใน',
 };
 
+export type RoomChange = { from: string; to: string; feeFrom: number; feeTo: number; deposit: number };
+
 /**
  * Admin/superadmin full edit of a pending booking (single-day or multi-day, keeping days_total).
  * Recomputes room fee, deposit (day 1 only), and food totals server-side, checks room conflicts
@@ -1071,7 +1073,7 @@ export async function updatePendingBooking(
   payload: UpdatePendingBookingPayload,
   changedByAdminId: string,
   { allowApproved = false }: { allowApproved?: boolean } = {}
-): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: { from: string; to: string } }> {
+): Promise<{ leadId: string; room_fee_thb: number; deposit_thb: number; total_price_thb: number; status: BookingStatus; summary: string; roomChange?: RoomChange }> {
   if (!payload || typeof payload !== 'object') {
     throw new ValidationError('ข้อมูลการแก้ไขไม่ถูกต้อง');
   }
@@ -1505,7 +1507,7 @@ export async function updatePendingBooking(
     throw new StatusTransitionError('ไม่สามารถแก้ไขข้อมูลใบจองได้ กรุณาลองใหม่อีกครั้ง');
   }
 
-  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id } }) };
+  return { leadId, room_fee_thb: roomFee, deposit_thb: deposit, total_price_thb: foodTotal, status: fromStatus, summary: reason, ...(lead.room_id !== payload.room_id && { roomChange: { from: lead.room_id, to: payload.room_id, feeFrom: lead.room_fee_thb ?? 0, feeTo: roomFee, deposit } }) };
 }
 
 export class BookingNotFoundError extends Error {
