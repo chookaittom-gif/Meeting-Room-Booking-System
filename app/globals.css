@@ -335,7 +335,6 @@
   border-color: #e11d48 !important;
 }
 
-html.modal-open,
-html.modal-open body {
+html.modal-open {
   overflow: hidden;
 }

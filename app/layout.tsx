@@ -71,56 +71,56 @@ export default async function RootLayout({
               <Link
                 href="/calendar"
                 aria-label="ปฏิทินการใช้ห้องประชุม"
-                className="inline-flex items-center justify-center max-md:flex-col max-md:gap-0.5 max-md:min-w-11 max-md:min-h-11 max-[479px]:!px-1 gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                className="inline-flex items-center justify-center max-lg:flex-col max-lg:gap-0.5 max-lg:min-w-11 max-lg:min-h-11 max-lg:!px-1 max-lg:!py-1 gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
                 <CalendarRange className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="max-[479px]:text-xs max-[479px]:leading-none">ปฏิทิน</span>
+                <span className="max-lg:text-xs max-lg:leading-none">ปฏิทิน</span>
               </Link>
               <BookingTypeDropdown variant="nav" />
               <Link
                 href="/status"
                 aria-label="เช็กสถานะการจอง"
-                className="inline-flex items-center justify-center max-md:flex-col max-md:gap-0.5 max-md:min-w-11 max-md:min-h-11 max-[479px]:!px-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                className="inline-flex items-center justify-center max-lg:flex-col max-lg:gap-0.5 max-lg:min-w-11 max-lg:min-h-11 max-lg:!px-1 max-lg:!py-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
                 <Search className="w-4 h-4" aria-hidden="true" />
-                <span className="md:hidden text-xs leading-none">สถานะ</span>
-                <span className="hidden md:inline">เช็กสถานะ</span>
+                <span className="lg:hidden text-xs leading-none">สถานะ</span>
+                <span className="hidden lg:inline">เช็กสถานะ</span>
               </Link>
               <Link
                 href="/status?mode=cancel"
                 aria-label="ยกเลิกการจอง"
-                className="inline-flex items-center justify-center max-md:flex-col max-md:gap-0.5 max-md:min-w-11 max-md:min-h-11 max-[479px]:!px-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 hover:border-rose-400 transition-colors touch-target whitespace-nowrap"
+                className="inline-flex items-center justify-center max-lg:flex-col max-lg:gap-0.5 max-lg:min-w-11 max-lg:min-h-11 max-lg:!px-1 max-lg:!py-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 hover:border-rose-400 transition-colors touch-target whitespace-nowrap"
               >
                 <CalendarX className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="md:hidden text-xs leading-none">ยกเลิก</span>
+                <span className="lg:hidden text-xs leading-none">ยกเลิก</span>
                 <span className="hidden lg:inline">ยกเลิกการจอง</span>
               </Link>
               <Link
                 href="/stats"
                 aria-label="สถิติการจอง"
-                className="hidden min-[360px]:inline-flex items-center justify-center max-md:flex-col max-md:gap-0.5 max-md:min-w-11 max-md:min-h-11 max-[479px]:!px-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                className="hidden min-[360px]:inline-flex items-center justify-center max-lg:flex-col max-lg:gap-0.5 max-lg:min-w-11 max-lg:min-h-11 max-lg:!px-1 max-lg:!py-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
               >
                 <BarChart3 className="w-4 h-4" aria-hidden="true" />
-                <span className="max-md:text-xs max-md:leading-none">สถิติ</span>
+                <span className="max-lg:text-xs max-lg:leading-none">สถิติ</span>
               </Link>
               {!isLoggedIn ? (
                 <Link
                   href="/admin"
                   aria-label="เข้าสู่ระบบผู้ดูแล"
-                  className="inline-flex items-center justify-center max-md:flex-col max-md:gap-0.5 max-md:min-w-11 max-md:min-h-11 max-[479px]:!px-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                  className="inline-flex items-center justify-center max-lg:flex-col max-lg:gap-0.5 max-lg:min-w-11 max-lg:min-h-11 max-lg:!px-1 max-lg:!py-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
                 >
                   <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span className="md:hidden text-xs leading-none">เข้าระบบ</span>
-                  <span className="hidden md:inline">เข้าสู่ระบบ</span>
+                  <span className="lg:hidden text-xs leading-none">เข้าระบบ</span>
+                  <span className="hidden lg:inline">เข้าสู่ระบบ</span>
                 </Link>
               ) : (
                 <Link
                   href="/admin"
                   aria-label="ไปยังหน้าผู้ดูแลระบบ"
-                  className="inline-flex items-center justify-center max-md:flex-col max-md:gap-0.5 max-md:min-w-11 max-md:min-h-11 max-[479px]:!px-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
+                  className="inline-flex items-center justify-center max-lg:flex-col max-lg:gap-0.5 max-lg:min-w-11 max-lg:min-h-11 max-lg:!px-1 max-lg:!py-1 gap-1.5 px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl text-[#52525b] bg-white hover:bg-[#f5f0fa] border border-[#e4e2ea] hover:border-[#582c83]/40 hover:text-[#582c83] transition-colors touch-target whitespace-nowrap"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span className="max-md:text-xs max-md:leading-none">ผู้ดูแล</span>
+                  <span className="max-lg:text-xs max-lg:leading-none">ผู้ดูแล</span>
                 </Link>
               )}
             </nav>

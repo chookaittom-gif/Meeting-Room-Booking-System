@@ -26,7 +26,8 @@ export function ModalGuard() {
       frame = requestAnimationFrame(() => document.documentElement.classList.toggle("modal-open", topModal() !== null));
     };
     const trap = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
+      // a picker that handles Tab itself has already prevented it
+      if (e.key !== "Tab" || e.defaultPrevented) return;
       const modal = topModal();
       if (!modal) return;
       const items = Array.from(
@@ -48,13 +49,13 @@ export function ModalGuard() {
     const observer = new MutationObserver(sync);
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", sync);
-    document.addEventListener("keydown", trap, true);
+    window.addEventListener("keydown", trap);
     sync();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", sync);
-      document.removeEventListener("keydown", trap, true);
+      window.removeEventListener("keydown", trap);
       document.documentElement.classList.remove("modal-open");
     };
   }, []);

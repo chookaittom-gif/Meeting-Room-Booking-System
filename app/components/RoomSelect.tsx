@@ -202,7 +202,9 @@ export function RoomSelect({
         return;
       }
       if (e.key === "Tab") {
-        closePanel(false);
+        // back to the trigger: the list is portaled, so tabbing on from it would leave the dialog
+        e.preventDefault();
+        closePanel(true);
         return;
       }
       if (e.key === "ArrowDown") {
