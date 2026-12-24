@@ -86,6 +86,21 @@ export function AdminUserManagementModal({
     }
   }, [isOpen]);
 
+  // Escape closes the innermost dialog first
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (resetTarget) setResetTarget(null);
+      else if (isAddOpen) setIsAddOpen(false);
+      else if (editTarget) setEditTarget(null);
+      else if (deleteTarget) setDeleteTarget(null);
+      else onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, resetTarget, isAddOpen, editTarget, deleteTarget, onClose]);
+
   // Handle Reset Password
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,7 +261,7 @@ export function AdminUserManagementModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
+    <div role="dialog" aria-modal="true" aria-label="จัดการผู้ดูแลระบบ" className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
       <div className="bg-white rounded-3xl max-w-2xl w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.22)] flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* Header */}
@@ -446,7 +461,7 @@ export function AdminUserManagementModal({
 
       {/* ── Sub-modal: Reset Password ───────────────────────────────── */}
       {resetTarget && (
-        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div role="dialog" aria-modal="true" aria-label="กำหนดรหัสผ่าน" className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.25)] p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#e6e2ea]">
               <div>
@@ -532,7 +547,7 @@ export function AdminUserManagementModal({
 
       {/* ── Sub-modal: Add New Admin ─────────────────────────────────── */}
       {isAddOpen && (
-        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div role="dialog" aria-modal="true" aria-label="เพิ่มผู้ดูแลระบบ" className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.25)] p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#e6e2ea]">
               <div>
@@ -640,7 +655,7 @@ export function AdminUserManagementModal({
                     <UserCheck className="w-4 h-4 text-purple-700 shrink-0" />
                     <div>
                       <div className="font-extrabold">Admin</div>
-                      <div className="text-[10px] text-gray-500 font-normal">อนุมัติ/ยกเลิกคำขอได้</div>
+                      <div className="text-[11px] text-gray-500 font-normal">อนุมัติ/ยกเลิกคำขอได้</div>
                     </div>
                   </button>
                   <button
@@ -656,7 +671,7 @@ export function AdminUserManagementModal({
                     <UtensilsCrossed className="w-4 h-4 text-sky-600 shrink-0" />
                     <div>
                       <div className="font-extrabold">Staff (ฝ่ายอาหาร)</div>
-                      <div className="text-[10px] text-gray-500 font-normal">ดูข้อมูลอย่างเดียว</div>
+                      <div className="text-[11px] text-gray-500 font-normal">ดูข้อมูลอย่างเดียว</div>
                     </div>
                   </button>
                 </div>
@@ -686,7 +701,7 @@ export function AdminUserManagementModal({
 
       {/* ── Sub-modal: Edit Name ────────────────────────────────── */}
       {editTarget && (
-        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div role="dialog" aria-modal="true" aria-label="แก้ไขชื่อผู้ดูแล" className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-sm w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.25)] p-6 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-[#e6e2ea]">
               <div className="flex items-center gap-2.5">
@@ -742,7 +757,7 @@ export function AdminUserManagementModal({
                       <UserCheck className="w-4 h-4 text-purple-700 shrink-0" />
                       <div>
                         <div className="font-extrabold">Admin</div>
-                        <div className="text-[10px] text-gray-500 font-normal">อนุมัติ/ยกเลิกคำขอได้</div>
+                        <div className="text-[11px] text-gray-500 font-normal">อนุมัติ/ยกเลิกคำขอได้</div>
                       </div>
                     </button>
                     <button
@@ -757,7 +772,7 @@ export function AdminUserManagementModal({
                       <UtensilsCrossed className="w-4 h-4 text-sky-600 shrink-0" />
                       <div>
                         <div className="font-extrabold">Staff (ฝ่ายอาหาร)</div>
-                        <div className="text-[10px] text-gray-500 font-normal">ดูข้อมูลอย่างเดียว</div>
+                        <div className="text-[11px] text-gray-500 font-normal">ดูข้อมูลอย่างเดียว</div>
                       </div>
                     </button>
                   </div>
@@ -790,7 +805,7 @@ export function AdminUserManagementModal({
 
       {/* ── Sub-modal: Confirm Delete ────────────────────────────────── */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div role="dialog" aria-modal="true" aria-label="ยืนยันการลบผู้ดูแล" className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-sm w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.25)] p-6 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto">
               <ShieldAlert className="w-6 h-6" />

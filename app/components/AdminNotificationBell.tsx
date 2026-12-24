@@ -262,7 +262,7 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
           {/* List items */}
           <div className="max-h-[380px] overflow-y-auto divide-y divide-gray-100">
             {notifications.length === 0 ? (
-              <div className="py-8 text-center text-[#8e8e99] space-y-2">
+              <div className="py-8 text-center text-[#6b6b76] space-y-2">
                 <Bell className="w-8 h-8 mx-auto opacity-30 text-[#582c83]" />
                 <p className="text-xs">ไม่มีรายการแจ้งเตือน</p>
               </div>
@@ -283,7 +283,7 @@ export function AdminNotificationBell({ onSelectBooking }: AdminNotificationBell
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold border ${badge.bg}`}>
                           {badge.title}
                         </span>
-                        <span className="text-xs text-[#8e8e99] font-mono">
+                        <span className="text-xs text-[#6b6b76] font-mono">
                           {formatRelativeThaiTime(item.created_at)}
                         </span>
                       </div>

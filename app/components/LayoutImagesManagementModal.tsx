@@ -237,12 +237,12 @@ export function LayoutImagesManagementModal({ isOpen, onClose }: LayoutImagesMan
                           alt={`ตัวอย่าง ${item.name}`}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
-                        <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-bold inline-flex items-center gap-1">
+                        <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/65 text-white text-[11px] font-bold inline-flex items-center gap-1">
                           <ZoomIn className="w-3 h-3" /> ขยาย
                         </span>
                       </button>
                     ) : (
-                      <div className="w-full sm:w-36 h-24 rounded-xl border border-dashed border-[#d8d4e0] bg-[#faf7fd] flex flex-col items-center justify-center text-[11px] text-[#71717a] shrink-0">
+                      <div className="w-full sm:w-36 h-24 rounded-xl border border-dashed border-[#d8d4e0] bg-[#faf7fd] flex flex-col items-center justify-center text-xs text-[#71717a] shrink-0">
                         <ImagePlus className="w-5 h-5 mb-1 text-[#8c8c96]" aria-hidden="true" />
                         <span>ยังไม่มีภาพตัวอย่าง</span>
                       </div>

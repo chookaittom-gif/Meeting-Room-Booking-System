@@ -97,23 +97,24 @@ export default function AdminLoginPage() {
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#1e1e24] flex items-center gap-1.5">
+            <label htmlFor="admin-username" className="text-xs font-bold text-[#1e1e24] flex items-center gap-1.5">
               <User className="w-3.5 h-3.5 text-[#582c83]" />
               ชื่อผู้ใช้ (Username)
             </label>
             <input
               type="text"
               required
+              id="admin-username"
               autoComplete="username"
               placeholder="กรอกชื่อผู้ใช้..."
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white/95 text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target transition-colors shadow-2xs"
+              className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white/95 text-[#1e1e24] placeholder:text-[#6b6b76] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target transition-colors shadow-2xs"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#1e1e24] flex items-center gap-1.5">
+            <label htmlFor="admin-password" className="text-xs font-bold text-[#1e1e24] flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-[#582c83]" />
               รหัสผ่าน (Password)
             </label>
@@ -121,11 +122,12 @@ export default function AdminLoginPage() {
               <input
                 type={showPassword ? "text" : "password"}
                 required
+                id="admin-password"
                 autoComplete="current-password"
                 placeholder="กรอกรหัสผ่าน..."
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-4 pr-12 py-2.5 rounded-xl border border-[#e6e2ea] bg-white/95 text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target transition-colors shadow-2xs"
+                className="w-full pl-4 pr-12 py-2.5 rounded-xl border border-[#e6e2ea] bg-white/95 text-[#1e1e24] placeholder:text-[#6b6b76] focus:outline-none focus:ring-2 focus:ring-[#582c83] focus:border-transparent text-sm touch-target transition-colors shadow-2xs"
               />
               <button
                 type="button"

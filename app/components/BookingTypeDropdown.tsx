@@ -83,7 +83,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
               : "fixed left-4 right-4 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
           }`}
         >
-          <p className="px-3 pt-1 pb-0.5 text-[11px] font-bold text-[#71717a]">
+          <p className="px-3 pt-1 pb-0.5 text-xs font-bold text-[#71717a]">
             เลือกประเภทผู้ขอใช้สถานที่
           </p>
 

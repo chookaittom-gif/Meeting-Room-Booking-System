@@ -21,7 +21,7 @@ export function CoordinatorContactCard({
             <UserCheck className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-[#582c83]">เจ้าหน้าที่ประสานงานจองห้องประชุม</p>
+            <p className="text-xs font-bold text-[#582c83]">เจ้าหน้าที่ประสานงานจองห้องประชุม</p>
             <p className="text-sm font-black text-[#18181b] truncate">คุณนาถลดา ศรียะพันธ์</p>
           </div>
         </div>
@@ -45,7 +45,7 @@ export function CoordinatorContactCard({
           <UserCheck className="w-5 h-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-[#582c83]">ติดต่อสอบถาม / ประสานงานจองห้องประชุม</p>
+          <p className="text-xs font-bold text-[#582c83]">ติดต่อสอบถาม / ประสานงานจองห้องประชุม</p>
           <p className="text-sm font-black text-[#1e1e24] break-words">
             คุณนาถลดา ศรียะพันธ์ <span className="font-bold text-[#582c83]">(โทร 085-032-8101)</span>
           </p>

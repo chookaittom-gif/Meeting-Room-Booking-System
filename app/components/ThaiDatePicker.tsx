@@ -171,7 +171,7 @@ export function ThaiDatePicker({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
       >
-        <span className={value ? "font-semibold text-[#1e1e24]" : "text-[#a1a1aa]"}>
+        <span className={value ? "font-semibold text-[#1e1e24]" : "text-[#6b6b76]"}>
           {value ? formatThaiDateString(value) : placeholder}
         </span>
         <Calendar className="w-4 h-4 text-[#582c83] shrink-0" />

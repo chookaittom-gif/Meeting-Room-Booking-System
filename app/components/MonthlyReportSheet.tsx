@@ -157,6 +157,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           <h2 className="font-bold" style={h2Style}>
             2. ตารางสถิติการใช้งานห้องประชุม
           </h2>
+          <p className="sm:hidden print:hidden" style={{ fontSize: "13px", color: "#6b6b76" }}>ปัดตารางไปทางซ้ายเพื่อดูคอลัมน์ที่เหลือ</p>
           <div className="report-scroll"><table className="w-full table-fixed" style={tableStyle}>
             <thead>
               <tr style={{ backgroundColor: "#f0eaf6" }}>
@@ -211,6 +212,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           <h2 className="font-bold" style={h2Style}>
             4. สรุปประมาณการรายรับและค่าใช้จ่าย (คำขอที่อนุมัติ)
           </h2>
+          <p className="sm:hidden print:hidden" style={{ fontSize: "13px", color: "#6b6b76" }}>ปัดตารางไปทางซ้ายเพื่อดูคอลัมน์ที่เหลือ</p>
           <div className="report-scroll"><table className="w-full table-fixed" style={tableStyle}>
             <thead>
               <tr style={{ backgroundColor: "#f0eaf6" }}>
@@ -269,7 +271,8 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
           {report.catering.length === 0 ? (
             <p style={{ marginTop: "2px" }}>ไม่มีรายการสั่งอาหารและเครื่องดื่มในเดือนนี้</p>
           ) : (
-            <div className="report-scroll"><table className="w-full table-fixed" style={tableStyle}>
+            <><p className="sm:hidden print:hidden" style={{ fontSize: "13px", color: "#6b6b76" }}>ปัดตารางไปทางซ้ายเพื่อดูคอลัมน์ที่เหลือ</p>
+          <div className="report-scroll"><table className="w-full table-fixed" style={tableStyle}>
               <thead>
                 <tr style={{ backgroundColor: "#f0eaf6" }}>
                   <th style={{ ...tdStyle, width: "9%" }}>ลำดับ</th>
@@ -299,7 +302,7 @@ export default function MonthlyReportSheet({ report, monthKey, printedAt }: Prop
                   </td>
                 </tr>
               </tbody>
-            </table></div>
+            </table></div></>
           )}
         </section>
 

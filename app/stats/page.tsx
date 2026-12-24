@@ -93,7 +93,7 @@ export default function StatsPage() {
         <div className="bg-white/88 backdrop-blur-2xl rounded-3xl border border-white/80 shadow-[0_16px_48px_rgba(88,44,131,0.06)] p-10 text-center space-y-3">
           <BarChart3 className="w-10 h-10 mx-auto text-[#582c83] opacity-30" aria-hidden="true" />
           <p className="font-bold text-[#1e1e24]">ยังไม่มีข้อมูลการจองในช่วง 12 เดือนนี้</p>
-          <p className="text-xs text-[#8e8e99]">เมื่อมีคำขอจองเข้ามา สถิติจะแสดงในหน้านี้โดยอัตโนมัติ</p>
+          <p className="text-xs text-[#6b6b76]">เมื่อมีคำขอจองเข้ามา สถิติจะแสดงในหน้านี้โดยอัตโนมัติ</p>
           <Link
             href="/book"
             className="inline-flex items-center justify-center gap-1.5 mt-2 px-5 py-2.5 text-sm font-bold rounded-xl text-white bg-[#582c83] hover:bg-[#48236b] transition-colors touch-target"
@@ -168,7 +168,7 @@ export default function StatsPage() {
                     aria-selected={trendMode === t.id}
                     onClick={() => setTrendMode(t.id)}
                     className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
-                      trendMode === t.id ? "bg-white text-[#582c83] shadow-sm" : "text-[#8e8e99] hover:text-[#582c83]"
+                      trendMode === t.id ? "bg-white text-[#582c83] shadow-sm" : "text-[#6b6b76] hover:text-[#582c83]"
                     }`}
                   >
                     {t.label}
@@ -234,7 +234,7 @@ export default function StatsPage() {
             </section>
           </div>
 
-          <p className="text-center text-xs text-[#8e8e99]">
+          <p className="text-center text-xs text-[#6b6b76]">
             อัปเดตล่าสุด: {new Date(stats.generated_at * 1000).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" })} ·
             ข้อมูลรวมเพื่อการแสดงผลสาธารณะ ไม่มีข้อมูลส่วนบุคคลของผู้ประสานงาน
           </p>
@@ -270,7 +270,7 @@ function KpiCard({
         <span className="text-xs sm:text-xs font-semibold text-[#595963] leading-tight">{label}</span>
       </div>
       <p className="text-xl sm:text-2xl font-extrabold text-[#1e1e24] leading-tight">{value}</p>
-      <p className="text-xs sm:text-xs text-[#8e8e99] mt-0.5">{sub}</p>
+      <p className="text-xs sm:text-xs text-[#6b6b76] mt-0.5">{sub}</p>
     </div>
   );
 }

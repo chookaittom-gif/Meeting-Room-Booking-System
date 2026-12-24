@@ -413,7 +413,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-7 text-center text-[11px] font-bold text-[#71717a] mb-1">
+        <div className="grid grid-cols-7 text-center text-xs font-bold text-[#71717a] mb-1">
           {THAI_DAY_SHORT.map((d, i) => (
             <div key={d} className={i === 0 ? "text-rose-700" : ""}>
               {d}
@@ -442,7 +442,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                     ? "font-extrabold"
                     : cell.inMonth
                     ? "text-[#18181b] font-medium"
-                    : "text-[#a1a1aa]"
+                    : "text-[#6b6b76]"
                 } hover:bg-[#ede6f5] rounded-md`}
               >
                 <span
@@ -468,7 +468,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
           <h2 className="text-xs font-extrabold text-[#18181b]">
             ห้องประชุม ({selectedRooms.size}/6)
           </h2>
-          <div className="flex items-center gap-1 text-[11px] font-bold">
+          <div className="flex items-center gap-1 text-xs font-bold">
             <button
               type="button"
               onClick={handleSelectAllRooms}
@@ -516,7 +516,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                     <span className="block text-xs font-semibold text-[#18181b] truncate">
                       {room.shortLabel}
                     </span>
-                    <span className="block text-[10px] text-[#71717a] tabular-nums">
+                    <span className="block text-[11px] text-[#71717a] tabular-nums">
                       สูงสุด {room.capacity} คน
                     </span>
                   </span>
@@ -524,7 +524,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                 <button
                   type="button"
                   onClick={() => handleOnlyRoom(room.id)}
-                  className="text-[10px] font-bold text-[#582c83] px-2 lg:px-1.5 min-h-[44px] lg:min-h-0 lg:py-1 rounded-md opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 hover:bg-[#ede6f5] transition-opacity shrink-0 cursor-pointer"
+                  className="text-[11px] font-bold text-[#582c83] px-2 lg:px-1.5 min-h-[44px] lg:min-h-0 lg:py-1 rounded-md opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 hover:bg-[#ede6f5] transition-opacity shrink-0 cursor-pointer"
                 >
                   เฉพาะห้องนี้
                 </button>
@@ -548,7 +548,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
           </span>
         </label>
 
-        <div className="pt-2.5 border-t border-[#e4e2ea] space-y-1.5 text-[11px] text-[#52525b]">
+        <div className="pt-2.5 border-t border-[#e4e2ea] space-y-1.5 text-xs text-[#52525b]">
           <div className="flex items-center gap-2">
             <span className="w-4 h-3 rounded-sm bg-[#f5f0fa] border border-[#582c83]/40 border-l-[3px] border-l-[#582c83] shrink-0" aria-hidden="true" />
             <span>อนุมัติแล้ว (ขอบซ้ายทึบ)</span>
@@ -788,7 +788,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                         : "hover:bg-[#faf8fd] text-[#18181b]"
                     }`}
                   >
-                    <span className={`text-[10px] font-bold ${isActive ? "text-purple-100" : dow === 0 ? "text-rose-700" : "text-[#71717a]"}`}>
+                    <span className={`text-[11px] font-bold ${isActive ? "text-purple-100" : dow === 0 ? "text-rose-700" : "text-[#71717a]"}`}>
                       {THAI_DAY_SHORT[dow]}
                     </span>
                     <span className="text-xs tabular-nums leading-none">{dayNum}</span>
@@ -867,7 +867,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                   }}
                 >
                   {/* Sticky Header Row */}
-                  <div className="border-b border-r border-[#e4e2ea] bg-[#faf9fd] p-2 text-[10px] font-bold text-[#71717a] flex items-end justify-center">
+                  <div className="border-b border-r border-[#e4e2ea] bg-[#faf9fd] p-2 text-[11px] font-bold text-[#71717a] flex items-end justify-center">
                     เวลา
                   </div>
                   {activeRoomsList.map((room) => {
@@ -882,7 +882,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                         <div className="text-xs font-extrabold text-[#18181b] truncate" title={room.name}>
                           {room.shortLabel}
                         </div>
-                        <div className="text-[10px] font-medium text-[#71717a] tabular-nums">
+                        <div className="text-[11px] font-medium text-[#71717a] tabular-nums">
                           {freeSlots.length > 0 ? `ว่าง ${freeSlots.length} ช่วง` : "เต็มเวลาทำการ"}
                         </div>
                       </div>
@@ -897,7 +897,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                     {hours.map((h, idx) => (
                       <div
                         key={h}
-                        className="absolute left-0 right-0 pr-2 text-right text-[11px] font-semibold text-[#71717a] tabular-nums"
+                        className="absolute left-0 right-0 pr-2 text-right text-xs font-semibold text-[#71717a] tabular-nums"
                         style={{ top: idx === 0 ? 2 : idx * HOUR_HEIGHT_PX - 8 }}
                       >
                         {String(h).padStart(2, "0")}:00
@@ -945,7 +945,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                             className="absolute left-0 right-0 border-b border-[#e4e2ea]/80 hover:bg-[#582c83]/[0.05] transition-colors cursor-pointer group text-left"
                             style={{ top: idx * HOUR_HEIGHT_PX, height: HOUR_HEIGHT_PX }}
                           >
-                            <span className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-0.5 text-[10px] font-bold text-[#582c83] bg-white/90 px-1.5 py-0.5 rounded m-1 transition-opacity">
+                            <span className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-0.5 text-[11px] font-bold text-[#582c83] bg-white/90 px-1.5 py-0.5 rounded m-1 transition-opacity">
                               <Plus className="w-3 h-3" aria-hidden="true" />
                               {String(h).padStart(2, "0")}:00
                             </span>
@@ -989,14 +989,14 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                               } ${isInactive ? "opacity-70" : ""}`}
                               title={`${room.shortLabel} ${minutesToHHmm(clip.startMin)}–${minutesToHHmm(clip.endMin)}: ${ev.activity_name}`}
                             >
-                              <div className="flex items-center gap-1 text-[11px] font-bold leading-tight tabular-nums truncate">
+                              <div className="flex items-center gap-1 text-xs font-bold leading-tight tabular-nums truncate">
                                 {isPending && (
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
                                 )}
                                 <span>
                                   {minutesToHHmm(clip.startMin)}–{minutesToHHmm(clip.endMin)}
                                 </span>
-                                {isPending && <span className="text-[10px] font-bold text-amber-800">รอ</span>}
+                                {isPending && <span className="text-[11px] font-bold text-amber-800">รอ</span>}
                               </div>
                               <div className="text-xs font-bold leading-snug line-clamp-2">
                                 {ev.activity_name}
@@ -1038,7 +1038,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                         {hours.map((h, idx) => (
                           <div
                             key={h}
-                            className="absolute left-0 right-0 pr-1.5 text-right text-[11px] font-semibold text-[#71717a] tabular-nums"
+                            className="absolute left-0 right-0 pr-1.5 text-right text-xs font-semibold text-[#71717a] tabular-nums"
                             style={{ top: idx === 0 ? 2 : idx * MOBILE_HOUR_HEIGHT_PX - 8 }}
                           >
                             {String(h).padStart(2, "0")}:00
@@ -1104,7 +1104,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                                 isPending ? "border-dashed" : ""
                               } ${isInactive ? "opacity-70" : ""}`}
                             >
-                              <div className="flex items-center gap-1 text-[11px] font-bold tabular-nums leading-tight truncate">
+                              <div className="flex items-center gap-1 text-xs font-bold tabular-nums leading-tight truncate">
                                 {isPending && (
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
                                 )}
@@ -1132,7 +1132,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                   className="border-b border-[#e4e2ea] bg-[#faf9fd]"
                   style={{ display: "grid", gridTemplateColumns: "60px repeat(7, minmax(0, 1fr))" }}
                 >
-                  <div className="border-r border-[#e4e2ea] p-2 text-[10px] font-bold text-[#71717a] flex items-end justify-center">
+                  <div className="border-r border-[#e4e2ea] p-2 text-[11px] font-bold text-[#71717a] flex items-end justify-center">
                     เวลา
                   </div>
                   {weekDates.map((d) => {
@@ -1153,7 +1153,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                           isToday ? "bg-purple-50/70" : ""
                         }`}
                       >
-                        <span className={`text-[11px] font-bold ${dow === 0 ? "text-rose-600" : "text-[#71717a]"}`}>
+                        <span className={`text-xs font-bold ${dow === 0 ? "text-rose-600" : "text-[#71717a]"}`}>
                           {THAI_DAY_SHORT[dow]}
                         </span>
                         <span
@@ -1163,7 +1163,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                         >
                           {dayNum}
                         </span>
-                        <span className="text-[10px] text-[#71717a] leading-none">{monShort}</span>
+                        <span className="text-[11px] text-[#71717a] leading-none">{monShort}</span>
                       </button>
                     );
                   })}
@@ -1179,7 +1179,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                     {hours.map((h, idx) => (
                       <div
                         key={h}
-                        className="absolute left-0 right-0 pr-2 text-right text-[11px] font-semibold text-[#71717a] tabular-nums"
+                        className="absolute left-0 right-0 pr-2 text-right text-xs font-semibold text-[#71717a] tabular-nums"
                         style={{ top: idx === 0 ? 2 : idx * HOUR_HEIGHT_PX - 8 }}
                       >
                         {String(h).padStart(2, "0")}:00
@@ -1268,16 +1268,16 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                               } ${isInactive ? "opacity-70" : ""}`}
                               title={`${getRoomShortLabel(ev.room_id)} (${minutesToHHmm(clip.startMin)}–${minutesToHHmm(clip.endMin)}): ${ev.activity_name}`}
                             >
-                              <div className="flex items-center gap-1 text-[10px] font-bold leading-tight tabular-nums truncate">
+                              <div className="flex items-center gap-1 text-[11px] font-bold leading-tight tabular-nums truncate">
                                 {isPending && (
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
                                 )}
                                 <span className="truncate">[{getRoomShortLabel(ev.room_id)}]</span>
                               </div>
-                              <div className="text-[10px] font-semibold tabular-nums opacity-85 leading-tight truncate">
+                              <div className="text-[11px] font-semibold tabular-nums opacity-85 leading-tight truncate">
                                 {minutesToHHmm(clip.startMin)}–{minutesToHHmm(clip.endMin)}
                               </div>
-                              <div className="text-[11px] font-bold leading-snug line-clamp-2">
+                              <div className="text-xs font-bold leading-snug line-clamp-2">
                                 {ev.activity_name}
                               </div>
                             </button>
@@ -1318,19 +1318,19 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                       }}
                       aria-label={`วันที่ ${formatThaiShortHeader(cell.dateStr)} มี ${dayEvents.length} รายการ`}
                       className={`min-h-[68px] sm:min-h-[116px] p-1 sm:p-1.5 flex flex-col gap-1 transition-colors cursor-pointer ${
-                        cell.inMonth ? "bg-white hover:bg-[#faf8fd]" : "bg-[#fafafa] text-[#a1a1aa] hover:bg-[#f4f3f8]"
+                        cell.inMonth ? "bg-white hover:bg-[#faf8fd]" : "bg-[#fafafa] text-[#6b6b76] hover:bg-[#f4f3f8]"
                       } ${isToday ? "ring-1 ring-inset ring-[#582c83]/35 bg-purple-50/40" : ""}`}
                     >
                       <div className="flex items-center justify-between">
                         <span
                           className={`text-xs font-bold tabular-nums w-6 h-6 rounded-full flex items-center justify-center ${
-                            isToday ? "bg-[#582c83] text-white" : cell.inMonth ? "text-[#18181b]" : "text-[#a1a1aa]"
+                            isToday ? "bg-[#582c83] text-white" : cell.inMonth ? "text-[#18181b]" : "text-[#6b6b76]"
                           }`}
                         >
                           {cell.dayNum}
                         </span>
                         {dayEvents.length > 0 && (
-                          <span className="sm:hidden text-[10px] font-bold text-[#582c83] tabular-nums pr-0.5">
+                          <span className="sm:hidden text-[11px] font-bold text-[#582c83] tabular-nums pr-0.5">
                             {dayEvents.length}
                           </span>
                         )}
@@ -1363,7 +1363,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                                 setSelectedEvent(ev);
                               }}
                               style={style}
-                              className={`w-full text-left px-1.5 py-0.5 rounded border border-l-[3px] text-[11px] leading-tight truncate font-semibold hover:brightness-95 cursor-pointer ${
+                              className={`w-full text-left px-1.5 py-0.5 min-h-6 rounded border border-l-[3px] text-xs leading-tight truncate font-semibold hover:brightness-95 cursor-pointer ${
                                 isHighlighted ? "ring-2 ring-[#582c83] ring-offset-1 shadow-md" : ""
                               } ${
                                 isPending ? "border-dashed" : ""
@@ -1380,7 +1380,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                           );
                         })}
                         {dayEvents.length > 3 && (
-                          <span className="text-[11px] font-bold text-[#582c83] px-1">
+                          <span className="text-xs font-bold text-[#582c83] px-1">
                             + อีก {dayEvents.length - 3} รายการ
                           </span>
                         )}
@@ -1511,7 +1511,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                             <div className="min-w-0">
                               <div className="text-sm font-bold text-[#18181b] leading-tight">
                                 {room.shortLabel}
-                                <span className="ml-1.5 text-[11px] font-medium text-[#71717a] tabular-nums">
+                                <span className="ml-1.5 text-xs font-medium text-[#71717a] tabular-nums">
                                   ({room.capacity} คน)
                                 </span>
                               </div>
@@ -1529,7 +1529,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                             </div>
                           </div>
                           {freeDrawer.slotStartMin !== undefined && !isFreeForClickedSlot && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
                               ไม่ว่างช่วงนี้
                             </span>
                           )}
@@ -1582,7 +1582,7 @@ export function CalendarWorkspace({ role }: { role: string | null }) {
                             isPending ? "border-dashed" : ""
                           } ${isInactive ? "opacity-75" : ""}`}
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold">
                             <span>[{getRoomShortLabel(ev.room_id)}] {STATUS_BADGE[ev.status].label}</span>
                             <span className="tabular-nums">
                               {clip ? `${minutesToHHmm(clip.startMin)}–${minutesToHHmm(clip.endMin)}` : ""}

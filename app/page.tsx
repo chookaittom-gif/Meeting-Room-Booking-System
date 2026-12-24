@@ -165,6 +165,7 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
+      <h1 className="sr-only">จองห้องประชุม มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง</h1>
       {/* ── BENTO GRID HERO & TECH SHOWCASE ─────────────────────────── */}
       <section aria-labelledby="bento-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <h2 id="bento-heading" className="sr-only">แดชบอร์ดแนะนำห้องประชุม</h2>
@@ -191,11 +192,11 @@ export default function HomePage() {
 
               {/* Top Bar on Image: Location Badge & Status */}
               <div className="absolute top-2 left-2 right-2 sm:top-3.5 sm:left-3.5 sm:right-3.5 flex items-center justify-between gap-1.5 sm:gap-2">
-                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 bg-white/95 text-[#582c83] text-[10px] sm:text-xs font-bold rounded-full shadow-sm border border-white/60 min-w-0">
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 bg-white/95 text-[#582c83] text-[11px] sm:text-xs font-bold rounded-full shadow-sm border border-white/60 min-w-0">
                   <MapPin className="w-3 sm:w-3.5 h-3 sm:h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">สวนดุสิต ศูนย์การศึกษาลำปาง</span>
                 </span>
-                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 bg-white/95 text-emerald-700 text-[10px] sm:text-xs font-bold rounded-full shadow-sm border border-white/60 shrink-0 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-0.5 sm:py-1 bg-white/95 text-emerald-700 text-[11px] sm:text-xs font-bold rounded-full shadow-sm border border-white/60 shrink-0 whitespace-nowrap">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
                   เปิดรับจองออนไลน์
                 </span>

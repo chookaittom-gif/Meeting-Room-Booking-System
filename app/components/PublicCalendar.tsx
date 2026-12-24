@@ -398,7 +398,7 @@ export function PublicCalendar() {
                           ))}
                         </span>
                         <span className="sr-only">มี</span>
-                        <span className="text-[10px] font-bold text-[#582c83] leading-none">
+                        <span className="text-[11px] font-bold text-[#582c83] leading-none">
                           {dayEvents.length}
                         </span>
                         <span className="sr-only">รายการ</span>

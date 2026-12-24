@@ -185,7 +185,7 @@ export function AdminCalendarPanel({
           className="border-b border-[#e4e2ea] bg-[#faf9fd]"
           style={{ display: "grid", gridTemplateColumns: `56px repeat(${dates.length}, minmax(0, 1fr))` }}
         >
-          <div className="border-r border-[#e4e2ea] p-2 text-[10px] font-bold text-[#71717a] flex items-end justify-center">
+          <div className="border-r border-[#e4e2ea] p-2 text-[11px] font-bold text-[#71717a] flex items-end justify-center">
             เวลา
           </div>
           {dates.map((d) => {
@@ -204,7 +204,7 @@ export function AdminCalendarPanel({
                   isToday ? "bg-purple-50/70" : ""
                 }`}
               >
-                <span className={`text-[11px] font-bold ${dow === 0 ? "text-rose-600" : "text-[#71717a]"}`}>
+                <span className={`text-xs font-bold ${dow === 0 ? "text-rose-600" : "text-[#71717a]"}`}>
                   {THAI_DAY_SHORT[dow]}
                 </span>
                 <span
@@ -214,7 +214,7 @@ export function AdminCalendarPanel({
                 >
                   {dayNum}
                 </span>
-                <span className="text-[10px] text-[#71717a] leading-none">
+                <span className="text-[11px] text-[#71717a] leading-none">
                   {THAI_MONTHS_SHORT[Number(d.slice(5, 7)) - 1]}
                 </span>
               </button>
@@ -227,7 +227,7 @@ export function AdminCalendarPanel({
             {hours.map((h, idx) => (
               <div
                 key={h}
-                className="absolute left-0 right-0 pr-1.5 text-right text-[11px] font-semibold text-[#71717a] tabular-nums"
+                className="absolute left-0 right-0 pr-1.5 text-right text-xs font-semibold text-[#71717a] tabular-nums"
                 style={{ top: idx === 0 ? 2 : idx * HOUR_H - 8 }}
               >
                 {String(h).padStart(2, "0")}:00
@@ -284,13 +284,13 @@ export function AdminCalendarPanel({
                         isPending ? "border-dashed" : ""
                       } ${isInactive ? "opacity-70" : ""}`}
                     >
-                      <div className="flex items-center gap-1 text-[10px] font-bold tabular-nums leading-tight truncate">
+                      <div className="flex items-center gap-1 text-[11px] font-bold tabular-nums leading-tight truncate">
                         {isPending && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />}
                         <span>[{getRoomShortLabel(b.room_id)}]</span>
                         <span>{minutesToHHmm(clip.startMin)}–{minutesToHHmm(clip.endMin)}</span>
                       </div>
-                      <div className="text-[11px] font-bold truncate leading-snug">{b.activity_name}</div>
-                      <div className="text-[10px] truncate opacity-85">
+                      <div className="text-xs font-bold truncate leading-snug">{b.activity_name}</div>
+                      <div className="text-[11px] truncate opacity-85">
                         {b.coordinator_name}
                         {b.organization_name ? ` · ${b.organization_name}` : ""}
                       </div>
@@ -403,7 +403,7 @@ export function AdminCalendarPanel({
                         if (dayItems.length > 0) setDayListDate(cell.dateStr);
                       }}
                       className={`min-h-[68px] sm:min-h-[120px] p-1 sm:p-1.5 flex flex-col gap-1 ${
-                        cell.inMonth ? "bg-white" : "bg-[#fafafa] text-[#a1a1aa]"
+                        cell.inMonth ? "bg-white" : "bg-[#fafafa] text-[#6b6b76]"
                       } ${isToday ? "ring-1 ring-inset ring-[#582c83]/35 bg-purple-50/40" : ""} ${
                         dayItems.length > 0 ? "cursor-pointer hover:bg-[#faf8fd]" : ""
                       }`}
@@ -411,13 +411,13 @@ export function AdminCalendarPanel({
                       <div className="flex items-center justify-between">
                         <span
                           className={`text-xs font-bold tabular-nums w-6 h-6 rounded-full flex items-center justify-center ${
-                            isToday ? "bg-[#582c83] text-white" : cell.inMonth ? "text-[#18181b]" : "text-[#a1a1aa]"
+                            isToday ? "bg-[#582c83] text-white" : cell.inMonth ? "text-[#18181b]" : "text-[#6b6b76]"
                           }`}
                         >
                           {cell.dayNum}
                         </span>
                         {dayItems.length > 0 && (
-                          <span className="sm:hidden text-[10px] font-bold text-[#582c83] tabular-nums pr-0.5">
+                          <span className="sm:hidden text-[11px] font-bold text-[#582c83] tabular-nums pr-0.5">
                             {dayItems.length}
                           </span>
                         )}
@@ -447,7 +447,7 @@ export function AdminCalendarPanel({
                                 setSelected(b);
                               }}
                               style={style}
-                              className={`w-full text-left px-1.5 py-1 rounded border border-l-[3px] text-[11px] leading-tight hover:brightness-95 cursor-pointer ${
+                              className={`w-full text-left px-1.5 py-1 rounded border border-l-[3px] text-xs leading-tight hover:brightness-95 cursor-pointer ${
                                 isPending ? "border-dashed" : ""
                               } ${isInactive ? "opacity-70" : ""}`}
                               title={`${b.activity_name} — ${b.coordinator_name}${b.organization_name ? ` (${b.organization_name})` : ""}`}
@@ -459,7 +459,7 @@ export function AdminCalendarPanel({
                                 [{getRoomShortLabel(b.room_id)}] {clip ? `${minutesToHHmm(clip.startMin)} ` : ""}
                                 {b.activity_name}
                               </div>
-                              <div className="truncate text-[10px] opacity-85">
+                              <div className="truncate text-[11px] opacity-85">
                                 {b.coordinator_name}
                                 {b.organization_name ? ` · ${b.organization_name}` : ""}
                               </div>
@@ -473,7 +473,7 @@ export function AdminCalendarPanel({
                               e.stopPropagation();
                               setDayListDate(cell.dateStr);
                             }}
-                            className="text-left text-[11px] font-bold text-[#582c83] px-1 hover:underline cursor-pointer"
+                            className="text-left text-xs font-bold text-[#582c83] px-1 hover:underline cursor-pointer"
                           >
                             + อีก {dayItems.length - 2} รายการ
                           </button>
@@ -531,7 +531,7 @@ export function AdminCalendarPanel({
                       isPending ? "border-dashed" : ""
                     } ${isInactive ? "opacity-75" : ""}`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                    <div className="flex items-center justify-between gap-2 text-xs font-bold">
                       <span>[{getRoomShortLabel(b.room_id)}] {STATUS_BADGE[b.status].label}</span>
                       <span className="tabular-nums">
                         {clip ? `${minutesToHHmm(clip.startMin)}–${minutesToHHmm(clip.endMin)}` : ""}

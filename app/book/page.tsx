@@ -621,34 +621,51 @@ function BookingWizardContent() {
   };
 
   // Validate current step before advancing
+  // Take the person to the field the banner is talking about
+  const markInvalid = (id: string) => {
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id);
+      if (!field) return;
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+      field.addEventListener("input", () => field.removeAttribute("aria-invalid"), { once: true });
+    });
+  };
+
   const validateStep = (step: number): boolean => {
     setErrorMsg(null);
     setErrorTick((t) => t + 1);
 
     if (step === 1) {
       if (!formData.activity_name.trim()) {
+        markInvalid("bk-field-1");
         setErrorMsg("กรุณาระบุชื่อกิจกรรม");
         return false;
       }
       if (!formData.coordinator_name.trim()) {
+        markInvalid("bk-field-4");
         setErrorMsg("กรุณาระบุชื่อผู้ประสานงาน");
         return false;
       }
       if (!formData.organization_name.trim()) {
+        markInvalid("bk-field-3");
         setErrorMsg("กรุณาระบุชื่อหน่วยงาน/องค์กร");
         return false;
       }
       const phoneClean = formData.coordinator_phone.replace(/[-\s]/g, "");
       if (!/^0\d{9}$/.test(phoneClean)) {
+        markInvalid("bk-field-5");
         setErrorMsg("เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลักและขึ้นต้นด้วย 0 (เช่น 0812345678)");
         return false;
       }
       const trimmedEmail = formData.coordinator_email.trim();
       if (!trimmedEmail) {
+        markInvalid("coordinator-email");
         setErrorMsg("กรุณากรอกอีเมลสำหรับรับข้อมูลยืนยันการจอง");
         return false;
       }
       if (!isValidEmail(trimmedEmail)) {
+        markInvalid("coordinator-email");
         setErrorMsg("รูปแบบอีเมลไม่ถูกต้อง");
         return false;
       }
@@ -667,6 +684,7 @@ function BookingWizardContent() {
         }
       }
       if (formData.attendees_count <= 0) {
+        markInvalid("bk-field-7");
         setErrorMsg("จำนวนผู้เข้าร่วมต้องมากกว่า 0 คน");
         return false;
       }
@@ -916,10 +934,10 @@ function BookingWizardContent() {
                   }`}
                 >
                   <span className="block text-xs font-black">วันที่ {i + 1}</span>
-                  <span className={`block text-[11px] whitespace-nowrap ${i === currentDay ? "text-white/85" : "text-[#595963]"}`}>
+                  <span className={`block text-xs whitespace-nowrap ${i === currentDay ? "text-white/85" : "text-[#595963]"}`}>
                     {formatThaiDateString(addDaysToDateStr(formData.booking_date, i))}
                   </span>
-                  <span className={`block text-[11px] font-bold ${i === currentDay ? "text-white" : "text-[#582c83]"}`}>
+                  <span className={`block text-xs font-bold ${i === currentDay ? "text-white" : "text-[#582c83]"}`}>
                     {dayFoodTotals[i] > 0 ? `${dayFoodTotals[i].toLocaleString()} บาท` : "ไม่มีอาหาร"}
                   </span>
                 </button>
@@ -1039,6 +1057,7 @@ function BookingWizardContent() {
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6 pb-12">
+      <h1 className="sr-only">แบบฟอร์มขอจองห้องประชุม</h1>
       {/* Wizard Step Bar */}
       <div className="bg-white/88 backdrop-blur-2xl rounded-3xl border border-white/80 p-4 sm:p-6 shadow-[0_16px_48px_rgba(88,44,131,0.06)]">
         <div className="flex items-center justify-between overflow-x-auto pb-2 sm:pb-0 gap-1 sm:gap-2">
@@ -1081,7 +1100,7 @@ function BookingWizardContent() {
         <div
           key={errorTick}
           role="alert"
-          className="t-shake bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 text-red-800 text-sm shadow-2xs"
+          className="t-shake sticky top-[76px] z-30 bg-red-50 border border-red-200 rounded-2xl p-4 flex items-start gap-3 text-red-800 text-sm shadow-2xs"
         >
           <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
           <div className="flex-1 font-medium">{errorMsg}</div>
@@ -1199,10 +1218,10 @@ function BookingWizardContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ชื่อกิจกรรม / หัวข้อการประชุม <span className="text-red-500">*</span>
+                <label htmlFor="bk-field-1" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  ชื่อกิจกรรม / หัวข้อการประชุม <span className="text-red-600">*</span>
                 </label>
-                <input
+                <input id="bk-field-1"
                   type="text"
                   placeholder="เช่น อบรมการใช้งานระบบ AI"
                   value={formData.activity_name}
@@ -1214,10 +1233,10 @@ function BookingWizardContent() {
               </div>
 
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                <label htmlFor="bk-field-2" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   ชื่อโครงการ (ถ้ามี)
                 </label>
-                <input
+                <input id="bk-field-2"
                   type="text"
                   placeholder="เช่น โครงการพัฒนาศักยภาพบุคลากร"
                   value={formData.project_name}
@@ -1228,10 +1247,10 @@ function BookingWizardContent() {
               </div>
 
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ชื่อหน่วยงาน/องค์กร <span className="text-red-500">*</span>
+                <label htmlFor="bk-field-3" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  ชื่อหน่วยงาน/องค์กร <span className="text-red-600">*</span>
                 </label>
-                <input
+                <input id="bk-field-3"
                   type="text"
                   maxLength={200}
                   placeholder={isInternal ? "เช่น ศูนย์การศึกษาลำปาง / คณะพยาบาลศาสตร์" : "เช่น สำนักงานสาธารณสุขจังหวัดลำปาง หรือ บริษัท ..."}
@@ -1243,10 +1262,10 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  ผู้ประสานงาน <span className="text-red-500">*</span>
+                <label htmlFor="bk-field-4" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  ผู้ประสานงาน <span className="text-red-600">*</span>
                 </label>
-                <input
+                <input id="bk-field-4"
                   type="text"
                   placeholder="ชื่อ - นามสกุล"
                   value={formData.coordinator_name}
@@ -1258,10 +1277,10 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  เบอร์โทรศัพท์ (10 หลัก) <span className="text-red-500">*</span>
+                <label htmlFor="bk-field-5" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  เบอร์โทรศัพท์ (10 หลัก) <span className="text-red-600">*</span>
                 </label>
-                <input
+                <input id="bk-field-5"
                   type="tel"
                   maxLength={10}
                   placeholder="0812345678"
@@ -1273,8 +1292,8 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">LINE ID (ถ้ามี)</label>
-                <input
+                <label htmlFor="bk-field-6" className="text-xs sm:text-sm font-bold text-[#1e1e24]">LINE ID (ถ้ามี)</label>
+                <input id="bk-field-6"
                   type="text"
                   placeholder="LINE ID สำหรับการติดต่อ"
                   value={formData.coordinator_line_id}
@@ -1286,7 +1305,7 @@ function BookingWizardContent() {
 
               <div className="space-y-1.5">
                 <label htmlFor="coordinator-email" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  อีเมล <span className="text-red-500">*</span>
+                  อีเมล <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="coordinator-email"
@@ -1356,7 +1375,7 @@ function BookingWizardContent() {
               <div className="sm:col-span-2 pt-3 border-t border-[#e6e2ea] grid grid-cols-1 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    ลักษณะการประชุม <span className="text-red-500">*</span>
+                    ลักษณะการประชุม <span className="text-red-600">*</span>
                   </label>
                   {isInternal ? (
                     <select
@@ -1369,6 +1388,7 @@ function BookingWizardContent() {
                     </select>
                   ) : (
                     <select
+                      aria-label="ลักษณะการประชุม"
                       value={formData.meeting_type === "small_group" ? "seminar" : formData.meeting_type}
                       onChange={(e) => {
                         const nextType = e.target.value as MeetingType;
@@ -1389,7 +1409,7 @@ function BookingWizardContent() {
 
                 <div className="space-y-1.5">
                   <label id="book-room-label" htmlFor="book-room-select" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    ห้องประชุมที่ต้องการจอง <span className="text-red-500">*</span>
+                    ห้องประชุมที่ต้องการจอง <span className="text-red-600">*</span>
                   </label>
                   <RoomSelect
                     id="book-room-select"
@@ -1405,7 +1425,7 @@ function BookingWizardContent() {
                     required
                   />
                   {formData.meeting_type === "wedding" && (
-                    <p className="text-[11px] font-semibold text-[#582c83]">
+                    <p className="text-xs font-semibold text-[#582c83]">
                       จัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารประถมศึกษา ชั้น 7 และอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2
                     </p>
                   )}
@@ -1451,10 +1471,10 @@ function BookingWizardContent() {
 
               {/* Full width so organizers and speakers share the next row */}
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  จำนวนผู้เข้าร่วม (คน) <span className="text-red-500">*</span>
+                <label htmlFor="bk-field-7" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
+                  จำนวนผู้เข้าร่วม (คน) <span className="text-red-600">*</span>
                 </label>
-                <input
+                <input id="bk-field-7"
                   type="number"
                   min={1}
                   max={maxCapacity}
@@ -1510,7 +1530,7 @@ function BookingWizardContent() {
 
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                  วันที่ต้องการจอง <span className="text-red-500">*</span>
+                  วันที่ต้องการจอง <span className="text-red-600">*</span>
                 </label>
                 <ThaiDatePicker
                   value={formData.booking_date}
@@ -1532,7 +1552,7 @@ function BookingWizardContent() {
               {formData.multi_day && (
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    ถึงวันที่ <span className="text-red-500">*</span>
+                    ถึงวันที่ <span className="text-red-600">*</span>
                   </label>
                   <ThaiDatePicker
                     value={formData.end_date}
@@ -1603,7 +1623,7 @@ function BookingWizardContent() {
                             ? "bg-[#582c83] text-white border-[#582c83]"
                             : ok
                               ? "bg-white text-[#1e1e24] border-[#8c8c96] hover:border-[#582c83]"
-                              : "bg-[#f4f4f5] text-[#a1a1aa] border-[#e6e2ea] cursor-not-allowed"
+                              : "bg-[#f4f4f5] text-[#6b6b76] border-[#e6e2ea] cursor-not-allowed"
                         }`}
                       >
                         {p.label} ({p.start} - {p.end})
@@ -1626,7 +1646,7 @@ function BookingWizardContent() {
                 {showCustomTime && (<>
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    เวลาเริ่มต้น <span className="text-red-500">*</span>
+                    เวลาเริ่มต้น <span className="text-red-600">*</span>
                   </label>
                   <TimeInput
                     value={formData.start_time}
@@ -1640,7 +1660,7 @@ function BookingWizardContent() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                    เวลาสิ้นสุด <span className="text-red-500">*</span>
+                    เวลาสิ้นสุด <span className="text-red-600">*</span>
                   </label>
                   <TimeInput
                     value={formData.end_time}
@@ -1750,7 +1770,7 @@ function BookingWizardContent() {
 
             <div className="space-y-3">
               <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-                รูปแบบโต๊ะและเก้าอี้ <span className="text-red-500">*</span>
+                รูปแบบโต๊ะและเก้าอี้ <span className="text-red-600">*</span>
               </label>
               {fixedLayout && (<p className="text-xs font-medium text-[#582c83]">ห้องนี้จัดได้เฉพาะรูปแบบ Boardroom (โต๊ะประชุมยาว/วงรี) เท่านั้น</p>)}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1783,7 +1803,7 @@ function BookingWizardContent() {
                       {cap !== undefined && (
                         <div className="mt-1.5">
                           <span
-                            className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                            className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                               overCap
                                 ? "bg-amber-100 text-amber-900 border-amber-300"
                                 : "bg-[#f5f0fa] text-[#582c83] border-[#582c83]/15"
@@ -1815,7 +1835,7 @@ function BookingWizardContent() {
                             alt={`ตัวอย่างการจัดโต๊ะ ${item.name}`}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                           />
-                          <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/65 text-white text-[10px] font-bold inline-flex items-center gap-1">
+                          <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/65 text-white text-[11px] font-bold inline-flex items-center gap-1">
                             <ZoomIn className="w-3 h-3" aria-hidden="true" />
                             <span>คลิกเพื่อขยาย</span>
                           </span>
@@ -1847,8 +1867,8 @@ function BookingWizardContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#e6e2ea]">
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนที่นั่ง VVIP</label>
-                <input
+                <label htmlFor="bk-field-8" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนที่นั่ง VVIP</label>
+                <input id="bk-field-8"
                   type="number"
                   min={0}
                   value={formData.vvip_seats}
@@ -1859,8 +1879,8 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนที่นั่ง VIP</label>
-                <input
+                <label htmlFor="bk-field-9" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนที่นั่ง VIP</label>
+                <input id="bk-field-9"
                   type="number"
                   min={0}
                   value={formData.vip_seats}
@@ -1905,9 +1925,8 @@ function BookingWizardContent() {
                   };
 
                   return (
-                    <div
+                    <label
                       key={item.id}
-                      onClick={() => toggleItem(!isChecked)}
                       className={`flex items-center gap-2.5 p-3.5 rounded-xl border cursor-pointer transition-colors touch-target ${
                         isChecked
                           ? "border-[#582c83] bg-[#f5f0fa] text-[#582c83] font-semibold"
@@ -1917,15 +1936,11 @@ function BookingWizardContent() {
                       <input
                         type="checkbox"
                         checked={isChecked}
-                        onChange={(e) => {
-                          e.stopPropagation();
-                          toggleItem(e.target.checked);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => toggleItem(e.target.checked)}
                         className="w-5 h-5 rounded accent-[#582c83] focus:ring-[#582c83] border-[#e6e2ea] shrink-0"
                       />
                       <span className="text-sm">{item.label}</span>
-                    </div>
+                    </label>
                   );
                 })}
               </div>
@@ -1935,7 +1950,7 @@ function BookingWizardContent() {
                 const displayWifiValue = formData.equipment_quantities?.wifi ?? "";
                 const isWifiOverPeople = totalPeople > 0 && effectiveWifiAccounts > totalPeople;
                 return (
-                  <div className="p-4 rounded-2xl border border-[#d8c7eb] border-l-4 border-l-[#582c83] bg-[#faf7fd] space-y-2.5">
+                  <div className="p-4 rounded-2xl border border-[#d8c7eb] bg-[#faf7fd] space-y-2.5">
                     <div className="space-y-0.5">
                       <label htmlFor="wifi-account-count" className="block text-xs sm:text-sm font-bold text-[#1e1e24]">
                         Wi-Fi อินเทอร์เน็ต (จำนวนบัญชี/รหัสที่ต้องการ)
@@ -2450,8 +2465,8 @@ function BookingWizardContent() {
                     ["snack_time_afternoon", "รอบบ่าย"],
                   ] as const).map(([key, label]) => (
                     <div key={key} className="space-y-1">
-                      <label className="text-xs text-[#595963]">{label}</label>
-                      <select value={formData[key]} onChange={(e) => updateFormData({ [key]: e.target.value })} className={INPUT_CLS}>
+                      <label htmlFor={`bk-field-10-${key}`} className="text-xs text-[#595963]">{label}</label>
+                      <select id={`bk-field-10-${key}`} value={formData[key]} onChange={(e) => updateFormData({ [key]: e.target.value })} className={INPUT_CLS}>
                         <option value="">ไม่ระบุ</option>
                         {TIME_SLOTS.map((t) => (
                           <option key={t} value={t}>{t} น.</option>

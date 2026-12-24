@@ -18,7 +18,7 @@ export function Footer() {
             </p>
           </div>
         </div>
-        <div className="text-xs text-[#52525b] font-semibold px-3 py-1.5 rounded-lg border border-[#e4e2ea] bg-[#f8f8fc] text-center sm:whitespace-nowrap">
+        <div className="text-xs text-[#52525b] font-semibold px-3 py-1.5 rounded-lg border border-[#e4e2ea] bg-[#f8f8fc] text-center lg:whitespace-nowrap">
           อาคารประถมศึกษา ชั้น 7 · อาคารอาหารนานาชาติ ชั้น 2 · ห้องกิจกรรม OWL · Hybrid Learning Room · อาคารการบริการการบิน ชั้น 4 · ห้องไม้สัก
         </div>
       </div>

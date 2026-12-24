@@ -8,7 +8,6 @@ const PURPLE_LIGHT = "#9a6fc0";
 const AMBER = "#f59e0b";
 const EMERALD = "#10b981";
 const EMERALD_LIGHT = "#34d399";
-const ROSE = "#e11d48";
 const GRAY = "#9ca3af";
 
 /* ── Monthly Trend: stacked bars (bookings) or single bars (hours) ── */
@@ -76,6 +75,13 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
 
   return (
     <div>
+      <div className="relative">
+      {/* phones scroll the plot, so the value axis is pinned over its left edge */}
+      <svg viewBox={`0 0 ${PAD_L} ${H}`} className="sm:hidden absolute -left-1 top-0 z-[5] h-[195px] w-[29.5px] pl-1 bg-white pointer-events-none" aria-hidden="true">
+        {gridLines.map((g) => (
+          <text key={g.label} x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="13" fill="#6b6b76">{g.label}</text>
+        ))}
+      </svg>
       <div ref={scrollRef} className="overflow-x-auto -mx-1 px-1 pb-1">
         <div className="relative min-w-[540px] sm:min-w-0">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none" role="img" aria-label="กราฟแนวโน้มการจองรายเดือน">
@@ -83,7 +89,7 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
             {gridLines.map((g) => (
               <g key={g.label}>
                 <line x1={PAD_L} x2={W - 8} y1={g.y} y2={g.y} stroke="#e8e4ee" strokeWidth="1" />
-                <text x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="10" fill="#8e8e99">
+                <text x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="10" fill="#6b6b76">
                   {g.label}
                 </text>
               </g>
@@ -119,8 +125,7 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
               const segs = [
                 { v: m.counts.approved, fill: EMERALD },
                 { v: m.counts.pending, fill: AMBER },
-                { v: m.counts.rejected, fill: ROSE },
-                { v: m.counts.cancelled, fill: GRAY },
+                { v: m.counts.cancelled + m.counts.rejected, fill: GRAY },
               ];
               let acc = 0;
               const bands = segs
@@ -167,6 +172,7 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
               ) : (
                 <div className="space-y-0.5">
                   <p className="text-emerald-300">อนุมัติ {hovered.counts.approved}</p>
+                  <p className="text-amber-300">รออนุมัติ {hovered.counts.pending}</p>
                   <p className="text-gray-300">ยกเลิก {hovered.counts.cancelled + hovered.counts.rejected}</p>
                   <p className="font-bold border-t border-white/20 mt-1 pt-1">รวม {hovered.total}</p>
                 </div>
@@ -176,14 +182,17 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
         </div>
       </div>
 
+      </div>
+
       {/* legend */}
       {mode === "bookings" ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 justify-center mt-1 text-xs text-[#595963]">
           <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: EMERALD }} />อนุมัติ</span>
+          <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: AMBER }} />รออนุมัติ</span>
           <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: GRAY }} />ยกเลิก</span>
         </div>
       ) : (
-        <p className="text-center text-xs text-[#8e8e99] mt-1">ชั่วโมงการใช้งานสะสมของคำขอที่อนุมัติแล้ว</p>
+        <p className="text-center text-xs text-[#6b6b76] mt-1">ชั่วโมงการใช้งานสะสมของคำขอที่อนุมัติแล้ว</p>
       )}
     </div>
   );
@@ -244,12 +253,12 @@ export function StatusDonut({ summary }: DonutProps) {
         <text x="70" y="66" textAnchor="middle" fontSize="24" fontWeight="800" fill="#1e1e24">
           {total}
         </text>
-        <text x="70" y="84" textAnchor="middle" fontSize="10" fill="#8e8e99">
+        <text x="70" y="84" textAnchor="middle" fontSize="10" fill="#6b6b76">
           คำขอทั้งหมด
         </text>
       </svg>
       <div className="space-y-1.5 text-xs min-w-28">
-        {segs.length === 0 && <p className="text-[#8e8e99]">ยังไม่มีข้อมูล</p>}
+        {segs.length === 0 && <p className="text-[#6b6b76]">ยังไม่มีข้อมูล</p>}
         {segs.map((s) => (
           <div key={s.label} className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-1.5 text-[#595963]">
@@ -257,7 +266,7 @@ export function StatusDonut({ summary }: DonutProps) {
               {s.label}
             </span>
             <span className="font-bold text-[#1e1e24]">
-              {s.v} <span className="text-xs font-medium text-[#8e8e99]">({Math.round((s.v / total) * 100)}%)</span>
+              {s.v} <span className="text-xs font-medium text-[#6b6b76]">({Math.round((s.v / total) * 100)}%)</span>
             </span>
           </div>
         ))}
@@ -271,7 +280,7 @@ export function StatusDonut({ summary }: DonutProps) {
 export function RoomBars({ rooms }: { rooms: RoomStat[] }) {
   const max = Math.max(...rooms.map((r) => r.count), 1);
   const totalHours = rooms.reduce((s, r) => s + r.hours_approved, 0);
-  if (rooms.length === 0) return <p className="text-xs text-[#8e8e99] py-4 text-center">ยังไม่มีข้อมูล</p>;
+  if (rooms.length === 0) return <p className="text-xs text-[#6b6b76] py-4 text-center">ยังไม่มีข้อมูล</p>;
   return (
     <div className="space-y-4">
       {rooms.map((r, i) => (
@@ -293,7 +302,7 @@ export function RoomBars({ rooms }: { rooms: RoomStat[] }) {
           </div>
         </div>
       ))}
-      <p className="text-xs text-[#8e8e99]">รวมชั่วโมงที่อนุมัติ {totalHours.toLocaleString("th-TH")} ชม. ในรอบ 12 เดือน</p>
+      <p className="text-xs text-[#6b6b76]">รวมชั่วโมงที่อนุมัติ {totalHours.toLocaleString("th-TH")} ชม. ในรอบ 12 เดือน</p>
     </div>
   );
 }
@@ -322,7 +331,7 @@ export function SlotBars({ slots }: { slots: { morning: number; afternoon: numbe
           </div>
         </div>
       ))}
-      <p className="text-xs text-[#8e8e99]">นับจากการจองที่อนุมัติแล้วในรอบ 12 เดือน</p>
+      <p className="text-xs text-[#6b6b76]">นับจากการจองที่อนุมัติแล้วในรอบ 12 เดือน</p>
     </div>
   );
 }
@@ -330,7 +339,7 @@ export function SlotBars({ slots }: { slots: { morning: number; afternoon: numbe
 /* ── Top catering items ── */
 
 export function TopItemsBars({ items }: { items: TopItemStat[] }) {
-  if (items.length === 0) return <p className="text-xs text-[#8e8e99] py-4 text-center">ยังไม่มีรายการอาหาร</p>;
+  if (items.length === 0) return <p className="text-xs text-[#6b6b76] py-4 text-center">ยังไม่มีรายการอาหาร</p>;
   const max = Math.max(...items.map((i) => i.quantity), 1);
   return (
     <div className="space-y-3.5">

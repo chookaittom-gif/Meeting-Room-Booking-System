@@ -152,10 +152,10 @@ function BookingStatus() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className={`bg-white/90 rounded-3xl border p-5 sm:p-6 space-y-4 ${cancelMode ? "border-rose-200 border-t-4 border-t-rose-600 shadow-[0_16px_48px_rgba(225,29,72,0.10)]" : "border-white/80 shadow-[0_16px_48px_rgba(88,44,131,0.06)]"}`}>
+      <form onSubmit={handleSubmit} className={`bg-white/90 rounded-3xl border p-5 sm:p-6 space-y-4 ${cancelMode ? "border-rose-200 shadow-[0_16px_48px_rgba(225,29,72,0.10)]" : "border-white/80 shadow-[0_16px_48px_rgba(88,44,131,0.06)]"}`}>
         <div className="space-y-1.5">
           <label htmlFor="status-code" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-            รหัสอ้างอิงการจอง <span className="text-red-500">*</span>
+            รหัสอ้างอิงการจอง <span className="text-red-600">*</span>
           </label>
           <input
             id="status-code"
@@ -171,7 +171,7 @@ function BookingStatus() {
         </div>
         <div className="space-y-1.5">
           <label htmlFor="status-last4" className="text-xs sm:text-sm font-bold text-[#1e1e24]">
-            เลข 4 ตัวท้ายของเบอร์โทร <span className="text-red-500">*</span>
+            เลข 4 ตัวท้ายของเบอร์โทร <span className="text-red-600">*</span>
           </label>
           <input
             id="status-last4"

@@ -240,7 +240,7 @@ export function FoodPriceManagementModal({ isOpen, onClose }: FoodPriceManagemen
                       ชื่อเมนู ({code})
                     </label>
                     {isModified && (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/20">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/20">
                         แก้ไขแล้ว
                       </span>
                     )}
@@ -279,7 +279,7 @@ export function FoodPriceManagementModal({ isOpen, onClose }: FoodPriceManagemen
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-[#71717a] mt-1.5">
+              <p className="text-xs text-[#71717a] mt-1.5">
                 ค่ามาตรฐาน: {base.name} — {base.unitPrice.toLocaleString()} บาท / {base.unit}
               </p>
             </div>

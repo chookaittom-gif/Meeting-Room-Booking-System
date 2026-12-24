@@ -33,6 +33,7 @@ import {
   Utensils,
   UtensilsCrossed,
   ChevronDown,
+  Settings,
   Sparkles,
   Users,
   LayoutGrid,
@@ -112,6 +113,7 @@ export default function AdminDashboardPage() {
   const [isRoomFeeModalOpen, setIsRoomFeeModalOpen] = useState(false);
   const [isLayoutImagesModalOpen, setIsLayoutImagesModalOpen] = useState(false);
   const [isNotifySettingsOpen, setIsNotifySettingsOpen] = useState(false);
+  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
   const [isSessionExpiredModalOpen, setIsSessionExpiredModalOpen] = useState(false);
 
   const loadSettings = async () => {
@@ -426,6 +428,20 @@ export default function AdminDashboardPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           {adminUser.role !== "staff" && (
+            <button
+              type="button"
+              aria-expanded={isAdminMenuOpen}
+              onClick={() => setIsAdminMenuOpen((open) => !open)}
+              className="sm:hidden inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#582c83]/20 bg-white text-[#582c83] text-xs font-bold touch-target"
+            >
+              <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>เมนูตั้งค่า</span>
+              <ChevronDown className={`w-3.5 h-3.5 ${isAdminMenuOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+          )}
+          {/* phones: settings stay folded so the bookings show on the first screen */}
+          <div className={`${isAdminMenuOpen ? "flex" : "hidden"} order-last w-full flex-wrap gap-3 sm:order-none sm:contents`}>
+          {adminUser.role !== "staff" && (
             <>
               <button
                 type="button"
@@ -487,6 +503,7 @@ export default function AdminDashboardPage() {
               </button>
             </>
           )}
+          </div>
           <AdminNotificationBell
             onSelectBooking={(code) => {
               setDisplayMode("list");
@@ -622,7 +639,7 @@ export default function AdminDashboardPage() {
             รายการคำขอ
             {stats.pending > 0 && (
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                className={`px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${
                   displayMode === "list"
                     ? "bg-amber-400 text-[#18181b]"
                     : "bg-amber-100 text-amber-900 border border-amber-300"
@@ -712,13 +729,14 @@ export default function AdminDashboardPage() {
       <div className="bg-white/88 backdrop-blur-2xl rounded-2xl border border-white/80 p-3.5 sm:p-4 shadow-[0_6px_24px_rgba(88,44,131,0.04)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <form onSubmit={handleSearchSubmit} className="flex-1 w-full flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#8e8e99] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#6b6b76] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="ค้นหารายการคำขอ"
               placeholder="ค้นหาชื่อกิจกรรม, โครงการ, ผู้ประสานงาน หรือรหัสจอง..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#a1a1aa] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-xs touch-target shadow-2xs"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b76] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-xs touch-target shadow-2xs"
             />
           </div>
           <button
@@ -965,7 +983,7 @@ export default function AdminDashboardPage() {
 
       {/* ── 8-Hour Session Expired Alert Modal ──────────────────────────────── */}
       {isSessionExpiredModalOpen && (
-        <div className="fixed inset-0 z-70 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+        <div role="alertdialog" aria-modal="true" aria-label="เซสชันหมดอายุ" className="fixed inset-0 z-70 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-sm w-full border border-white/80 shadow-[0_25px_60px_rgba(88,44,131,0.3)] p-6 space-y-4 text-center">
             <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto shadow-inner">
               <Clock className="w-7 h-7" />

@@ -254,7 +254,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
               <h2 id="room-fee-modal-title" className="text-base sm:text-lg font-black text-[#1e1e24] truncate">
                 ตั้งค่าราคาค่าห้องประชุม
               </h2>
-              <p className="text-xs text-[#595963] truncate">
+              <p className="text-xs text-[#595963]">
                 มีผลกับการจองใหม่ทันที • ไม่เปลี่ยนแปลงยอดเงินของใบจองเดิม
               </p>
             </div>
@@ -337,7 +337,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                           <p className="text-xs text-[#595963]">ความจุสูงสุด {room.capacity} คน</p>
                         </div>
                         {isRoomModified && (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/20">
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#f5f0fa] text-[#582c83] border border-[#582c83]/20">
                             แก้ไขแล้ว
                           </span>
                         )}
@@ -375,7 +375,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                                   >
                                     เต็มวัน (บาท/วัน)
                                   </label>
-                                  <span className="text-[11px] text-[#71717a]">
+                                  <span className="text-xs text-[#71717a]">
                                     มาตรฐาน {baseRate.toLocaleString()} บ.
                                   </span>
                                 </div>
@@ -403,7 +403,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                                   >
                                     ครึ่งวัน ≤ 4 ชม. (บาท/ครั้ง)
                                   </label>
-                                  <span className="text-[11px] text-[#71717a]">
+                                  <span className="text-xs text-[#71717a]">
                                     มาตรฐาน {baseHalfRate.toLocaleString()} บ.
                                   </span>
                                 </div>
@@ -431,7 +431,7 @@ export function RoomFeeManagementModal({ isOpen, onClose }: RoomFeeManagementMod
                                   >
                                     เงินมัดจำ (บาท)
                                   </label>
-                                  <span className="text-[11px] text-[#71717a]">
+                                  <span className="text-xs text-[#71717a]">
                                     มาตรฐาน {baseDeposit.toLocaleString()} บ.
                                   </span>
                                 </div>

@@ -103,7 +103,7 @@ function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (conf
             type="button"
             onClick={() => onClose(false)}
             aria-label="ปิดหน้าต่าง"
-            className="w-8 h-8 -mt-1 -mr-1 rounded-lg flex items-center justify-center text-[#8e8e99] hover:bg-[#f3f0f8] hover:text-[#582c83] transition-colors"
+            className="w-8 h-8 -mt-1 -mr-1 rounded-lg flex items-center justify-center text-[#6b6b76] hover:bg-[#f3f0f8] hover:text-[#582c83] transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
