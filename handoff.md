@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `0e8333d5-33f6-4dc5-b720-4f274e06f4b6` (commit `2df1935`)
+- **Latest Deployed Version**: `b452cb09-03b1-4e16-a05e-58416ed20fd9` (commit `e93c058`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — ข้อความตัวอย่าง Telegram มีปุ่มเหมือนข้อความจริง (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — แก้บั๊กข้อความเปลี่ยนห้องจากผลรีวิว (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `b452cb09-03b1-4e16-a05e-58416ed20fd9` (commit `e93c058`), rollback `0e8333d5-33f6-4dc5-b720-4f274e06f4b6`
+- ค่าห้องเดิม → ใหม่แสดงทุกครั้ง (เดิมหายเมื่อราคาเท่ากันหรือเหตุผลเกิน 500 ตัวอักษร); ข้อความเปลี่ยนห้องไม่แสดงเบอร์ผู้ประสานงาน ผังห้อง อาหาร (รายการแก้ไขเหลือเฉพาะวันเวลาเดิม → ใหม่)
+- **ไฟล์**: `lib/booking-service.ts` (`RoomChange`), `lib/telegram-service.ts`, `tests/phase38-auto-approve-notices.test.ts`
+- **ตรวจ**: typecheck, lint, 363 unit, 15 e2e ผ่าน; production `/`, `/calendar`, `/report`, `/admin/login` 200, `/api/admin/telegram` ไม่ login 401
+- **คงค้าง (ไม่แก้)**: ข้อความ EDITED ที่ไม่เปลี่ยนห้องยังแสดงรายการแก้ไขเต็ม รวมเบอร์ที่เปลี่ยน (พฤติกรรมเดิม) และตัดที่ 500 ตัวอักษร; รอดูรอบ cron 30 ธ.ค. 05:00
+
+## ก่อนหน้า (24 ธันวาคม 2569) — ข้อความตัวอย่าง Telegram มีปุ่มเหมือนข้อความจริง (deploy แล้ว)
 - **Deploy**: Version `0e8333d5-33f6-4dc5-b720-4f274e06f4b6` (commit `2df1935`), rollback `d54ae88f-41f9-42e4-9888-a10c920f5520`
 - ตัวอย่างจองใหม่/เปลี่ยนห้องมีปุ่มปฏิทินและรายละเอียด, สรุปรายวันมีปุ่มปฏิทินวันนี้, สรุปรายเดือนไม่มีปุ่ม (ของจริงก็ไม่มี); ใบจองตัวอย่างไม่มีในระบบ ปุ่มรายละเอียดจึงเปิดไม่พบรายการ
 - **ไฟล์**: `lib/telegram-service.ts`, `tests/phase10-telegram.test.ts`
