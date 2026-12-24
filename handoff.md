@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `f29a92bb-dc47-4374-85bf-ea77d91a8079` (commit `8e29590`)
+- **Latest Deployed Version**: `429262cc-bd91-4c76-8583-e48dff88c873` (commit `23957fe`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — ช่องวิทยากรอยู่คู่กับช่องผู้จัดงาน (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — วิทยากรเป็นส่วนของผู้จัดงาน + ความจุห้องนับทุกคน (deploy แล้ว)
+
+- **Deploy**: Version `429262cc-bd91-4c76-8583-e48dff88c873` (commit `23957fe`), rollback `f29a92bb-dc47-4374-85bf-ea77d91a8079` ไม่มี migration (**rollback จะกลับไปนับวิทยากรอยู่ในผู้เข้าร่วม**)
+- **กติกาใหม่ (ผู้ใช้ยืนยัน แทนกติกาเดิมด้านล่าง)**: ผู้เข้าร่วม = คนทั่วไป; ผู้จัดงาน/เจ้าหน้าที่รวมวิทยากรแล้ว; รวม = ผู้เข้าร่วม + ผู้จัดงาน และต้องไม่เกินความจุห้อง (ผังโต๊ะเทียบยอดรวม เตือนอย่างเดียว); วิทยากรต้องไม่เกินผู้จัดงาน; ช่องจำนวนทั้ง 3 เริ่มต้นว่าง
+- **ไฟล์**: `app/book/page.tsx`, `app/components/AdminEditBookingModal.tsx`, `lib/booking-extras.ts`, `lib/booking-service.ts`, `lib/booking-store.ts`, tests 7 ไฟล์
+- **ตรวจ**: typecheck PASS, lint มีเฉพาะ warning, test 361/361, UI local หน้า 1 (ข้อความ error 3 กรณี, 375px) และหน้า 3 (ตัวเลือก 55/50/4/1), production หน้า 1 ช่องว่างและยอด 50 + 4 + 1 = 55
+- **ยังไม่ได้ตรวจ**: หน้าแก้ไขของผู้ดูแลบนจอ, E2E, ส่งอีเมล/LINE/Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — ช่องวิทยากรอยู่คู่กับช่องผู้จัดงาน (deploy แล้ว)
 
 - **Deploy**: Version `f29a92bb-dc47-4374-85bf-ea77d91a8079` (commit `8e29590`), rollback `ac33214d-af6c-4407-a73a-5c3df150949f` ไม่มี migration
 - **แก้**: หน้า 1 ช่องจำนวนผู้เข้าร่วมเต็มแถว ทำให้ "วิทยากร" กับ "เจ้าหน้าที่/ผู้จัดงาน" อยู่แถวเดียวกัน; ยังเป็นคนละกลุ่ม วิธีนับและราคาคงเดิม (ผู้ใช้ยืนยัน)
