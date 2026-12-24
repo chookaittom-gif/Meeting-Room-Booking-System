@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `3aec1aa5-e6b7-4915-852f-1aeb3a48e319` (commit `e8ac1fc`)
+- **Latest Deployed Version**: `629bc0d0-f4d4-421f-9b06-7288d7c36e3b` (commit `312187c`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,14 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — คำเตือนจำนวนชุดอาหารเกินจำนวนคน (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ข้อความขั้นตอนหน้าแรกตรงกับการอนุมัติทันที (deploy แล้ว)
+
+- **Deploy**: Version `629bc0d0-f4d4-421f-9b06-7288d7c36e3b` (commit `312187c`), rollback `3aec1aa5-e6b7-4915-852f-1aeb3a48e319` ไม่มี migration
+- **เปลี่ยน**: ขั้นที่ 3 หน้าแรก จาก "รอผู้ดูแลตรวจสอบและอนุมัติ" เป็น "ห้องว่าง อนุมัติทันที และส่งรายละเอียดทางอีเมล (กรณีมีค่าใช้จ่าย ติดต่อชำระกับเจ้าหน้าที่)"
+- **ไฟล์**: `app/page.tsx`
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 362/362, หน้าแรกบนเครื่อง PASS, production `/` 200 มีข้อความใหม่, `/api/admin/users` ไม่มี cookie 401
+
+## ✅ คำเตือนจำนวนชุดอาหารเกินจำนวนคน (24 ธันวาคม 2569, deploy แล้ว)
 
 - **Deploy**: Version `3aec1aa5-e6b7-4915-852f-1aeb3a48e319` (commit `e8ac1fc`), rollback `eccd0cf6-bb06-4cdf-8632-229c3c7a617f` ไม่มี migration
 - **เปลี่ยน**: หน้าจองและหน้าแก้ไขของผู้ดูแลเตือน (ไม่บล็อก) เมื่อจำนวนชุดมากกว่าคนของกลุ่มที่เลือก; นับเฉพาะรายการต่อคน (`lunch_set`, `buffet150`, `buffet200`, `boxed`, `tea1`, `tea2`) ไม่นับโต๊ะ/ซุ้ม/น้ำดื่ม
