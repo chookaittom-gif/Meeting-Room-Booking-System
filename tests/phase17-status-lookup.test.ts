@@ -4,7 +4,7 @@ import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './
 import { setTestDatabase } from '../lib/db';
 import { POST } from '../app/api/bookings/status-lookup/route';
 import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
-import { CreateBookingPayload } from '../lib/types';
+import { CreateBookingPayload, baseBookingCode } from '../lib/types';
 
 const t = new Date();
 t.setUTCDate(t.getUTCDate() + 1);
@@ -229,5 +229,13 @@ describe('Phase 17: public booking status lookup', () => {
     expect(verified.payment_status).toBe('verified');
     expect(verified.payment_note).toBe('รับเงินสดหน้าเคาน์เตอร์');
     expect(verified.payment_verified_at).toBe(1797500000);
+  });
+});
+
+describe('booking codes whose random part looks like a day suffix', () => {
+  it('keeps BK-202612-D234 whole and still strips a real -D2 suffix', () => {
+    expect(baseBookingCode('BK-202612-D234')).toBe('BK-202612-D234');
+    expect(baseBookingCode('BK-202612-D234-D2')).toBe('BK-202612-D234');
+    expect(baseBookingCode('BK-202612-ABCD-D2')).toBe('BK-202612-ABCD');
   });
 });

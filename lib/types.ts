@@ -484,7 +484,8 @@ export const MAX_BOOKING_DAYS = 30;
 
 /** Multi-day rows are stored as `${code}`, `${code}-D2`, ...; show the shared base code. */
 export function baseBookingCode(code: string): string {
-  return code.replace(/-D\d+$/, "");
+  // Only after the 4-character random part: that part can itself read like a day suffix (BK-202612-D234)
+  return code.replace(/^(BK-\d{6}-[A-Z0-9]{4})-D\d+$/i, "$1");
 }
 
 /** Allow post-login redirect only to `/admin` or `/admin?...` (blocks open redirects). */
