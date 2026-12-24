@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `fa075bdd-e988-4fcb-8145-713594f448f3` (commit `eb35b85`)
+- **Latest Deployed Version**: `4775f012-8b9c-4c78-afbf-2d11a7655dcc` (commit `6074c08`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,13 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — แจ้งการแก้ไขของวันนี้ เวลาอาหารว่าง และเวลาจัดเตรียม (deploy แล้ว, ปิดงาน)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — แอดมินแก้เวลาเสิร์ฟอาหารว่างได้ (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `4775f012-8b9c-4c78-afbf-2d11a7655dcc` (commit `6074c08`), rollback `fa075bdd-e988-4fcb-8145-713594f448f3`
+- หน้าแก้ไขใบจองมีช่องรอบเช้า/บ่าย (ใช้ทุกวันของใบจอง); แก้ของวันนี้หลัง 05:00 แจ้งกลุ่ม; คำเตือนตอนเลื่อนเวลาขึ้นเฉพาะเมื่อไม่ได้แก้เวลาเสิร์ฟ
+- **ไฟล์**: `AdminEditBookingModal.tsx`, `lib/booking-service.ts`, `lib/telegram-service.ts`, `tests/phase38-auto-approve-notices.test.ts`
+- **ตรวจ**: typecheck, lint, 365 unit, 15 e2e ผ่าน; แก้เวลาใน local ที่จอ 375px ได้; production `/`, `/calendar`, `/admin/login` 200, `PATCH` ไม่ login 401
+
+## ก่อนหน้า (24 ธันวาคม 2569) — แจ้งการแก้ไขของวันนี้ เวลาอาหารว่าง และเวลาจัดเตรียม (deploy แล้ว, ปิดงาน)
 - **Deploy**: Version `fa075bdd-e988-4fcb-8145-713594f448f3` (commit `eb35b85`), rollback `3b9437a6-5e5c-4458-ae89-9338c9baf056`
 - หลัง 05:00 ถ้าแก้จำนวนคน ผังห้อง อุปกรณ์ หรืออาหารของรายการอนุมัติ**วันนี้** จะแจ้งกลุ่มหัว "UPDATED" (ข้อยกเว้นของกติกาเดิม "แจ้งเฉพาะห้อง/วันเวลา")
 - ลบอาหารว่างแล้วล้างเวลาเสิร์ฟ; เลื่อนเวลาแล้วเตือนแอดมินให้ตรวจเวลาเสิร์ฟ; ข้อความเลื่อนวันบอกว่าเวลาจัดเตรียมเดิมถูกยกเลิก
