@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `4775f012-8b9c-4c78-afbf-2d11a7655dcc` (commit `6074c08`)
+- **Latest Deployed Version**: `7a57b79e-4295-485e-a6aa-be6579a8f943` (commit `b29563d`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,15 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — แก้ UI ตามผล audit และ logout (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `7a57b79e-4295-485e-a6aa-be6579a8f943` (commit `ecd5d34`, `fda3be1`, `b29563d`), rollback `4775f012-8b9c-4c78-afbf-2d11a7655dcc` (ไม่มี migration)
+- popup กักโฟกัสและล็อกสกรอลล์, ช่องกรอกผูก label, มือถือฟอนต์ 16px และเมนูมีข้อความกำกับ, สีตัวอักษรเข้มขึ้น, ชื่อแท็บแยกตามหน้า
+- หลังออกจากระบบ (และปุ่มเข้าสู่ระบบใหม่ตอนเซสชันหมดอายุ) โหลดหน้าใหม่ทั้งหน้า หัวเว็บจึงไม่ค้างสถานะ login
+- **ตรวจ**: typecheck, `npm run lint`, 365 unit, 15 e2e ผ่าน; local: session 28800 วินาที, logout แล้ว `/api/admin/me` 401
+- **Production smoke** (ไม่ login): `/`, `/book`, `/status`, `/stats`, `/admin/login` 200, `me` 401, logout ส่งคำสั่งลบ cookie
+- **ข้อจำกัดที่ทราบ**: token เป็น stateless ถ้าถูกคัดลอกไว้ก่อน logout ยังใช้ได้จนครบ 8 ชั่วโมง (เปลี่ยนรหัสผ่านจึงจะตัดได้)
+- **ยังไม่ได้ทำ**: ย้ายสีเป็น token, P3 บางข้อ, ทดสอบ iPhone จริง
 
 ## ✅ งานล่าสุด (24 ธันวาคม 2569) — Audit UI คอม/มือถือ (ตรวจอย่างเดียว ไม่แก้โค้ด)
 
