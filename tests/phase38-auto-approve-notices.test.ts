@@ -149,13 +149,16 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
 
       sent.length = 0;
       const token = await createSessionToken({ adminId: 'a2', username: 'admin2', displayName: 'ผู้ดูแล', role: 'admin' });
-      const edited = await editPATCH(
+      const edit = (change: object) => editPATCH(
         new NextRequest(`http://localhost/api/admin/bookings/${booking.id}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json', cookie: `admin_session=${token}` },
-          body: JSON.stringify({ ...body, items: undefined, room_id: 'floor2' }),
+          body: JSON.stringify({ ...body, items: undefined, ...change }),
         }),
         { params: Promise.resolve({ id: booking.id }) }
       );
+      expect((await edit({ coordinator_phone: '0899999999' })).status).toBe(200);
+      expect(to('api.telegram.org')).toHaveLength(0); // other edits stay silent
+      const edited = await edit({ room_id: 'floor2' });
       expect(edited.status).toBe(200);
       expect(to('api.telegram.org')).toHaveLength(1);
       expect(to('api.telegram.org')[0].body).toContain('ROOM CHANGED');

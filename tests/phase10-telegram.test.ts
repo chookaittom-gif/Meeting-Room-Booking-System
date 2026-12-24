@@ -327,45 +327,11 @@ describe('Phase 10: Telegram notification settings and messages', () => {
       { params: Promise.resolve({ id }) },
     );
 
-  it('10.14 a meeting type change sends old and new fees, the new total and the admin name, without contacts', async () => {
-    await save();
-    const id = await createId({ items: [{ item_code: 'lunch_set', quantity: 20 }] });
-    calls.length = 0;
-    expect((await setType(id, 'wedding')).status).toBe(200);
-    expect(tgSends()).toHaveLength(1);
-    const { text, reply_markup } = tgSends()[0].body;
-    expect(text).toContain('UPDATED · เปลี่ยนประเภทงาน');
-    expect(text).toContain('ค่าห้อง/วัน: ฿7,500 → ฿10,000');
-    expect(text).toContain('เงินมัดจำ: ฿7,500 → ฿10,000');
-    expect(text).toContain('ค่าบริการรวมใหม่: <b>฿13,000 (รวม VAT)</b>');
-    expect(text).toContain('ผู้ดำเนินการ: ไผทเทพ');
-    expect(text).not.toContain('สุดา');
-    expect(text.replace(/\D/g, '')).not.toContain('0891234567');
-    expect(reply_markup.inline_keyboard).toHaveLength(2);
-    expect(reply_markup.inline_keyboard[0][0].url).toMatch(/\/admin\?code=BK-/);
-    expect(reply_markup.inline_keyboard[1][0].url).toMatch(/\/calendar\?date=\d{4}-\d{2}-\d{2}&code=BK-/);
-
-    calls.length = 0; // refused change (same type) sends nothing
-    expect((await setType(id, 'wedding')).status).toBe(400);
-    expect(tgSends()).toHaveLength(0);
-  });
-
-  it('10.15 a Telegram outage never blocks a meeting type change', async () => {
+  it('10.14 a meeting type change stays silent in the group', async () => {
     await save();
     const id = await createId();
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
-    expect((await setType(id, 'wedding')).status).toBe(200);
-  });
-
-  it('10.16 a meeting type change uses overridden room fee catalog for old and new fees', async () => {
-    await save();
-    await saveRoomFeeOverrides(db, { floor2: { seminar: 18000, wedding: 24000 } });
-    const id = await createId({ items: [{ item_code: 'lunch_set', quantity: 20 }] });
     calls.length = 0;
     expect((await setType(id, 'wedding')).status).toBe(200);
-    expect(tgSends()).toHaveLength(1);
-    const { text } = tgSends()[0].body;
-    expect(text).toContain('ค่าห้อง/วัน: ฿9,000 → ฿12,000');
-    expect(text).toContain('เงินมัดจำ: ฿9,000 → ฿12,000');
+    expect(tgSends()).toHaveLength(0);
   });
 });
