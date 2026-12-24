@@ -196,4 +196,36 @@ describe('Phase 18: admin booking list pagination, date filter and CSV export', 
     expect((await list(`?search=${encodeURIComponent('%')}`)).total).toBe(0);
     expect((await list('?search=bk-')).total).toBe(1); // booking code, any letter case
   });
+
+  it('18.10 orders by date of use: upcoming nearest first, then past latest first', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    // created_at falls with insert order, so sorting by submission date would not give this list
+    const rows: [id: string, startDays: number, status: string, lead: string | null, days: number][] = [
+      ['past-old', -6, 'approved', null, 1],
+      ['past-new', -3, 'approved', null, 1],
+      ['far', 30, 'approved', null, 1],
+      ['cancelled', 7, 'cancelled', null, 1],
+      ['near', 3, 'approved', null, 1],
+      ['running', -1, 'approved', null, 2], // day 1 is over, day 2 is not
+      ['running-d2', 1, 'approved', 'running', 2],
+    ];
+    for (const [i, [id, startDays, status, lead, days]] of rows.entries()) {
+      const start = now + startDays * DAY;
+      await db
+        .prepare(
+          `INSERT INTO bookings (id, request_key, booking_code, room_id, activity_name, coordinator_name,
+             coordinator_phone, meeting_type, attendees_count, table_layout, starts_at, ends_at, status, created_at, updated_at,
+             booking_group_id, day_index, days_total)
+           VALUES (?, ?, ?, 'floor2', 'งาน', 'ผู้จอง', '0800000000', 'seminar', 10, 'classroom', ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(id, id, `CODE-${id}`, start, start + H, status, 2000 - i, 2000 - i, lead ?? (days > 1 ? id : null), lead ? 2 : 1, days)
+        .run();
+    }
+    const expected = ['running', 'near', 'cancelled', 'far', 'past-new', 'past-old'];
+    expect((await list()).bookings.map((b: any) => b.id)).toEqual(expected);
+
+    await seed(6); // older than every row above: they continue the past section onto page 2
+    const ids = [...(await list()).bookings, ...(await list('?page=2')).bookings].map((b: any) => b.id);
+    expect(ids).toEqual([...expected, ...[0, 1, 2, 3, 4, 5].map((i) => `approved-${i}`)]);
+  });
 });

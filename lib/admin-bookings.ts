@@ -143,10 +143,14 @@ export async function getAdminBookingsPage(db: D1Database, params: URLSearchPara
   const page = Math.min(Math.max(requested, 1), Math.max(Math.ceil(total / ADMIN_PAGE_SIZE), 1));
 
   const where = buildWhere(params, true);
+  // Date of use: unfinished bookings first (nearest first), then finished ones (latest first).
+  // A multi-day booking is finished only when its last day is.
+  const endsAt = "(CASE WHEN b.days_total > 1 THEN (SELECT MAX(u.ends_at) FROM bookings u WHERE u.id = b.id OR u.booking_group_id = b.id) ELSE b.ends_at END)";
+  const now = Math.floor(Date.now() / 1000);
   const bookings = await allRows(
     db,
-    `${SELECT_LEADS}${where.sql} ORDER BY b.created_at DESC, b.id DESC LIMIT ? OFFSET ?`,
-    [...where.bindings, ADMIN_PAGE_SIZE, (page - 1) * ADMIN_PAGE_SIZE]
+    `${SELECT_LEADS}${where.sql} ORDER BY ${endsAt} <= ?, CASE WHEN ${endsAt} <= ? THEN -${endsAt} ELSE b.starts_at END, b.id LIMIT ? OFFSET ?`,
+    [...where.bindings, now, now, ADMIN_PAGE_SIZE, (page - 1) * ADMIN_PAGE_SIZE]
   );
 
   if (bookings.length > 0) {
