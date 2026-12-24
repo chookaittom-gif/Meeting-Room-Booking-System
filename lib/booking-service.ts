@@ -1,5 +1,5 @@
-import { speakerCount } from './booking-extras';
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName, FOOD_GROUPS } from './types';
+import { speakerCount, foodGroupsOf, foodAudienceLabel } from './booking-extras';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName, FOOD_GROUPS, FoodAudience } from './types';
 import { formatThaiEpochDate, formatThaiEpochTime } from './date-utils';
 import { getEffectiveFoodCatalog } from './food-catalog';
 import { getEffectiveRoomFeeCatalog } from './room-fees';
@@ -303,10 +303,7 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
   }
 
   const audience = payload.extra_details?.food_audience;
-  const isGroup = (v: unknown) => (FOOD_GROUPS as readonly unknown[]).includes(v);
-  const isAudience = (v: unknown) =>
-    v === 'all' || isGroup(v) || (Array.isArray(v) && v.length > 0 && v.every(isGroup) && new Set(v).size === v.length);
-  if (audience && Object.values(audience).some((v) => v !== undefined && !isAudience(v))) {
+  if (audience && Object.values(audience).some((v) => v !== undefined && !isFoodAudience(v))) {
     throw new ValidationError('ข้อมูลกลุ่มผู้รับอาหารไม่ถูกต้อง');
   }
   const speakers = payload.extra_details?.speaker_count;
@@ -1042,6 +1039,14 @@ export interface UpdatePendingBookingPayload {
   vip_seats?: number;
   equipment_needed?: string;
   items?: { item_code: string; quantity: number }[];
+  /** Omitted = keep the stored value (both stay in extra_details). */
+  speaker_count?: number;
+  food_audience?: { lunch?: FoodAudience; snack?: FoodAudience };
+}
+
+function isFoodAudience(v: unknown): boolean {
+  const isGroup = (g: unknown) => (FOOD_GROUPS as readonly unknown[]).includes(g);
+  return v === 'all' || isGroup(v) || (Array.isArray(v) && v.length > 0 && v.every(isGroup) && new Set(v).size === v.length);
 }
 
 const MEETING_TYPE_SHORT: Record<MeetingType, string> = {
@@ -1138,7 +1143,19 @@ export async function updatePendingBooking(
   if (!isCount(payload.staff_count, 0, 1000)) {
     throw new ValidationError('จำนวนเจ้าหน้าที่ต้องเป็นจำนวนเต็ม 0 – 1,000');
   }
-  const seated = payload.attendees_count + speakerCount(lead);
+  if (payload.speaker_count !== undefined && !isCount(payload.speaker_count, 0, 1000)) {
+    throw new ValidationError('จำนวนวิทยากรต้องเป็นจำนวนเต็ม 0 – 1,000');
+  }
+  const newAudience = payload.food_audience;
+  if (
+    newAudience !== undefined &&
+    (!newAudience || typeof newAudience !== 'object' || Object.values(newAudience).some((v) => v !== undefined && !isFoodAudience(v)))
+  ) {
+    throw new ValidationError('ข้อมูลกลุ่มผู้รับอาหารไม่ถูกต้อง');
+  }
+  const speakersBefore = speakerCount(lead);
+  const speakersAfter = payload.speaker_count ?? speakersBefore;
+  const seated = payload.attendees_count + speakersAfter;
   if (seated > room.capacity_max) {
     throw new ValidationError(`จำนวนผู้เข้าร่วมและวิทยากร (${seated} คน) เกินความจุสูงสุดของห้อง (${room.capacity_max} คน)`);
   }
@@ -1180,6 +1197,9 @@ export async function updatePendingBooking(
   let updateExtraDetails = false;
   let dietCleared = false;
   let nextExtraDetails: string | null = null;
+  let checkedItems: { item_code: string; quantity: number }[] = [];
+  let audienceTrimmed = false;
+  const extraChanges: string[] = [];
   if (updateItems) {
     const rawItems = payload.items;
     if (!Array.isArray(rawItems) || rawItems.length > 50) {
@@ -1210,31 +1230,58 @@ export async function updatePendingBooking(
     if (snackSetCodes.size > 1) {
       throw new ValidationError('สามารถเลือกชุดอาหารว่างได้เพียง 1 แบบต่อวันเท่านั้น (สามารถสั่งเครื่องดื่มเสริมเพิ่มได้)');
     }
-    // Keep extra_details.diet consistent with updated lunch headcount
-    if (lead.extra_details) {
-      let parsedExtra: Record<string, any> | null = null;
-      try {
-        const v = JSON.parse(lead.extra_details);
-        if (v && typeof v === 'object' && !Array.isArray(v)) parsedExtra = v;
-      } catch {
-        parsedExtra = null;
-      }
-      const diet = parsedExtra?.diet;
+    checkedItems = cleanItems;
+    const priced = calculateTotalPrice(cleanItems, foodCatalog);
+    foodTotal = priced.total;
+    detailedItems = priced.detailedItems;
+  }
+
+  // extra_details: apply the speaker / meal group edit, then drop what a changed item list no longer serves.
+  // Unreadable JSON is left alone.
+  let extra: Record<string, any> | null = {};
+  if (lead.extra_details) {
+    try {
+      const v = JSON.parse(lead.extra_details);
+      extra = v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+    } catch {
+      extra = null;
+    }
+  }
+  if (extra) {
+    if (speakersAfter !== speakersBefore) {
+      if (speakersAfter > 0) extra.speaker_count = speakersAfter;
+      else delete extra.speaker_count;
+      updateExtraDetails = true;
+      extraChanges.push(`วิทยากร: ${speakersBefore} → ${speakersAfter}`);
+    }
+    for (const [meal, name] of [['lunch', 'อาหารกลางวัน'], ['snack', 'อาหารว่าง']] as const) {
+      const next = newAudience?.[meal];
+      const stored: FoodAudience | undefined = extra.food_audience?.[meal];
+      // No stored choice means everyone, so saving an older booking is not a change
+      if (next === undefined || foodGroupsOf(next).join() === foodGroupsOf(stored).join()) continue;
+      extra.food_audience = { ...extra.food_audience, [meal]: next };
+      updateExtraDetails = true;
+      extraChanges.push(`ผู้รับ${name}: ${foodAudienceLabel(stored)} → ${foodAudienceLabel(next)}`);
+    }
+    if (updateItems) {
       // Drop the audience of a meal that was removed, so messages do not announce it
-      const audience = parsedExtra?.food_audience;
+      const audience = extra.food_audience;
       if (audience) {
-        const served = new Set(cleanItems.map((it) => foodCatalog[it.item_code].category));
+        const served = new Set(checkedItems.map((it) => foodCatalog[it.item_code].category));
         for (const meal of ['lunch', 'snack'] as const) {
           if (audience[meal] && !served.has(meal)) {
             delete audience[meal];
             updateExtraDetails = true;
+            audienceTrimmed = true;
           }
         }
-        if (!audience.lunch && !audience.snack) delete parsedExtra!.food_audience;
+        if (!audience.lunch && !audience.snack) delete extra.food_audience;
       }
+      // Keep extra_details.diet consistent with updated lunch headcount
+      const diet = extra.diet;
       if (diet && typeof diet === 'object') {
         const dietTotal = (diet.halal || 0) + (diet.vegetarian || 0) + (diet.jay || 0) + (diet.allergy || 0);
-        const lunchHeadcount = cleanItems.reduce(
+        const lunchHeadcount = checkedItems.reduce(
           (sum, it) => sum + lunchHeadcountForItem(it.item_code, it.quantity),
           0
         );
@@ -1242,16 +1289,13 @@ export async function updatePendingBooking(
           throw new ValidationError(`จำนวนอาหารพิเศษและแพ้อาหารรวม (${dietTotal} คน) ต้องไม่เกินจำนวนอาหารกลางวันที่สั่ง (${lunchHeadcount} คน)`);
         }
         if (lunchHeadcount === 0) {
-          delete parsedExtra!.diet;
+          delete extra.diet;
           updateExtraDetails = true;
           dietCleared = true;
         }
       }
-      if (updateExtraDetails) nextExtraDetails = Object.keys(parsedExtra!).length > 0 ? JSON.stringify(parsedExtra) : null;
     }
-    const priced = calculateTotalPrice(cleanItems, foodCatalog);
-    foodTotal = priced.total;
-    detailedItems = priced.detailedItems;
+    if (updateExtraDetails) nextExtraDetails = Object.keys(extra).length > 0 ? JSON.stringify(extra) : null;
   }
 
   const rateTier = resolveRoomRateTier(duration);
@@ -1324,7 +1368,8 @@ export async function updatePendingBooking(
     changes.push(`ค่าอาหาร/วัน: ${(lead.total_price_thb ?? 0).toLocaleString('en-US')} → ${foodTotal.toLocaleString('en-US')} บาท`);
   }
   if (dietCleared) changes.push('ล้างข้อมูลอาหารพิเศษ (ไม่มีอาหารกลางวัน)');
-  else if (updateExtraDetails) changes.push('ปรับผู้รับอาหารตามรายการใหม่');
+  else if (audienceTrimmed) changes.push('ปรับผู้รับอาหารตามรายการใหม่');
+  changes.push(...extraChanges);
   if ((lead.room_fee_thb ?? 0) !== roomFee || (lead.deposit_thb ?? 0) !== deposit) {
     changes.push(
       `ค่าห้อง/วัน: ${(lead.room_fee_thb ?? 0).toLocaleString('en-US')} → ${roomFee.toLocaleString('en-US')} บาท (มัดจำ ${deposit.toLocaleString('en-US')} บาท)`

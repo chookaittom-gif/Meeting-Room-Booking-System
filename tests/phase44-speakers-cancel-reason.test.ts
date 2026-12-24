@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
-import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
+import { createBookingAtomic, updateBookingStatus, updatePendingBooking } from '../lib/booking-service';
 import { formatFoodAudience, peopleTotal } from '../lib/booking-extras';
 import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
 import { CreateBookingPayload, FoodAudience, getRoomCapacity } from '../lib/types';
@@ -65,5 +65,47 @@ describe('Phase 44: speakers, multi-group food audience, required cancel reason'
     expect(res.status).toBe(400);
     const row = await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(booking.id).first<{ status: string }>();
     expect(row!.status).toBe('pending');
+  });
+
+  it('lets an admin edit speakers and meal groups without touching any day\'s items', async () => {
+    const menu = [[{ item_code: 'boxed', quantity: 8 }], [{ item_code: 'tea1', quantity: 5 }]];
+    const { booking } = await createBookingAtomic(db, payload({ days: 2, items: menu[0], items_by_day: menu }));
+    const rows = async () => (await db.prepare(
+      'SELECT b.extra_details, b.total_price_thb, i.item_code, i.quantity FROM bookings b JOIN booking_items i ON i.booking_id = b.id ORDER BY b.day_index'
+    ).all<{ extra_details: string | null; total_price_thb: number; item_code: string; quantity: number }>()).results!;
+    const lastReason = async () => (await db.prepare(
+      'SELECT reason FROM booking_status_history WHERE booking_id = ? ORDER BY rowid DESC LIMIT 1'
+    ).bind(booking.id).first<{ reason: string }>())!.reason;
+    const edit = (over: Record<string, unknown> = {}) => {
+      const { request_key, items, days, items_by_day, ...base } = payload();
+      return updatePendingBooking(db, booking.id, { ...base, ...over }, 'admin', { allowApproved: true });
+    };
+    const before = await rows();
+
+    // Older booking with no extra_details: "all" is not a change, speakers and a narrower group are
+    await edit({ speaker_count: 3, food_audience: { lunch: ['organizers', 'speakers'], snack: 'all' } });
+    let after = await rows();
+    for (const r of after) {
+      expect(JSON.parse(r.extra_details!)).toEqual({ speaker_count: 3, food_audience: { lunch: ['organizers', 'speakers'] } });
+    }
+    expect(after.map(({ extra_details, ...r }) => r)).toEqual(before.map(({ extra_details, ...r }) => r));
+    expect(await lastReason()).toContain('วิทยากร: 0 → 3');
+    expect(await lastReason()).toContain('ผู้รับอาหารกลางวัน: ทั้งหมด → ผู้จัดงาน + วิทยากร');
+    expect(await lastReason()).not.toContain('ตามรายการใหม่');
+
+    // Omitted fields keep what is stored
+    await edit();
+    expect((await rows())[0].extra_details).toBe(after[0].extra_details);
+
+    // Capacity follows the new speaker count, and zero removes the field
+    const capacity = getRoomCapacity('floor7');
+    await expect(edit({ attendees_count: capacity - 2 })).rejects.toThrow('เกินความจุ');
+    await edit({ attendees_count: capacity, speaker_count: 0, food_audience: { lunch: 'all' } });
+    after = await rows();
+    expect(JSON.parse(after[0].extra_details!)).toEqual({ food_audience: { lunch: 'all' } });
+    await expect(edit({ attendees_count: capacity, speaker_count: 1 })).rejects.toThrow('เกินความจุ');
+
+    await expect(edit({ speaker_count: -1 })).rejects.toThrow('จำนวนวิทยากร');
+    await expect(edit({ food_audience: { lunch: ['vip'] } })).rejects.toThrow('กลุ่มผู้รับอาหาร');
   });
 });

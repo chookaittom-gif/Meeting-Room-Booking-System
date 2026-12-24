@@ -15,7 +15,12 @@ import {
   getRoomCapacity,
   isMeetingTypeAllowedForRoom,
   resolveRoomRateTier,
+  FOOD_GROUPS,
+  FOOD_AUDIENCE_LABELS,
+  type FoodAudience,
+  type FoodGroup,
 } from "@/lib/types";
+import { foodGroupsOf, parseExtraDetails, speakerCount, toFoodAudience } from "@/lib/booking-extras";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 
@@ -93,6 +98,10 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
   const [coordinatorLineId, setCoordinatorLineId] = useState<string>(booking.coordinator_line_id || "");
   const [attendeesCount, setAttendeesCount] = useState<string>(String(booking.attendees_count ?? 1));
   const [staffCount, setStaffCount] = useState<string>(String(booking.staff_count ?? 0));
+  const [speakersCount, setSpeakersCount] = useState<string>(String(speakerCount(booking)));
+  const storedAudience = parseExtraDetails(booking.extra_details)?.food_audience;
+  // null = the admin has not touched that meal's groups
+  const [pickedGroups, setPickedGroups] = useState<Record<"lunch" | "snack", FoodGroup[] | null>>({ lunch: null, snack: null });
   const [tableLayout, setTableLayout] = useState<TableLayout>(booking.table_layout || "theater");
   const [vvipSeats, setVvipSeats] = useState<string>(String(booking.vvip_seats ?? 0));
   const [vipSeats, setVipSeats] = useState<string>(String(booking.vip_seats ?? 0));
@@ -182,6 +191,26 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
     };
   }, [items, foodCatalog, roomFeeCatalog, roomId, meetingType, dateStr, startTime, endTime, daysTotal, booking.starts_at, booking.ends_at]);
 
+  const groupCount: Record<FoodGroup, number> = {
+    participants: Math.floor(Number(attendeesCount) || 0),
+    organizers: Math.floor(Number(staffCount) || 0),
+    speakers: Math.floor(Number(speakersCount) || 0),
+  };
+  const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
+  const presenceChanged =
+    (groupCount.participants > 0) !== ((booking.attendees_count ?? 0) > 0) ||
+    (groupCount.organizers > 0) !== ((booking.staff_count ?? 0) > 0) ||
+    (groupCount.speakers > 0) !== (speakerCount(booking) > 0);
+  const audienceOf = (meal: "lunch" | "snack"): FoodAudience =>
+    toFoodAudience(pickedGroups[meal] ?? foodGroupsOf(storedAudience?.[meal]), presentGroups);
+  // Untouched items may differ per day, so look at every day's menu until they are edited
+  const servedItems: { item_code: string }[] = itemsDirty
+    ? items
+    : [...items, ...((booking.day_menus ?? []) as { items: { item_code: string }[] }[]).flatMap((m) => m.items)];
+  const servedMeals = (["lunch", "snack"] as const).filter((meal) =>
+    servedItems.some((it) => foodCatalog[it.item_code]?.category === meal)
+  );
+
   const handleAddItem = () => {
     const qty = Math.floor(Number(newItemQty));
     if (!newItemCode || !Number.isFinite(qty) || qty <= 0) return;
@@ -249,6 +278,10 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       vip_seats: Math.floor(Number(vipSeats) || 0),
       equipment_needed,
       ...(parsedItems !== undefined ? { items: parsedItems } : {}),
+      ...(groupCount.speakers !== speakerCount(booking) ? { speaker_count: groupCount.speakers } : {}),
+      food_audience: Object.fromEntries(
+        servedMeals.filter((meal) => pickedGroups[meal] || presenceChanged).map((meal) => [meal, audienceOf(meal)])
+      ),
     };
 
     setIsSaving(true);
@@ -492,7 +525,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
           {/* Section 3: Capacity & Layout */}
           <fieldset className="p-4 rounded-2xl border border-[#e6e2ea] bg-white space-y-3">
             <legend className="px-2 text-xs font-bold text-[#582c83]">ผู้เข้าร่วม ผังห้อง และอุปกรณ์</legend>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div className="space-y-1">
                 <label htmlFor="edit-attendees" className="block text-xs font-bold text-[#1e1e24]">
                   ผู้เข้าร่วม (สูงสุด {roomCapacity})
@@ -521,6 +554,18 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
               <div className="space-y-1">
+                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร</label>
+                <input
+                  id="edit-speakers"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={speakersCount}
+                  onChange={(e) => setSpeakersCount(e.target.value)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#e4e2ea] text-sm focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+                />
+              </div>
+              <div className="space-y-1">
                 <label htmlFor="edit-vvip" className="block text-xs font-bold text-[#1e1e24]">ที่นั่ง VVIP</label>
                 <input
                   id="edit-vvip"
@@ -545,6 +590,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
             </div>
+            <p className="text-xs text-[#595963]">ความจุห้องนับผู้เข้าร่วมรวมวิทยากร (ไม่เกิน {roomCapacity} คน)</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor="edit-layout" className="block text-xs font-bold text-[#1e1e24]">รูปแบบผังโต๊ะ</label>
@@ -644,6 +690,46 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                   );
                 })}
               </div>
+            )}
+
+            {servedMeals.map((meal) => {
+              const value = audienceOf(meal);
+              const picked = value === "all" ? presentGroups : foodGroupsOf(value);
+              const total = picked.reduce((sum, g) => sum + groupCount[g], 0);
+              return (
+                <fieldset key={meal} className="space-y-1.5">
+                  <legend className="text-xs font-bold text-[#582c83]">
+                    จัด{meal === "lunch" ? "อาหารกลางวัน" : "อาหารว่าง"}ให้ใคร ({total.toLocaleString()} คน)
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {FOOD_GROUPS.map((g) => {
+                      const checked = picked.includes(g);
+                      return (
+                        <label
+                          key={g}
+                          className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border text-xs sm:text-sm font-semibold ${
+                            checked ? "border-[#582c83] bg-[#f5f0fa]" : "border-[#e6e2ea] bg-white"
+                          } ${groupCount[g] < 1 ? "opacity-50" : "cursor-pointer"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={groupCount[g] < 1}
+                            onChange={() => {
+                              const next = checked ? picked.filter((x) => x !== g) : [...picked, g];
+                              if (next.length > 0) setPickedGroups((prev) => ({ ...prev, [meal]: next })); // at least one group stays
+                            }}
+                          />
+                          {FOOD_AUDIENCE_LABELS[g]} ({groupCount[g].toLocaleString()} คน)
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              );
+            })}
+            {servedMeals.length > 0 && (
+              <p className="text-xs text-[#595963]">เปลี่ยนกลุ่มหรือจำนวนคนแล้ว จำนวนชุดอาหารไม่ปรับอัตโนมัติ กรุณาแก้ในรายการด้านบน</p>
             )}
 
             <div className="flex flex-wrap sm:flex-nowrap items-end gap-2 pt-2 border-t border-[#e6e2ea]">

@@ -118,6 +118,13 @@ export function foodAudienceLabel(audience: FoodAudience | null | undefined): st
   return groups.length === 1 ? FOOD_AUDIENCE_LABELS[groups[0]] : groups.map((g) => GROUP_NAMES[g]).join(" + ");
 }
 
+/** Stored form of a picked set: "all", one group, or a list. Empty groups drop out; nothing left means everyone. */
+export function toFoodAudience(groups: FoodGroup[], present: FoodGroup[]): FoodAudience {
+  const picked = present.filter((g) => groups.includes(g));
+  if (picked.length === 0 || picked.length === present.length) return "all";
+  return picked.length === 1 ? picked[0] : picked;
+}
+
 export function speakerCount(b: ExtraSource): number {
   const n = Number(parseExtraDetails(b.extra_details)?.speaker_count);
   return Number.isInteger(n) && n > 0 ? n : 0;

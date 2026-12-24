@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
 import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
-import { formatLunchDietBreakdown, foodGroupsOf, foodAudienceLabel } from "@/lib/booking-extras";
+import { formatLunchDietBreakdown, foodGroupsOf, toFoodAudience, foodAudienceLabel } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { getBangkokTodayStr, isValidDateStr } from "@/lib/calendar-rooms";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
@@ -345,12 +345,7 @@ function BookingWizardContent() {
     speakers,
   };
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
-  // Stored form: "all", one group, or a list. Empty groups drop out; nothing left means everyone.
-  const toAudience = (groups: FoodGroup[]): FoodAudience => {
-    const picked = presentGroups.filter((g) => groups.includes(g));
-    if (picked.length === 0 || picked.length === presentGroups.length) return "all";
-    return picked.length === 1 ? picked[0] : picked;
-  };
+  const toAudience = (groups: FoodGroup[]) => toFoodAudience(groups, presentGroups);
   // Wi-Fi is opt-in: only what the booker typed (not every event uses it).
   const effectiveWifiAccounts = Math.max(0, Math.floor(Number(formData.equipment_quantities?.wifi ?? 0)));
   const lunchAudience = toAudience(foodGroupsOf(formData.lunch_audience));
