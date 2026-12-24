@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `629bc0d0-f4d4-421f-9b06-7288d7c36e3b` (commit `312187c`)
+- **Latest Deployed Version**: `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54` (commit `afdb7ec`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,12 +17,12 @@
 
 ---
 
-## ⏳ งานล่าสุด (24 ธันวาคม 2569) — รายการคำขอแอดมินเรียงตามวันใช้ห้อง (commit แล้ว ยังไม่ deploy)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — รายการคำขอแอดมินเรียงตามวันใช้ห้อง (deploy แล้ว)
 
-- **Commit**: `afdb7ec` ไม่มี migration; production ยังเป็น Version `629bc0d0-f4d4-421f-9b06-7288d7c36e3b` (ใช้เป็น rollback หลัง deploy)
+- **Deploy**: Version `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54` (commit `afdb7ec`), rollback `629bc0d0-f4d4-421f-9b06-7288d7c36e3b` ไม่มี migration
 - **เปลี่ยน**: งานที่ยังไม่จบอยู่บนสุด (ใกล้ถึงก่อน) แล้วตามด้วยงานที่จบแล้ว (เพิ่งจบก่อน); งานหลายวันนับจบเมื่อวันสุดท้ายจบ; รายการยกเลิกเรียงปนตามวัน; CSV และปฏิทินคงเดิม
 - **ไฟล์**: `lib/admin-bookings.ts`, `tests/phase18-admin-list-export.test.ts`
-- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 363/363, หน้าเว็บบนเครื่อง NOT RUN, deploy/smoke NOT RUN
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 363/363, production `/` และ `/admin` 200, `/api/admin/bookings` ไม่มี cookie 401, query ลำดับใหม่บน D1 จริง (อ่านอย่างเดียว) ถูกต้อง; หน้าแอดมินที่ล็อกอินแล้ว NOT RUN
 
 ## ✅ ก่อนหน้า (24 ธันวาคม 2569) — ข้อความขั้นตอนหน้าแรกตรงกับการอนุมัติทันที (deploy แล้ว)
 
@@ -1700,7 +1700,7 @@
   - `pathaithep`: ไผทเทพ ตุทานนท์ (Role: `admin`)
   - `nathlada`: นาถลดา ศรียะพันธ์ (Role: `admin`)
 - **Session Duration**: 8 ชั่วโมง (ตรวจจับอัตโนมัติในเบื้องหลัง พร้อมกล่องแจ้งเตือนและส่งกลับหน้า Login)
-- **Latest Deployed Version**: `fcd8c6f0-220e-4131-a746-60cdf19909ae` (Commit: `0126b21`)
+- **Latest Deployed Version**: `2b8c9aa6-5771-453e-9c9e-ba96b1ce6e54` (commit `afdb7ec`)
 
 ---
 
