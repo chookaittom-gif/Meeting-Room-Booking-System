@@ -492,10 +492,17 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
   const nowSec = Math.floor(Date.now() / 1000);
   const todayStart = Math.floor((nowSec + 7 * 3600) / 86400) * 86400 - 7 * 3600;
   const rows = buildMockupDailySummaryRows(todayStart, await getEffectiveRoomFeeCatalog(db));
-  const samples: [string, string][] = [
-    ["จองใหม่", approvedText(booking)],
-    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id } })],
-    ...buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows).map((m): [string, string] => ["สรุปรายวัน", m]),
+  // Same keyboards as the real notices: booking buttons, and the day's calendar under the last summary part.
+  const bookingButtons = approvedKeyboard(booking.booking_code, epochToBangkokDateStr(booking.starts_at));
+  const daily = buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows);
+  const samples: [string, string, object?][] = [
+    ["จองใหม่", approvedText(booking), bookingButtons],
+    ["เปลี่ยนห้อง", editedText(booking, { byAdmin, summary: "ข้อมูลตัวอย่าง", roomChange: { from: "floor2", to: booking.room_id } }), bookingButtons],
+    ...daily.map((m, i): [string, string, object?] => [
+      "สรุปรายวัน",
+      m,
+      i === daily.length - 1 ? approvedKeyboard(undefined, epochToBangkokDateStr(todayStart)) : undefined,
+    ]),
     [
       "สรุปรายเดือน",
       monthlyText(reportCurrentMonth(new Date()), new Date(), {
@@ -507,9 +514,9 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
       }),
     ],
   ];
-  for (const [label, body] of samples) {
+  for (const [label, body, reply_markup] of samples) {
     const text = fitTelegramLimit(`🧪 <b>[ทดสอบ] ข้อความตัวอย่าง</b> ส่งโดย ${esc(byAdmin)}\n${body}`);
-    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text });
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text, reply_markup });
     if (!sent.ok) return { success: false, error: `ส่งตัวอย่าง "${label}" ไม่สำเร็จ: ${sent.error}` };
   }
   return { success: true };
