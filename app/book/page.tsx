@@ -337,8 +337,8 @@ function BookingWizardContent() {
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
   const speakers = Math.max(0, Math.floor(Number(formData.speaker_count) || 0));
-  const seatedPeople = Number(formData.attendees_count) || 0; // speakers included; counted against room capacity
-  const totalPeople = seatedPeople + (Number(formData.staff_count) || 0);
+  const seatedPeople = Number(formData.attendees_count) || 0; // general attendees only
+  const totalPeople = seatedPeople + (Number(formData.staff_count) || 0); // counted against room capacity
   const groupCount = groupCounts(seatedPeople, Number(formData.staff_count) || 0, speakers);
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
   const toAudience = (groups: FoodGroup[]) => toFoodAudience(groups, presentGroups);
@@ -536,7 +536,7 @@ function BookingWizardContent() {
         <div className="flex flex-wrap gap-2">
           {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setAudience(kind, "all"))}
           {FOOD_GROUPS.filter((g) => g !== "speakers" || speakers > 0).map((g) =>
-            chip(g, FOOD_AUDIENCE_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
+            chip(g, g === "organizers" && speakers > 0 ? "ผู้จัดงาน/เจ้าหน้าที่ (ไม่รวมวิทยากร)" : FOOD_AUDIENCE_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
               const next = picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g];
               if (next.length > 0) setAudience(kind, toAudience(next)); // at least one group stays
             })
@@ -661,12 +661,12 @@ function BookingWizardContent() {
         setErrorMsg("จำนวนผู้เข้าร่วมต้องมากกว่า 0 คน");
         return false;
       }
-      if (seatedPeople > maxCapacity) {
-        setErrorMsg(`จำนวนผู้เข้าร่วม (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+      if (totalPeople > maxCapacity) {
+        setErrorMsg(`จำนวนคนรวม (${totalPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
       }
-      if (speakers > seatedPeople) {
-        setErrorMsg("จำนวนวิทยากรต้องไม่เกินจำนวนผู้เข้าร่วม (รวมวิทยากรแล้ว)");
+      if (speakers > (Number(formData.staff_count) || 0)) {
+        setErrorMsg("จำนวนวิทยากรต้องไม่เกินจำนวนผู้จัดงาน/เจ้าหน้าที่ (รวมวิทยากรแล้ว)");
         return false;
       }
       if (!formData.booking_date) {
@@ -727,8 +727,8 @@ function BookingWizardContent() {
     }
 
     if (step === 2) {
-      if (seatedPeople > maxCapacity) {
-        setErrorMsg(`จำนวนผู้เข้าร่วม (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+      if (totalPeople > maxCapacity) {
+        setErrorMsg(`จำนวนคนรวม (${totalPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
       }
     }
@@ -1444,7 +1444,7 @@ function BookingWizardContent() {
                   </div>
               </div>
 
-              {/* Full width so speakers and organizers share the next row */}
+              {/* Full width so organizers and speakers share the next row */}
               <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   จำนวนผู้เข้าร่วม (คน) <span className="text-red-500">*</span>
@@ -1453,47 +1453,53 @@ function BookingWizardContent() {
                   type="number"
                   min={1}
                   max={maxCapacity}
-                  value={formData.attendees_count}
+                  value={formData.attendees_count || ""}
+                  placeholder="เช่น 50"
                   onChange={(e) => changeCounts({ attendees_count: Number(e.target.value) })}
                   aria-required="true"
                   aria-describedby="attendees-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="attendees-hint" className="text-xs text-[#595963]">รวมวิทยากรแล้ว ใช้เทียบความจุห้อง (ไม่เกิน {maxCapacity} คน)</p>
+                <p id="attendees-hint" className="text-xs text-[#595963]">ไม่รวมผู้จัดงาน เจ้าหน้าที่ และวิทยากร</p>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="speaker-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนวิทยากร (คน)</label>
+                <label htmlFor="staff-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนผู้จัดงาน/เจ้าหน้าที่ (คน)</label>
+                <input
+                  id="staff-count"
+                  type="number"
+                  min={0}
+                  value={formData.staff_count || ""}
+                  placeholder="เช่น 5"
+                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) })}
+                  aria-describedby="staff-hint"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                />
+                <p id="staff-hint" className="text-xs text-[#595963]">รวมวิทยากรแล้ว นับรวมในความจุห้อง (รวมทุกคนไม่เกิน {maxCapacity} คน)</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="speaker-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">ในจำนวนนี้เป็นวิทยากร (คน)</label>
                 <input
                   id="speaker-count"
                   type="number"
                   min={0}
                   max={1000}
-                  value={formData.speaker_count ?? 0}
+                  value={formData.speaker_count || ""}
+                  placeholder="ไม่มีให้เว้นว่าง"
                   onChange={(e) => changeCounts({ speaker_count: Number(e.target.value) })}
                   aria-describedby="speaker-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="speaker-hint" className="text-xs text-[#595963]">เป็นส่วนหนึ่งของจำนวนผู้เข้าร่วม ไม่บวกเพิ่ม</p>
+                <p id="speaker-hint" className="text-xs text-[#595963]">เป็นส่วนหนึ่งของผู้จัดงาน ไม่บวกเพิ่ม</p>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนเจ้าหน้าที่/ผู้จัดงาน (คน)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={formData.staff_count}
-                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) })}
-                  aria-describedby="staff-hint"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                />
-                <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)</p>
-              </div>
-
-              <p role="status" className="sm:col-span-2 rounded-xl bg-[#f5f0fa] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#582c83]">
-                ผู้เข้าร่วมทั่วไป {groupCount.participants.toLocaleString()}
-                {speakers > 0 && ` + วิทยากร ${groupCount.speakers.toLocaleString()}`} + ผู้จัดงาน {groupCount.organizers.toLocaleString()} = รวม {totalPeople.toLocaleString()} คน
-              </p>
+              {seatedPeople > 0 && (
+                <p role="status" className="sm:col-span-2 rounded-xl bg-[#f5f0fa] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#582c83]">
+                  ผู้เข้าร่วม {groupCount.participants.toLocaleString()} + ผู้จัดงาน {groupCount.organizers.toLocaleString()}
+                  {groupCount.speakers > 0 && ` + วิทยากร ${groupCount.speakers.toLocaleString()}`} = รวม {totalPeople.toLocaleString()} คน
+                </p>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
@@ -1743,7 +1749,7 @@ function BookingWizardContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {TABLE_LAYOUT_CATALOG.filter((item) => !fixedLayout || item.id === fixedLayout).map((item) => {
                   const cap = getLayoutCapacity(formData.room_id, item.id);
-                  const overCap = cap !== undefined && seatedPeople > cap;
+                  const overCap = cap !== undefined && totalPeople > cap;
                   const selected = formData.table_layout === item.id;
                   return (
                     <label
@@ -1820,12 +1826,12 @@ function BookingWizardContent() {
               </div>
               {(() => {
                 const selectedCap = getLayoutCapacity(formData.room_id, formData.table_layout);
-                if (selectedCap === undefined || seatedPeople <= selectedCap) return null;
+                if (selectedCap === undefined || totalPeople <= selectedCap) return null;
                 return (
                   <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
                     <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      หมายเหตุ: จำนวนผู้เข้าร่วม ({seatedPeople} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
+                      หมายเหตุ: จำนวนคนรวม ({totalPeople} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
                     </span>
                   </div>
                 );

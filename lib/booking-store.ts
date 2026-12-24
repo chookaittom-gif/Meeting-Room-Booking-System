@@ -131,8 +131,9 @@ export function getDefaultFormData(): BookingFormData {
     online_platform_other: "",
     online_url: "",
     meeting_type: "seminar",
-    attendees_count: 50,
-    staff_count: 5,
+    // 0 = blank field: the booker types the real head counts
+    attendees_count: 0,
+    staff_count: 0,
     speaker_count: 0,
     room_id: "floor7",
     booking_date: tomorrowStr,

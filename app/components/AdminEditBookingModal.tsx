@@ -194,6 +194,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
 
   const attendees = Math.floor(Number(attendeesCount) || 0);
   const speakers = Math.floor(Number(speakersCount) || 0);
+  const totalPeople = attendees + Math.floor(Number(staffCount) || 0);
   const groupCount = groupCounts(attendees, Math.floor(Number(staffCount) || 0), speakers);
   const countsBefore = groupCounts(booking.attendees_count ?? 0, booking.staff_count ?? 0, speakerCount(booking));
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
@@ -526,7 +527,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div className="space-y-1">
                 <label htmlFor="edit-attendees" className="block text-xs font-bold text-[#1e1e24]">
-                  ผู้เข้าร่วม (สูงสุด {roomCapacity})
+                  ผู้เข้าร่วม
                 </label>
                 <input
                   id="edit-attendees"
@@ -540,7 +541,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="edit-staff" className="block text-xs font-bold text-[#1e1e24]">เจ้าหน้าที่</label>
+                <label htmlFor="edit-staff" className="block text-xs font-bold text-[#1e1e24]">ผู้จัดงาน/เจ้าหน้าที่</label>
                 <input
                   id="edit-staff"
                   type="number"
@@ -552,7 +553,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร (อยู่ในผู้เข้าร่วม)</label>
+                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร (อยู่ในผู้จัดงาน)</label>
                 <input
                   id="edit-speakers"
                   type="number"
@@ -588,11 +589,11 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
             </div>
-            <p className="text-xs text-[#595963]">จำนวนผู้เข้าร่วมรวมวิทยากรแล้ว (ความจุห้องไม่เกิน {roomCapacity} คน)</p>
-            {layoutCap !== undefined && attendees > layoutCap && (
+            <p className="text-xs text-[#595963]">ผู้จัดงาน/เจ้าหน้าที่รวมวิทยากรแล้ว (ผู้เข้าร่วม + ผู้จัดงาน ไม่เกิน {roomCapacity} คน)</p>
+            {layoutCap !== undefined && totalPeople > layoutCap && (
               <p role="status" className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
-                <span>ผู้เข้าร่วม {attendees} คน เกินความจุแนะนำของผังนี้ ({layoutCap} คน) ยังบันทึกได้</span>
+                <span>จำนวนคนรวม {totalPeople} คน เกินความจุแนะนำของผังนี้ ({layoutCap} คน) ยังบันทึกได้</span>
               </p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -724,7 +725,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                               if (next.length > 0) setPickedGroups((prev) => ({ ...prev, [meal]: next })); // at least one group stays
                             }}
                           />
-                          {FOOD_AUDIENCE_LABELS[g]} ({groupCount[g].toLocaleString()} คน)
+                          {g === "organizers" && groupCount.speakers > 0 ? "ผู้จัดงาน/เจ้าหน้าที่ (ไม่รวมวิทยากร)" : FOOD_AUDIENCE_LABELS[g]} ({groupCount[g].toLocaleString()} คน)
                         </label>
                       );
                     })}

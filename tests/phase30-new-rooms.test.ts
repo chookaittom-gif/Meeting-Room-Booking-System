@@ -27,7 +27,7 @@ describe('Phase 30: Boardroom-only rooms', () => {
     coordinator_email: 'coord@example.com',
     organization_name: 'หน่วยงาน', accept_terms: true,
     meeting_type: 'seminar',
-    attendees_count: 20,
+    attendees_count: 18,
     staff_count: 2,
     table_layout: 'boardroom',
     vvip_seats: 0,

@@ -173,8 +173,8 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       expect(created.status).toBeLessThan(300);
       for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
         const text = sent.filter((c) => c.url.includes(host)).map((c) => c.body).join();
-        expect(text, host).toContain('อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (7 คน)');
-        expect(text, host).toContain('รวม 55 คน (ผู้เข้าร่วมทั่วไป 48 + วิทยากร 2 + ผู้จัดงาน 5)');
+        expect(text, host).toContain('อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (5 คน)');
+        expect(text, host).toContain('รวม 55 คน (ผู้เข้าร่วม 50 + ผู้จัดงาน 3 + วิทยากร 2)');
       }
 
       // The morning summary reads its own query: groups by name, headcounts left to the set numbers.
@@ -210,7 +210,7 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       };
       const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
       expect(created.status).toBeLessThan(300);
-      const groups = 'อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (7 คน)';
+      const groups = 'อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (5 คน)';
       for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
         expect(sent.filter((c) => c.url.includes(host)).map((c) => c.body).join(), host).toContain(groups);
       }

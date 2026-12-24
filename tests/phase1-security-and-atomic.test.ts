@@ -258,7 +258,7 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     expect(res7.booking.room_id).toBe('floor7');
   });
 
-  it('4.6 should enforce capacity validation excluding staff count', async () => {
+  it('4.6 should enforce capacity validation including staff count', async () => {
     // Floor 2 max capacity is 300
     // Case 1: 301 attendees -> throws ValidationError
     const invalidPayload = makeValidPayload({
@@ -268,15 +268,18 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
     });
     await expect(createBookingAtomic(db, invalidPayload)).rejects.toThrow(ValidationError);
 
-    // Case 2: 300 attendees + 30 staff -> SUCCEEDS (staff excluded from capacity check)
+    // Case 2: 270 attendees + 31 staff -> over capacity; 270 + 30 = 300 succeeds
+    await expect(
+      createBookingAtomic(db, makeValidPayload({ request_key: 'staff-over-req', room_id: 'floor2', attendees_count: 270, staff_count: 31 }))
+    ).rejects.toThrow(ValidationError);
     const validWithStaff = makeValidPayload({
       request_key: 'staff-ok-req',
       room_id: 'floor2',
-      attendees_count: 300,
+      attendees_count: 270,
       staff_count: 30,
     });
     const result = await createBookingAtomic(db, validWithStaff);
-    expect(result.booking.attendees_count).toBe(300);
+    expect(result.booking.attendees_count).toBe(270);
     expect(result.booking.staff_count).toBe(30);
   });
 
@@ -300,12 +303,12 @@ describe('Phase 1: Database Migration, Security, and Atomic Concurrency Tests', 
         request_key: 'hybridLearning-max-cap',
         room_id: 'hybridLearning',
         table_layout: 'boardroom',
-        attendees_count: 40,
+        attendees_count: 30,
         staff_count: 10,
       })
     );
     expect(ok.booking.room_id).toBe('hybridLearning');
-    expect(ok.booking.attendees_count).toBe(40);
+    expect(ok.booking.attendees_count).toBe(30);
   });
 
   it('4.7 should allow early/late same-day bookings without 06:00 – 19:00 cutoff, and reject crossing midnight', async () => {

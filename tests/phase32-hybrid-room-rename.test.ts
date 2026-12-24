@@ -67,11 +67,11 @@ describe('Phase 32: Hybrid Learning Room rename and OWL activity room', () => {
     expect(row?.room_id).toBe('hybridLearning');
   });
 
-  it('accepts up to 100 attendees in owlActivity, rejects 101, and rolls back to 40', async () => {
-    const { booking } = await createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 100, table_layout: 'theater' }));
+  it('accepts up to 100 people in owlActivity, rejects 101, and rolls back to 40', async () => {
+    const { booking } = await createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 98, table_layout: 'theater' }));
     expect(booking.room_id).toBe('owlActivity');
     await expect(
-      createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 101, table_layout: 'theater' }))
+      createBookingAtomic(db, payload({ room_id: 'owlActivity', attendees_count: 99, table_layout: 'theater' }))
     ).rejects.toThrow('เกินความจุสูงสุดของห้อง (100 คน)');
     await db.exec(readSql('migrations', 'rollback', '0024_rollback_update_owl_activity_capacity_100.sql'));
     let row = await db.prepare("SELECT capacity_max FROM rooms WHERE id = 'owlActivity'").first<{ capacity_max: number }>();

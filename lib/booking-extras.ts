@@ -130,20 +130,20 @@ export function speakerCount(b: ExtraSource): number {
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
-/** Speakers are part of the attendee count, so the three groups add up to attendees + staff. */
+/** Speakers are part of the staff (organizer) count, so the three groups add up to attendees + staff. */
 export function groupCounts(attendees: number, staff: number, speakers: number): Record<FoodGroup, number> {
-  const s = Math.min(Math.max(0, speakers), Math.max(0, attendees));
-  return { participants: Math.max(0, attendees - s), organizers: staff, speakers: s };
+  const s = Math.min(Math.max(0, speakers), Math.max(0, staff));
+  return { participants: attendees, organizers: Math.max(0, staff - s), speakers: s };
 }
 
-/** Everyone in the room: attendees (speakers included) + staff. */
+/** Everyone in the room: attendees + staff (speakers included). Capped by room capacity. */
 export function peopleTotal(b: ExtraSource): number {
   return (b.attendees_count ?? 0) + (b.staff_count ?? 0);
 }
 
 export function peopleBreakdown(b: ExtraSource): string {
-  const speakers = speakerCount(b);
-  return `ผู้เข้าร่วมทั่วไป ${groupCounts(b.attendees_count ?? 0, 0, speakers).participants}${speakers ? ` + วิทยากร ${speakers}` : ""} + ผู้จัดงาน ${b.staff_count ?? 0}`;
+  const g = groupCounts(b.attendees_count ?? 0, b.staff_count ?? 0, speakerCount(b));
+  return `ผู้เข้าร่วม ${g.participants} + ผู้จัดงาน ${g.organizers}${g.speakers ? ` + วิทยากร ${g.speakers}` : ""}`;
 }
 
 /** Same headcount wording in email, LINE and Telegram. */

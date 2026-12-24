@@ -182,9 +182,9 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารประถมศึกษา ชั้น 7 และห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 เท่านั้น');
   }
 
-  // Capacity rule: attendees (speakers included) against roomCapacity (staff excluded)
-  if (payload.attendees_count > roomCapacity) {
-    throw new ValidationError(`จำนวนผู้เข้าร่วม (${payload.attendees_count} คน) เกินความจุสูงสุดของห้อง (${roomCapacity} คน)`);
+  // Capacity rule: everyone (attendees + staff, speakers inside staff) against roomCapacity
+  if (payload.attendees_count + payload.staff_count > roomCapacity) {
+    throw new ValidationError(`จำนวนคนรวม (${payload.attendees_count + payload.staff_count} คน) เกินความจุสูงสุดของห้อง (${roomCapacity} คน)`);
   }
 
   // Duration: min 2 hours (7200 seconds)
@@ -309,8 +309,8 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
   if (speakers !== undefined && !isCount(speakers, 0, 1000)) {
     throw new ValidationError('จำนวนวิทยากรต้องเป็นจำนวนเต็ม 0 – 1,000');
   }
-  if (Number(speakers ?? 0) > payload.attendees_count) {
-    throw new ValidationError('จำนวนวิทยากรต้องไม่เกินจำนวนผู้เข้าร่วม (รวมวิทยากรแล้ว)');
+  if (Number(speakers ?? 0) > payload.staff_count) {
+    throw new ValidationError('จำนวนวิทยากรต้องไม่เกินจำนวนผู้จัดงาน/เจ้าหน้าที่ (รวมวิทยากรแล้ว)');
   }
 
   const diet = payload.extra_details?.diet;
@@ -1158,11 +1158,11 @@ export async function updatePendingBooking(
   }
   const speakersBefore = speakerCount(lead);
   const speakersAfter = payload.speaker_count ?? speakersBefore;
-  if (speakersAfter > payload.attendees_count) {
-    throw new ValidationError('จำนวนวิทยากรต้องไม่เกินจำนวนผู้เข้าร่วม (รวมวิทยากรแล้ว)');
+  if (speakersAfter > payload.staff_count) {
+    throw new ValidationError('จำนวนวิทยากรต้องไม่เกินจำนวนผู้จัดงาน/เจ้าหน้าที่ (รวมวิทยากรแล้ว)');
   }
-  if (payload.attendees_count > room.capacity_max) {
-    throw new ValidationError(`จำนวนผู้เข้าร่วม (${payload.attendees_count} คน) เกินความจุสูงสุดของห้อง (${room.capacity_max} คน)`);
+  if (payload.attendees_count + payload.staff_count > room.capacity_max) {
+    throw new ValidationError(`จำนวนคนรวม (${payload.attendees_count + payload.staff_count} คน) เกินความจุสูงสุดของห้อง (${room.capacity_max} คน)`);
   }
   const vvipSeats = payload.vvip_seats ?? 0;
   const vipSeats = payload.vip_seats ?? 0;

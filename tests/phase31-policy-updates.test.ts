@@ -601,10 +601,10 @@ describe('Phase 31: 7 policy & feature updates', () => {
   it('31.5 Items 5 & 7: > 5 consecutive days allowed and updated 5 room capacities enforced', async () => {
     const { booking: tenDays } = await createBookingAtomic(
       db,
-      payload({ room_id: 'floor7', days: 10, attendees_count: 500 })
+      payload({ room_id: 'floor7', days: 10, attendees_count: 498 })
     );
     expect(tenDays.days_total).toBe(10);
-    expect(tenDays.attendees_count).toBe(500);
+    expect(tenDays.attendees_count).toBe(498);
 
     // Verify new capacities in catalog and D1
     expect(ROOM_CATALOG.hybridLearning.capacity).toBe(40);
@@ -614,13 +614,13 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(ROOM_CATALOG.floor7.capacity).toBe(500);
 
     await expect(
-      createBookingAtomic(db, payload({ room_id: 'teak', table_layout: 'boardroom', attendees_count: 21, starts_at: tomorrowNine + 15 * DAY, ends_at: tomorrowNine + 15 * DAY + 3 * H }))
+      createBookingAtomic(db, payload({ room_id: 'teak', table_layout: 'boardroom', attendees_count: 19, starts_at: tomorrowNine + 15 * DAY, ends_at: tomorrowNine + 15 * DAY + 3 * H }))
     ).rejects.toThrow(ValidationError);
 
     const { booking: teakOk } = await createBookingAtomic(
       db,
-      payload({ room_id: 'teak', table_layout: 'boardroom', attendees_count: 20, starts_at: tomorrowNine + 15 * DAY, ends_at: tomorrowNine + 15 * DAY + 3 * H })
+      payload({ room_id: 'teak', table_layout: 'boardroom', attendees_count: 18, starts_at: tomorrowNine + 15 * DAY, ends_at: tomorrowNine + 15 * DAY + 3 * H })
     );
-    expect(teakOk.attendees_count).toBe(20);
+    expect(teakOk.attendees_count).toBe(18);
   });
 });
