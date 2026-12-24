@@ -22,8 +22,8 @@
 - **Deploy**: Version `f29a92bb-dc47-4374-85bf-ea77d91a8079` (commit `8e29590`), rollback `ac33214d-af6c-4407-a73a-5c3df150949f` ไม่มี migration
 - **แก้**: หน้า 1 ช่องจำนวนผู้เข้าร่วมเต็มแถว ทำให้ "วิทยากร" กับ "เจ้าหน้าที่/ผู้จัดงาน" อยู่แถวเดียวกัน; ยังเป็นคนละกลุ่ม วิธีนับและราคาคงเดิม (ผู้ใช้ยืนยัน)
 - **ตัดสินใจ**: สรุปประจำวันใน Telegram บรรทัด "จัดอาหารให้" ไม่ใส่จำนวนคนตามเดิม
-- **ไฟล์**: `app/book/page.tsx`, `tests/phase38-auto-approve-notices.test.ts` (ตรวจอีเมล/LINE/Telegram อนุมัติ + สรุปประจำวัน สองมื้อคนละกลุ่ม)
-- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 360/360, UI local หน้า 1 ที่ 1024px และ 375px, production `/` และ `/book` ตอบ 200
+- **ไฟล์**: `app/book/page.tsx`, `tests/phase38-auto-approve-notices.test.ts` (ตรวจอีเมล/LINE/Telegram อนุมัติ, ข้อความรออนุมัติ LINE/Telegram, สรุปประจำวัน, จองหลายวันแยกเมนู)
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 361/361, UI local หน้า 1 ที่ 1024px และ 375px, production `/` และ `/book` ตอบ 200
 - **NOT RUN**: ส่งอีเมล/LINE/Telegram จริง (ผู้ใช้ตกลงให้ตรวจด้วย test)
 
 ---

@@ -1,13 +1,13 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { isMonthlyReportDay } from '../lib/report-pdf';
-import { sendLineTestPing } from '../lib/line-service';
+import { sendLineTestPing, attachGroupMenus, buildLinePendingFlexMessage } from '../lib/line-service';
 import { saveRoomFeeOverrides } from '../lib/room-fees';
 import { sendSampleEmails } from '../lib/email-samples';
 import { TERMS_VERSION } from '../lib/terms';
@@ -183,6 +183,43 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       const daily = sent.map((c) => c.body).join();
       expect(daily).toContain('จัดอาหารให้: อาหารกลางวัน: เฉพาะวิทยากร, อาหารว่าง: ผู้จัดงาน + วิทยากร');
       expect(daily).toContain('รวม 55 คน');
+    } finally {
+      for (const k of Object.keys(env)) delete process.env[k];
+    }
+  });
+
+  it('multi-day per-day menus: meal groups show even when day 1 has no food, pending cards too', async () => {
+    const env = { TELEGRAM_ENCRYPTION_KEY: KEY, LINE_CHANNEL_ACCESS_TOKEN: 'line-token', LINE_GROUP_ID: 'group-1',
+      GAS_BRIDGE_URL: 'https://script.google.com/macros/s/fake/exec', GAS_BRIDGE_SECRET: 'gas-secret' };
+    Object.assign(process.env, env);
+    try {
+      const db = createMemoryD1Database();
+      applyAllMigrations(db);
+      setTestDatabase(db);
+      await saveTelegramConfig(db, '123456789:' + 'A'.repeat(35), '-1001234567890', 'bot', KEY);
+      const sent: { url: string; body: string }[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        sent.push({ url: String(url), body: String(init?.body) });
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 });
+      }));
+      const body = {
+        ...payload(), organization_name: 'หน่วยงานทดสอบ', coordinator_email: 'a@example.com', accept_terms: true, terms_version: TERMS_VERSION,
+        attendees_count: 50, staff_count: 5, days: 2,
+        items_by_day: [[], [{ item_code: 'boxed', quantity: 2 }, { item_code: 'tea1', quantity: 7 }]],
+        extra_details: { speaker_count: 2, food_audience: { lunch: 'speakers', snack: ['organizers', 'speakers'] } },
+      };
+      const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
+      expect(created.status).toBeLessThan(300);
+      const groups = 'อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (7 คน)';
+      for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
+        expect(sent.filter((c) => c.url.includes(host)).map((c) => c.body).join(), host).toContain(groups);
+      }
+
+      // The API response is trimmed (no phone), so build the pending messages from the stored row.
+      const booking = (await db.prepare('SELECT * FROM bookings WHERE day_index = 1').first<any>())!;
+      await attachGroupMenus(db, booking);
+      expect(pendingText(booking)).toContain(groups);
+      expect(JSON.stringify(buildLinePendingFlexMessage(booking))).toContain(groups);
     } finally {
       for (const k of Object.keys(env)) delete process.env[k];
     }
