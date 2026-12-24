@@ -22,7 +22,7 @@ import {
   type FoodAudience,
   type FoodGroup,
 } from "@/lib/types";
-import { foodGroupsOf, groupCounts, parseExtraDetails, speakerCount, toFoodAudience } from "@/lib/booking-extras";
+import { foodGroupsOf, groupCounts, isOverOrdered, parseExtraDetails, speakerCount, toFoodAudience } from "@/lib/booking-extras";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 
@@ -733,6 +733,11 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                       );
                     })}
                   </div>
+                  {total > 0 && isOverOrdered(meal, items.map((it) => [it.item_code, Number(it.quantity) || 0]), total) && (
+                    <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-900">
+                      จำนวนชุดมากกว่าคนที่จัดให้ ({total.toLocaleString()} คน) หากสั่งเผื่อ บันทึกได้
+                    </p>
+                  )}
                 </fieldset>
               );
             })}

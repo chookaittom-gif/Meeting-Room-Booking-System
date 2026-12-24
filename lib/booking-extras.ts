@@ -126,6 +126,17 @@ export function toFoodAudience(groups: FoodGroup[], present: FoodGroup[]): FoodA
   return picked.length === 1 ? picked[0] : picked;
 }
 
+// Per-person orders only: a table, booth or shared tea service is not one set per head.
+const PER_PERSON_CODES = {
+  lunch: ["lunch_set", "buffet150", "buffet200", "boxed"],
+  snack: ["tea1", "tea2"],
+};
+
+/** True when a set quantity is above the people it is for. Warning only: ordering spares is allowed. */
+export function isOverOrdered(meal: "lunch" | "snack", items: [string, number][], people: number): boolean {
+  return items.some(([code, qty]) => PER_PERSON_CODES[meal].includes(code) && qty > people);
+}
+
 export function speakerCount(b: ExtraSource): number {
   const n = Number(parseExtraDetails(b.extra_details)?.speaker_count);
   return Number.isInteger(n) && n > 0 ? n : 0;

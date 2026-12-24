@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
 import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
-import { formatLunchDietBreakdown, foodGroupsOf, groupCounts, peopleBreakdown, toFoodAudience, foodAudienceLabel } from "@/lib/booking-extras";
+import { isOverOrdered, formatLunchDietBreakdown, foodGroupsOf, groupCounts, peopleBreakdown, toFoodAudience, foodAudienceLabel } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { getBangkokTodayStr, isValidDateStr } from "@/lib/calendar-rooms";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
@@ -532,6 +532,8 @@ function BookingWizardContent() {
         {label} ({count.toLocaleString()} คน)
       </label>
     );
+    const people = picked.reduce((t, g) => t + groupCount[g], 0) || totalPeople;
+    const ordered = (perDayStore ? formData.day_menus : [sharedMenu]).flatMap((m) => Object.entries(kind === "lunch" ? m.lunch_items : m.snack_items));
     return (
       <fieldset className="space-y-1.5">
         <legend className="text-xs font-bold text-[#582c83]">จัดให้ใคร (เลือกได้หลายกลุ่ม)</legend>
@@ -548,6 +550,11 @@ function BookingWizardContent() {
           <button type="button" onClick={goToSpeakerField} className="min-h-[44px] text-xs sm:text-sm font-semibold text-[#582c83] underline">
             มีวิทยากร? กรอกจำนวนวิทยากรที่หน้า 1
           </button>
+        )}
+        {people > 0 && isOverOrdered(kind, ordered, people) && (
+          <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-900">
+            จำนวนชุดมากกว่าคนที่จัดให้ ({people.toLocaleString()} คน) หากสั่งเผื่อ ไปต่อได้
+          </p>
         )}
       </fieldset>
     );

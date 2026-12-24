@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic, updateBookingStatus, updatePendingBooking } from '../lib/booking-service';
-import { formatFoodAudience, peopleTotal, headcountText } from '../lib/booking-extras';
+import { isOverOrdered, formatFoodAudience, peopleTotal, headcountText } from '../lib/booking-extras';
 import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
 import { CreateBookingPayload, FoodAudience, getRoomCapacity } from '../lib/types';
 
@@ -40,6 +40,12 @@ describe('Phase 44: speakers, multi-group food audience, required cancel reason'
     expect(formatFoodAudience(extras(['participants', 'organizers']))).toBe('อาหารกลางวัน: ผู้เข้าร่วมทั่วไป + ผู้จัดงาน (ไม่รวมวิทยากร) (52 คน)');
     expect(peopleTotal(extras('all'))).toBe(55);
     expect(formatFoodAudience(extras('participants'))).toBe('อาหารกลางวัน: เฉพาะผู้เข้าร่วมทั่วไป (50 คน)');
+  });
+
+  it('flags per-person quantities above the people served, and ignores tables', () => {
+    expect(isOverOrdered('lunch', [['boxed', 61]], 60)).toBe(true);
+    expect(isOverOrdered('lunch', [['boxed', 60], ['chinese_table', 99]], 60)).toBe(false);
+    expect(isOverOrdered('snack', [['boxed', 99], ['tea1', 11]], 10)).toBe(true);
   });
 
   it('stores speakers and the group list, and keeps speakers inside the organizer count', async () => {
