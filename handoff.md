@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `fce1d169-4792-4a7c-9940-7b1bcc6b6994` (commit `a7d8bda`)
+- **Latest Deployed Version**: `ac33214d-af6c-4407-a73a-5c3df150949f` (commit `d583305`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — วิทยากรอยู่ในจำนวนผู้เข้าร่วม + แก้รหัสจองถูกตัดท้าย (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — สรุปยอดคนหน้า 1 + ข้อความยอดคนตรงกันทุกช่องทาง (deploy แล้ว)
+
+- **Deploy**: Version `ac33214d-af6c-4407-a73a-5c3df150949f` (commits `131b894`, `d583305`), rollback `fce1d169-4792-4a7c-9940-7b1bcc6b6994` ไม่มี migration
+- **แก้**: ช่องวิทยากรอยู่ต่อจากผู้เข้าร่วม + บรรทัดสรุปยอดหน้า 1; ชื่อกลุ่มเป็น "ผู้เข้าร่วมทั่วไป"; อีเมล/LINE/Telegram ใช้ `headcountText` (`จำนวนคน: รวม N คน (ผู้เข้าร่วมทั่วไป … + วิทยากร … + ผู้จัดงาน …)`); หน้าเว็บใช้คำ "ผู้จัดงาน" แทน "เจ้าหน้าที่" ในยอดแยกกลุ่ม; วิธีนับและราคาคงเดิม
+- **ไฟล์**: `app/book/page.tsx`, `lib/booking-extras.ts`, `lib/types.ts`, `lib/email-service.ts`, `lib/line-service.ts`, `lib/telegram-service.ts`, `tests/phase44-speakers-cancel-reason.test.ts`
+- **ตรวจ**: typecheck PASS, lint มีเฉพาะ warning, test 360/360, E2E 15/15 (หลังแก้หน้าฟอร์ม ก่อนแก้ข้อความแจ้งเตือน), UI local หน้า 1/3 ที่ 375px, production 200 และ bundle หน้า /book มีข้อความใหม่
+- **ยังไม่ได้ตรวจ**: ส่งอีเมล/LINE/Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — วิทยากรอยู่ในจำนวนผู้เข้าร่วม + แก้รหัสจองถูกตัดท้าย (deploy แล้ว)
 
 - **Deploy**: Version `fce1d169-4792-4a7c-9940-7b1bcc6b6994` (commits `d1bb253`, `a7d8bda`), rollback `419b5e0d-21e0-46ab-9220-9b95f7636277` ไม่มี migration (**rollback จะกลับไปนับวิทยากรแบบบวกเพิ่ม**)
 - **กติกาใหม่ (ผู้ใช้ยืนยัน)**: รวม = ผู้เข้าร่วม + เจ้าหน้าที่; ผู้เข้าร่วมในรายการกลุ่ม = จำนวนที่กรอก − วิทยากร; ความจุห้อง/ผังเทียบกับจำนวนที่กรอก; วิทยากรต้องไม่เกินผู้เข้าร่วม; กรอกที่หน้า 1 ที่เดียว (หน้า 3/4 มีลิงก์เมื่อเป็น 0) แทนช่องที่เพิ่มในรอบก่อน
