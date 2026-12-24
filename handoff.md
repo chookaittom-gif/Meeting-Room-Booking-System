@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `429262cc-bd91-4c76-8583-e48dff88c873` (commit `23957fe`)
+- **Latest Deployed Version**: `300d5c02-8cda-4134-ae24-33b7c083676f` (commit `b10cec1`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,18 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — วิทยากรเป็นส่วนของผู้จัดงาน + ความจุห้องนับทุกคน (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — บรรทัดสรุประบุ "ผู้จัดงาน (ไม่รวมวิทยากร)" (deploy แล้ว)
+
+- **Deploy**: Version `300d5c02-8cda-4134-ae24-33b7c083676f` (commit `b10cec1`), rollback `429262cc-bd91-4c76-8583-e48dff88c873` ไม่มี migration
+- **เปลี่ยน**: เมื่อมีวิทยากร บรรทัดสรุปและข้อความจำนวนคน (หน้าจอง หน้าแอดมิน อีเมล/LINE/Telegram) เขียน `ผู้จัดงาน (ไม่รวมวิทยากร) 3`; หน้า 1 ใช้ `peopleBreakdown` ร่วมกับที่อื่นแล้ว
+- **ไฟล์**: `lib/booking-extras.ts`, `app/book/page.tsx`, tests phase38, phase44
+- **ตรวจ**: typecheck PASS, lint PASS, test 361/361, production หน้า 1 แสดง 50 + 3 + 2 = 55 (ไม่ได้ส่งคำขอจอง); E2E 15/15 รันก่อนแก้ครั้งนี้ด้วย Edge (`channel: msedge` เพราะไม่มีเบราว์เซอร์ของ Playwright)
+- **สังเกต**: หลัง deploy ครั้งแรกที่เปิด chunk 2 ไฟล์ตอบ 404 ชั่วคราว โหลดใหม่หลังจากนั้นปกติ
+- **ยังไม่ได้ตรวจ**: หน้าแก้ไขของผู้ดูแลบนจอ, ส่งอีเมล/LINE/Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — วิทยากรเป็นส่วนของผู้จัดงาน + ความจุห้องนับทุกคน (deploy แล้ว)
 
 - **Deploy**: Version `429262cc-bd91-4c76-8583-e48dff88c873` (commit `23957fe`), rollback `f29a92bb-dc47-4374-85bf-ea77d91a8079` ไม่มี migration (**rollback จะกลับไปนับวิทยากรอยู่ในผู้เข้าร่วม**)
 - **กติกาใหม่ (ผู้ใช้ยืนยัน แทนกติกาเดิมด้านล่าง)**: ผู้เข้าร่วม = คนทั่วไป; ผู้จัดงาน/เจ้าหน้าที่รวมวิทยากรแล้ว; รวม = ผู้เข้าร่วม + ผู้จัดงาน และต้องไม่เกินความจุห้อง (ผังโต๊ะเทียบยอดรวม เตือนอย่างเดียว); วิทยากรต้องไม่เกินผู้จัดงาน; ช่องจำนวนทั้ง 3 เริ่มต้นว่าง
