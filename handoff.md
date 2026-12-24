@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `300d5c02-8cda-4134-ae24-33b7c083676f` (commit `b10cec1`)
+- **Latest Deployed Version**: `d56a2d1f-84b2-472d-946d-2c2446f14581` (commit `c82a1eb`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — บรรทัดสรุประบุ "ผู้จัดงาน (ไม่รวมวิทยากร)" (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — บรรทัดจัดอาหารระบุ "ผู้จัดงาน (ไม่รวมวิทยากร)" (deploy แล้ว)
+
+- **Deploy**: Version `d56a2d1f-84b2-472d-946d-2c2446f14581` (commit `c82a1eb`), rollback `300d5c02-8cda-4134-ae24-33b7c083676f` ไม่มี migration
+- **เปลี่ยน**: เมื่อมีวิทยากรและเลือกจัดอาหารให้ผู้จัดงานโดยไม่รวมวิทยากร บรรทัด "จัดอาหารให้" (LINE/Telegram/อีเมล, รายละเอียดใบจอง, สรุปหน้า 5) เติม `(ไม่รวมวิทยากร)`; ประวัติการแก้ไขคงคำเดิม
+- **ไฟล์**: `lib/booking-extras.ts`, `app/book/page.tsx`, `tests/phase44-speakers-cancel-reason.test.ts`
+- **ตรวจ**: typecheck PASS, lint PASS, test 361/361, production `/book` 200 และ script ทุกไฟล์ 200
+- **ยังไม่ได้ตรวจ**: สรุปหน้า 5 บนจอ, ส่งอีเมล/LINE/Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — บรรทัดสรุประบุ "ผู้จัดงาน (ไม่รวมวิทยากร)" (deploy แล้ว)
 
 - **Deploy**: Version `300d5c02-8cda-4134-ae24-33b7c083676f` (commit `b10cec1`), rollback `429262cc-bd91-4c76-8583-e48dff88c873` ไม่มี migration
 - **เปลี่ยน**: เมื่อมีวิทยากร บรรทัดสรุปและข้อความจำนวนคน (หน้าจอง หน้าแอดมิน อีเมล/LINE/Telegram) เขียน `ผู้จัดงาน (ไม่รวมวิทยากร) 3`; หน้า 1 ใช้ `peopleBreakdown` ร่วมกับที่อื่นแล้ว
