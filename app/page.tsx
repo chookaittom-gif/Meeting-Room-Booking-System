@@ -339,7 +339,7 @@ export default function HomePage() {
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-4 h-4 rounded-full bg-[#582c83]/10 text-[#582c83] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
-                    <span>รอผู้ดูแลตรวจสอบและอนุมัติผ่านระบบ</span>
+                    <span>ห้องว่าง อนุมัติทันที และส่งรายละเอียดทางอีเมล (กรณีมีค่าใช้จ่าย ติดต่อชำระกับเจ้าหน้าที่)</span>
                   </div>
                 </div>
               </div>
