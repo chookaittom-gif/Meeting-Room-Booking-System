@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `bfde7649-ff20-4376-8d2f-b777211fd7b1` (commit `b05b403`)
+- **Latest Deployed Version**: `71f417dd-d6d6-4bc2-93e7-a376517ca353` (commit `6cee566`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,17 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — ผู้รับอาหารหลายกลุ่ม + วิทยากร, บังคับเหตุผลยกเลิก, ถ้อยคำเรทห้อง (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — แอดมินแก้จำนวนวิทยากรและกลุ่มรับอาหารได้ (deploy แล้ว)
+
+- **Deploy**: Version `71f417dd-d6d6-4bc2-93e7-a376517ca353` (commit `6cee566`), rollback `bfde7649-ff20-4376-8d2f-b777211fd7b1` ไม่มี migration
+- หน้า "แก้ไขข้อมูล": เพิ่มช่องวิทยากร (นับรวมความจุห้อง) และตัวเลือกกลุ่มรับอาหารต่อมื้อ บันทึกใน `extra_details` พร้อมประวัติก่อน → หลัง; จำนวนชุดอาหารและราคาไม่ปรับอัตโนมัติ
+- **ไฟล์**: `app/components/AdminEditBookingModal.tsx`, `lib/booking-service.ts`, `lib/booking-extras.ts`, `app/book/page.tsx` (ย้าย helper), `tests/phase44-speakers-cancel-reason.test.ts`
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 358/358 PASS, UI local desktop + 375px บันทึกและเปิดซ้ำค่าคงอยู่ (ลบใบทดสอบแล้ว); production smoke 5 หน้า = 200, PATCH แอดมินไม่ล็อกอิน = 401
+- **ยังไม่ได้ตรวจบน production**: การบันทึกแก้ไขใบจองจริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — ผู้รับอาหารหลายกลุ่ม + วิทยากร, บังคับเหตุผลยกเลิก, ถ้อยคำเรทห้อง (deploy แล้ว)
 
 - **Deploy**: Version `bfde7649-ff20-4376-8d2f-b777211fd7b1` (commit `d638aa0`, `b05b403`; test clock `56aad56`), rollback `bd4a5f88-6d4a-4f59-b3dd-f836d463cfb0` — ย้อนได้โดยไม่กระทบข้อมูล (โค้ดเก่าจะไม่แสดงบรรทัดผู้รับของใบที่เลือกหลายกลุ่ม) ไม่มี migration
 - หน้า 3/4: "จัดให้ใคร" เลือกหลายกลุ่มได้ เพิ่ม "เฉพาะวิทยากร"; ช่อง "จำนวนวิทยากร" เก็บใน `extra_details.speaker_count` นับรวมยอดคนและความจุห้อง แสดงในหน้าสรุป/รายละเอียด, LINE, Telegram, อีเมล
@@ -26,7 +36,7 @@
 - **ไฟล์**: `app/book/page.tsx`, `app/components/` (`AlertDialog`, `BookerCancel`, `BookingDetailModal`, `BookingTypeDropdown`), `app/status/page.tsx`, `app/admin/page.tsx`, `app/api/bookings/self-cancel/route.ts`, `lib/` (`types`, `booking-extras`, `booking-service`, `booking-store`, `email-*`, `line-service`, `telegram-service`), tests
 - **ตรวจ**: typecheck PASS, lint PASS (เหลือ warning เดิม), test 357/357 PASS, UI local desktop + 375px PASS; production smoke: `/`, `/book`, `/status`, `/calendar`, `/admin` = 200, `self-cancel` ไม่ใส่เหตุผล = 400, `/book` หน้า 1-4 เลือกหลายกลุ่มได้ (ไม่ได้ส่งฟอร์ม)
 - **ยังไม่ได้ตรวจบน production**: การยกเลิกจริง และการส่ง LINE/Telegram/อีเมลจริง
-- **ข้อจำกัดที่เหลือ**: Telegram ไม่แสดงเหตุผลยกเลิก; "แก้ไขข้อมูล" ของแอดมินแก้จำนวนวิทยากร/กลุ่มผู้รับไม่ได้; คำเตือนความจุตามผังโต๊ะเทียบเฉพาะผู้เข้าร่วม
+- **ข้อจำกัดที่เหลือ**: Telegram ไม่แสดงเหตุผลยกเลิก; คำเตือนความจุตามผังโต๊ะเทียบเฉพาะผู้เข้าร่วม
 
 ---
 
