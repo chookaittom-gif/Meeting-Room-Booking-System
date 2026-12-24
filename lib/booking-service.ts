@@ -1045,6 +1045,8 @@ export interface UpdatePendingBookingPayload {
   /** Omitted = keep the stored value (both stay in extra_details). */
   speaker_count?: number;
   food_audience?: { lunch?: FoodAudience; snack?: FoodAudience };
+  /** Both rounds are sent together; an empty string clears that round. */
+  snack_times?: { morning?: string; afternoon?: string };
 }
 
 function isFoodAudience(v: unknown): boolean {
@@ -1068,7 +1070,7 @@ export type RoomChange = { from: string; to: string; feeFrom: number; feeTo: num
  * sending external notifications until approval.
  */
 /** What the kitchen and setup staff work from, besides room and time. */
-export type DetailChanges = { people?: boolean; layout?: boolean; equipment?: boolean; food?: boolean };
+export type DetailChanges = { people?: boolean; layout?: boolean; equipment?: boolean; food?: boolean; snack?: boolean };
 
 /** Compares what the messages show: items and other. Empty JSON, "" and notes-only edits are not changes. */
 function equipmentKey(raw: string | null | undefined): string {
@@ -1177,6 +1179,14 @@ export async function updatePendingBooking(
     (!newAudience || typeof newAudience !== 'object' || Object.values(newAudience).some((v) => v !== undefined && !isFoodAudience(v)))
   ) {
     throw new ValidationError('ข้อมูลกลุ่มผู้รับอาหารไม่ถูกต้อง');
+  }
+  const newSnackTimes = payload.snack_times;
+  if (
+    newSnackTimes !== undefined &&
+    (!newSnackTimes || typeof newSnackTimes !== 'object' ||
+      [newSnackTimes.morning, newSnackTimes.afternoon].some((t) => t && (typeof t !== 'string' || !HHMM.test(t))))
+  ) {
+    throw new ValidationError('รูปแบบเวลาเสิร์ฟอาหารว่างไม่ถูกต้อง');
   }
   const speakersBefore = speakerCount(lead);
   const speakersAfter = payload.speaker_count ?? speakersBefore;
@@ -1289,6 +1299,17 @@ export async function updatePendingBooking(
       extra.food_audience = { ...extra.food_audience, [meal]: next };
       updateExtraDetails = true;
       extraChanges.push(`ผู้รับ${name}: ${foodAudienceLabel(stored)} → ${foodAudienceLabel(next)}`);
+    }
+    if (newSnackTimes !== undefined) {
+      const { morning, afternoon } = newSnackTimes;
+      const before = formatSnackTimes({ extra_details: lead.extra_details });
+      if (morning || afternoon) extra.snack_times = { ...(morning && { morning }), ...(afternoon && { afternoon }) };
+      else delete extra.snack_times;
+      const after = formatSnackTimes({ extra_details: JSON.stringify(extra) });
+      if (before !== after) {
+        updateExtraDetails = true;
+        extraChanges.push(`เวลาเสิร์ฟอาหารว่าง: ${before ?? '-'} → ${after ?? '-'}`);
+      }
     }
     if (updateItems) {
       const served = new Set(checkedItems.map((it) => foodCatalog[it.item_code].category));
@@ -1425,6 +1446,7 @@ export async function updatePendingBooking(
     ...(lead.table_layout !== payload.table_layout && { layout: true }),
     ...(equipmentKey(lead.equipment_needed) !== equipmentKey(equipmentRaw) && { equipment: true }),
     ...((itemsChanged || dietCleared || audienceTrimmed || extraChanges.some((c) => c.startsWith('ผู้รับ'))) && { food: true }),
+    ...(extraChanges.some((c) => c.startsWith('เวลาเสิร์ฟ')) && { snack: true }),
   };
 
   // The 05:00 summary has already gone out for a day that is today, so its readers need telling
@@ -1440,10 +1462,10 @@ export async function updatePendingBooking(
     });
   const setupCleared = startsChanged && (groupRows ?? []).some((r) => !!r.setup_starts_at);
 
-  // Snack times are not editable here: when the clock time moves, ask the admin to check them
+  // When the clock time moves and the serving times were left alone, ask the admin to check them
   const clock = (t: number) => (t + 7 * 3600) % 86400;
   const snackText =
-    clock(lead.starts_at) !== clock(payload.starts_at) || clock(lead.ends_at) !== clock(payload.ends_at)
+    newSnackTimes === undefined && (clock(lead.starts_at) !== clock(payload.starts_at) || clock(lead.ends_at) !== clock(payload.ends_at))
       ? formatSnackTimes({ extra_details: nextExtraDetails ?? (updateExtraDetails ? null : lead.extra_details) })
       : null;
 

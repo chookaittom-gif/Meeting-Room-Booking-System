@@ -118,6 +118,22 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
     expect(row?.extra_details ?? '').not.toContain('snack_times');
   });
 
+  it('an admin can set serving times; the notice shows them and the check warning stays away', async () => {
+    const { db, texts } = await setup();
+    const { booking } = await createBookingAtomic(db, {
+      ...payload(), room_id: 'floor2', table_layout: 'ushape',
+      items: [{ item_code: 'tea1', quantity: 12 }], extra_details: { snack_times: { morning: '10:30' } },
+    });
+    const base = { ...payload(), room_id: 'floor2', table_layout: 'ushape', items: undefined, starts_at: start + 3600, ends_at: start + 4 * 3600 };
+    const edit = (snack_times: object) => updatePendingBooking(db, booking.id, { ...base, snack_times } as never, 'admin', { allowApproved: true });
+    const res = await edit({ morning: '11:00', afternoon: '' });
+    expect([res.snackWarning, res.detailChanges]).toEqual([undefined, { snack: true }]);
+    await sendTelegramEditedNotification(db, res.leadId, { byAdmin: 'admin', detailChanges: res.detailChanges });
+    expect(texts.at(-1)).toContain('เสิร์ฟอาหารว่าง: เช้า 11:00');
+    expect((await edit({ morning: '11:00', afternoon: '' })).detailChanges).toBeUndefined();
+    await expect(edit({ morning: '25:00' })).rejects.toThrow('เวลาเสิร์ฟ');
+  });
+
   it('the monthly summary counts approved bookings of the current month', async () => {
     const { db, texts } = await setup();
     expect(await sendTelegramMonthlySummary(db, new Date((start + 15 * 86400) * 1000), KEY)).toEqual({ success: true });

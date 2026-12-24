@@ -117,6 +117,8 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       : []
   );
   const [itemsDirty, setItemsDirty] = useState(false);
+  const storedSnackTimes = parseExtraDetails(booking.extra_details)?.snack_times;
+  const [snackTimes, setSnackTimes] = useState({ morning: storedSnackTimes?.morning ?? "", afternoon: storedSnackTimes?.afternoon ?? "" });
   const [newItemCode, setNewItemCode] = useState<string>("tea1");
   const [newItemQty, setNewItemQty] = useState<string>(String(booking.attendees_count ?? 1));
 
@@ -281,6 +283,10 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       equipment_needed,
       ...(parsedItems !== undefined ? { items: parsedItems } : {}),
       ...(speakers !== speakerCount(booking) ? { speaker_count: speakers } : {}),
+      ...(servedMeals.includes("snack") &&
+      (snackTimes.morning !== (storedSnackTimes?.morning ?? "") || snackTimes.afternoon !== (storedSnackTimes?.afternoon ?? ""))
+        ? { snack_times: snackTimes }
+        : {}),
       food_audience: Object.fromEntries(
         servedMeals.filter((meal) => pickedGroups[meal] || presenceChanged).map((meal) => [meal, audienceOf(meal)])
       ),
@@ -743,6 +749,31 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
             })}
             {servedMeals.length > 0 && (
               <p className="text-xs text-[#595963]">เปลี่ยนกลุ่มหรือจำนวนคนแล้ว จำนวนชุดอาหารไม่ปรับอัตโนมัติ กรุณาแก้ในรายการด้านบน</p>
+            )}
+
+            {servedMeals.includes("snack") && (
+              <fieldset className="grid grid-cols-2 gap-2">
+                <legend className="text-xs font-bold text-[#582c83] mb-1.5">
+                  เวลาเสิร์ฟอาหารว่าง{daysTotal > 1 ? " (ใช้เหมือนกันทุกวัน)" : ""}
+                </legend>
+                {([["morning", "รอบเช้า"], ["afternoon", "รอบบ่าย"]] as const).map(([key, label]) => (
+                  <label key={key} className="space-y-1 text-xs text-[#595963]">
+                    {label}
+                    <select
+                      id={`edit-snack-${key}`}
+                      value={snackTimes[key]}
+                      onChange={(e) => setSnackTimes((prev) => ({ ...prev, [key]: e.target.value }))}
+                      className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#e4e2ea] bg-white text-sm text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+                    >
+                      <option value="">ไม่ระบุ</option>
+                      {/* A stored time outside the half-hour slots must stay selectable */}
+                      {Array.from(new Set([...TIME_SLOTS, ...(storedSnackTimes?.[key] ? [storedSnackTimes[key]] : [])])).sort().map((t) => (
+                        <option key={t} value={t}>{t} น.</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </fieldset>
             )}
 
             <div className="flex flex-wrap sm:flex-nowrap items-end gap-2 pt-2 border-t border-[#e6e2ea]">

@@ -432,6 +432,7 @@ function editedText(b: BookingWithDetails, info: EditedInfo): string {
         ...(d.people ? [`👥 จำนวนคน: ${headcountText(b)}`] : []),
         ...(d.layout ? [`🪑 ผังห้อง: ${esc(TABLE_LAYOUT_NAMES[b.table_layout] || b.table_layout)}`] : []),
         ...(d.equipment ? [`🎤 อุปกรณ์: ${esc(parseEquipment(b))}`] : []),
+        ...(d.snack ? [`☕ เสิร์ฟอาหารว่าง: ${esc(formatSnackTimes(b) ?? "ไม่ระบุ")}`] : []),
         ...(d.food ? [...cateringLines(b), ...(formatFoodAudience(b) ? [`🍽️ จัดอาหารให้: ${esc(formatFoodAudience(b))}`] : [])] : []),
       ]
     : [];
