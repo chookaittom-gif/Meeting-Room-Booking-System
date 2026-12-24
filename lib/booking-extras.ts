@@ -143,7 +143,7 @@ export function peopleTotal(b: ExtraSource): number {
 
 export function peopleBreakdown(b: ExtraSource): string {
   const g = groupCounts(b.attendees_count ?? 0, b.staff_count ?? 0, speakerCount(b));
-  return `ผู้เข้าร่วม ${g.participants} + ผู้จัดงาน ${g.organizers}${g.speakers ? ` + วิทยากร ${g.speakers}` : ""}`;
+  return `ผู้เข้าร่วม ${g.participants} + ผู้จัดงาน${g.speakers ? " (ไม่รวมวิทยากร)" : ""} ${g.organizers}${g.speakers ? ` + วิทยากร ${g.speakers}` : ""}`;
 }
 
 /** Same headcount wording in email, LINE and Telegram. */

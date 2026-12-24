@@ -1496,8 +1496,7 @@ function BookingWizardContent() {
 
               {seatedPeople > 0 && (
                 <p role="status" className="sm:col-span-2 rounded-xl bg-[#f5f0fa] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#582c83]">
-                  ผู้เข้าร่วม {groupCount.participants.toLocaleString()} + ผู้จัดงาน {groupCount.organizers.toLocaleString()}
-                  {groupCount.speakers > 0 && ` + วิทยากร ${groupCount.speakers.toLocaleString()}`} = รวม {totalPeople.toLocaleString()} คน
+                  {peopleBreakdown({ attendees_count: seatedPeople, staff_count: Number(formData.staff_count) || 0, extra_details: JSON.stringify({ speaker_count: speakers }) })} = รวม {totalPeople.toLocaleString()} คน
                 </p>
               )}
 

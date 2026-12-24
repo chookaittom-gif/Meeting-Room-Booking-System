@@ -119,6 +119,6 @@ describe('Phase 44: speakers, multi-group food audience, required cancel reason'
 describe('phase44 headcount wording', () => {
   it('spells out the groups behind the total', () => {
     const b = { attendees_count: 50, staff_count: 5, extra_details: JSON.stringify({ speaker_count: 2 }) };
-    expect(headcountText(b)).toBe('รวม 55 คน (ผู้เข้าร่วม 50 + ผู้จัดงาน 3 + วิทยากร 2)');
+    expect(headcountText(b)).toBe('รวม 55 คน (ผู้เข้าร่วม 50 + ผู้จัดงาน (ไม่รวมวิทยากร) 3 + วิทยากร 2)');
   });
 });
