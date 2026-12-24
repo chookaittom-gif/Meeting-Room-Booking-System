@@ -1462,19 +1462,6 @@ function BookingWizardContent() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนเจ้าหน้าที่/ผู้จัดงาน (คน)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={formData.staff_count}
-                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) })}
-                  aria-describedby="staff-hint"
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
-                />
-                <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)</p>
-              </div>
-
-              <div className="space-y-1.5">
                 <label htmlFor="speaker-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนวิทยากร (คน)</label>
                 <input
                   id="speaker-count"
@@ -1488,6 +1475,24 @@ function BookingWizardContent() {
                 />
                 <p id="speaker-hint" className="text-xs text-[#595963]">เป็นส่วนหนึ่งของจำนวนผู้เข้าร่วม ไม่บวกเพิ่ม</p>
               </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนเจ้าหน้าที่/ผู้จัดงาน (คน)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={formData.staff_count}
+                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) })}
+                  aria-describedby="staff-hint"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                />
+                <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)</p>
+              </div>
+
+              <p role="status" className="sm:col-span-2 rounded-xl bg-[#f5f0fa] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#582c83]">
+                ผู้เข้าร่วมทั่วไป {groupCount.participants.toLocaleString()}
+                {speakers > 0 && ` + วิทยากร ${groupCount.speakers.toLocaleString()}`} + ผู้จัดงาน {groupCount.organizers.toLocaleString()} = รวม {totalPeople.toLocaleString()} คน
+              </p>
 
               <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">

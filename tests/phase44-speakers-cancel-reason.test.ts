@@ -37,7 +37,7 @@ describe('Phase 44: speakers, multi-group food audience, required cancel reason'
     expect(formatFoodAudience(extras('all'))).toBe('อาหารกลางวัน: ทั้งหมด (55 คน)');
     expect(formatFoodAudience(extras('organizers', 0))).toBe('อาหารกลางวัน: เฉพาะผู้จัดงาน (5 คน)');
     expect(peopleTotal(extras('all'))).toBe(55);
-    expect(formatFoodAudience(extras('participants'))).toBe('อาหารกลางวัน: เฉพาะผู้เข้าร่วม (47 คน)');
+    expect(formatFoodAudience(extras('participants'))).toBe('อาหารกลางวัน: เฉพาะผู้เข้าร่วมทั่วไป (47 คน)');
   });
 
   it('stores speakers and the group list, and keeps speakers inside the attendee count', async () => {

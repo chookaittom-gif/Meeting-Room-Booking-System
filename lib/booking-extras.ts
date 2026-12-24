@@ -99,7 +99,7 @@ export function formatOnlineMeeting(b: ExtraSource): string | null {
 }
 
 const GROUP_NAMES: Record<FoodGroup, string> = {
-  participants: "ผู้เข้าร่วม",
+  participants: "ผู้เข้าร่วมทั่วไป",
   organizers: "ผู้จัดงาน",
   speakers: "วิทยากร",
 };
@@ -143,7 +143,7 @@ export function peopleTotal(b: ExtraSource): number {
 
 export function peopleBreakdown(b: ExtraSource, staffWord = "เจ้าหน้าที่"): string {
   const speakers = speakerCount(b);
-  return `ผู้เข้าร่วม ${groupCounts(b.attendees_count ?? 0, 0, speakers).participants} + ${staffWord} ${b.staff_count ?? 0}${speakers ? ` + วิทยากร ${speakers}` : ""}`;
+  return `ผู้เข้าร่วมทั่วไป ${groupCounts(b.attendees_count ?? 0, 0, speakers).participants} + ${staffWord} ${b.staff_count ?? 0}${speakers ? ` + วิทยากร ${speakers}` : ""}`;
 }
 
 /** "อาหารกลางวัน: ทั้งหมด (55 คน)" per ordered meal; a meal with no stored choice means everyone. */

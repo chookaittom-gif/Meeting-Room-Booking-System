@@ -365,14 +365,14 @@ export type FoodGroup = (typeof FOOD_GROUPS)[number];
 export type FoodAudience = 'all' | FoodGroup | FoodGroup[];
 export const FOOD_AUDIENCE_LABELS: Record<'all' | FoodGroup, string> = {
   all: 'ทั้งหมด',
-  participants: 'เฉพาะผู้เข้าร่วม',
+  participants: 'เฉพาะผู้เข้าร่วมทั่วไป',
   organizers: 'เฉพาะผู้จัดงาน',
   speakers: 'เฉพาะวิทยากร',
 };
 
 export interface BookingExtraDetails {
   food_audience?: { lunch?: FoodAudience; snack?: FoodAudience };
-  /** Speakers are counted on top of attendees and staff. */
+  /** Speakers are part of the attendee count. */
   speaker_count?: number;
   diet?: { halal?: number; vegetarian?: number; jay?: number; allergy?: number; allergy_note?: string };
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
