@@ -174,7 +174,7 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
         const text = sent.filter((c) => c.url.includes(host)).map((c) => c.body).join();
         expect(text, host).toContain('ผู้จัดงาน + วิทยากร');
-        expect(text, host).toContain('รวม 58 คน');
+        expect(text, host).toContain('รวม 55 คน');
       }
     } finally {
       for (const k of Object.keys(env)) delete process.env[k];

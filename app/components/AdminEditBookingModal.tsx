@@ -21,7 +21,7 @@ import {
   type FoodAudience,
   type FoodGroup,
 } from "@/lib/types";
-import { foodGroupsOf, parseExtraDetails, speakerCount, toFoodAudience } from "@/lib/booking-extras";
+import { foodGroupsOf, groupCounts, parseExtraDetails, speakerCount, toFoodAudience } from "@/lib/booking-extras";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 
@@ -192,18 +192,13 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
     };
   }, [items, foodCatalog, roomFeeCatalog, roomId, meetingType, dateStr, startTime, endTime, daysTotal, booking.starts_at, booking.ends_at]);
 
-  const groupCount: Record<FoodGroup, number> = {
-    participants: Math.floor(Number(attendeesCount) || 0),
-    organizers: Math.floor(Number(staffCount) || 0),
-    speakers: Math.floor(Number(speakersCount) || 0),
-  };
+  const attendees = Math.floor(Number(attendeesCount) || 0);
+  const speakers = Math.floor(Number(speakersCount) || 0);
+  const groupCount = groupCounts(attendees, Math.floor(Number(staffCount) || 0), speakers);
+  const countsBefore = groupCounts(booking.attendees_count ?? 0, booking.staff_count ?? 0, speakerCount(booking));
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
-  const seatedPeople = groupCount.participants + groupCount.speakers;
   const layoutCap = getLayoutCapacity(roomId, tableLayout);
-  const presenceChanged =
-    (groupCount.participants > 0) !== ((booking.attendees_count ?? 0) > 0) ||
-    (groupCount.organizers > 0) !== ((booking.staff_count ?? 0) > 0) ||
-    (groupCount.speakers > 0) !== (speakerCount(booking) > 0);
+  const presenceChanged = FOOD_GROUPS.some((g) => (groupCount[g] > 0) !== (countsBefore[g] > 0));
   const audienceOf = (meal: "lunch" | "snack"): FoodAudience =>
     toFoodAudience(pickedGroups[meal] ?? foodGroupsOf(storedAudience?.[meal]), presentGroups);
   // Untouched items may differ per day, so look at every day's menu until they are edited
@@ -281,7 +276,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
       vip_seats: Math.floor(Number(vipSeats) || 0),
       equipment_needed,
       ...(parsedItems !== undefined ? { items: parsedItems } : {}),
-      ...(groupCount.speakers !== speakerCount(booking) ? { speaker_count: groupCount.speakers } : {}),
+      ...(speakers !== speakerCount(booking) ? { speaker_count: speakers } : {}),
       food_audience: Object.fromEntries(
         servedMeals.filter((meal) => pickedGroups[meal] || presenceChanged).map((meal) => [meal, audienceOf(meal)])
       ),
@@ -557,7 +552,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร</label>
+                <label htmlFor="edit-speakers" className="block text-xs font-bold text-[#1e1e24]">วิทยากร (อยู่ในผู้เข้าร่วม)</label>
                 <input
                   id="edit-speakers"
                   type="number"
@@ -593,11 +588,11 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
                 />
               </div>
             </div>
-            <p className="text-xs text-[#595963]">ความจุห้องนับผู้เข้าร่วมรวมวิทยากร (ไม่เกิน {roomCapacity} คน)</p>
-            {layoutCap !== undefined && seatedPeople > layoutCap && (
+            <p className="text-xs text-[#595963]">จำนวนผู้เข้าร่วมรวมวิทยากรแล้ว (ความจุห้องไม่เกิน {roomCapacity} คน)</p>
+            {layoutCap !== undefined && attendees > layoutCap && (
               <p role="status" className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
-                <span>ผู้เข้าร่วมและวิทยากร {seatedPeople} คน เกินความจุแนะนำของผังนี้ ({layoutCap} คน) ยังบันทึกได้</span>
+                <span>ผู้เข้าร่วม {attendees} คน เกินความจุแนะนำของผังนี้ ({layoutCap} คน) ยังบันทึกได้</span>
               </p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

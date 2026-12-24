@@ -130,14 +130,20 @@ export function speakerCount(b: ExtraSource): number {
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
-/** Everyone in the room: attendees + staff + speakers. */
+/** Speakers are part of the attendee count, so the three groups add up to attendees + staff. */
+export function groupCounts(attendees: number, staff: number, speakers: number): Record<FoodGroup, number> {
+  const s = Math.min(Math.max(0, speakers), Math.max(0, attendees));
+  return { participants: Math.max(0, attendees - s), organizers: staff, speakers: s };
+}
+
+/** Everyone in the room: attendees (speakers included) + staff. */
 export function peopleTotal(b: ExtraSource): number {
-  return (b.attendees_count ?? 0) + (b.staff_count ?? 0) + speakerCount(b);
+  return (b.attendees_count ?? 0) + (b.staff_count ?? 0);
 }
 
 export function peopleBreakdown(b: ExtraSource, staffWord = "เจ้าหน้าที่"): string {
   const speakers = speakerCount(b);
-  return `ผู้เข้าร่วม ${b.attendees_count ?? 0} + ${staffWord} ${b.staff_count ?? 0}${speakers ? ` + วิทยากร ${speakers}` : ""}`;
+  return `ผู้เข้าร่วม ${groupCounts(b.attendees_count ?? 0, 0, speakers).participants} + ${staffWord} ${b.staff_count ?? 0}${speakers ? ` + วิทยากร ${speakers}` : ""}`;
 }
 
 /** "อาหารกลางวัน: ทั้งหมด (55 คน)" per ordered meal; a meal with no stored choice means everyone. */
@@ -145,11 +151,7 @@ export function formatFoodAudience(b: ExtraSource, withCount = true): string | n
   const stored = parseExtraDetails(b.extra_details)?.food_audience;
   const items = [...(b.items ?? []), ...(b.day_menus ?? []).flatMap((m) => m.items)];
   const served = new Set(items.map((i) => FOOD_CATALOG[i.item_code ?? ""]?.category));
-  const headcount: Record<FoodGroup, number> = {
-    participants: b.attendees_count ?? 0,
-    organizers: b.staff_count ?? 0,
-    speakers: speakerCount(b),
-  };
+  const headcount = groupCounts(b.attendees_count ?? 0, b.staff_count ?? 0, speakerCount(b));
   const parts = (
     [
       ["lunch", "อาหารกลางวัน"],

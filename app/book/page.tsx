@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
 import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
-import { formatLunchDietBreakdown, foodGroupsOf, toFoodAudience, foodAudienceLabel } from "@/lib/booking-extras";
+import { formatLunchDietBreakdown, foodGroupsOf, groupCounts, peopleBreakdown, toFoodAudience, foodAudienceLabel } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { getBangkokTodayStr, isValidDateStr } from "@/lib/calendar-rooms";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
@@ -337,13 +337,9 @@ function BookingWizardContent() {
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
   const speakers = Math.max(0, Math.floor(Number(formData.speaker_count) || 0));
-  const seatedPeople = (Number(formData.attendees_count) || 0) + speakers; // counted against room capacity
+  const seatedPeople = Number(formData.attendees_count) || 0; // speakers included; counted against room capacity
   const totalPeople = seatedPeople + (Number(formData.staff_count) || 0);
-  const groupCount: Record<FoodGroup, number> = {
-    participants: Number(formData.attendees_count) || 0,
-    organizers: Number(formData.staff_count) || 0,
-    speakers,
-  };
+  const groupCount = groupCounts(seatedPeople, Number(formData.staff_count) || 0, speakers);
   const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
   const toAudience = (groups: FoodGroup[]) => toFoodAudience(groups, presentGroups);
   // Wi-Fi is opt-in: only what the booker typed (not every event uses it).
@@ -463,50 +459,74 @@ function BookingWizardContent() {
     updateFormData({ day_menus: next });
   };
 
-  // Changing who eats, or how many speakers, resets the per-person quantities on every day (tables, booths and drinks keep theirs).
-  const setFood = (changed: Partial<Record<"lunch" | "snack", FoodAudience>>, speakerTotal = speakers) => {
-    const counts = { ...groupCount, speakers: speakerTotal };
-    const meals = { ...changed };
-    if (speakerTotal !== speakers) {
-      for (const [kind, stored] of [["lunch", formData.lunch_audience], ["snack", formData.snack_audience]] as const) {
-        if (!meals[kind] && foodGroupsOf(stored).includes("speakers")) meals[kind] = stored ?? "all";
-      }
-    }
-    const sum = (groups: readonly FoodGroup[]) => groups.reduce((t, g) => t + counts[g], 0);
+  // Changing who eats resets the per-person quantities on every day (tables, booths and drinks keep theirs).
+  const setAudience = (kind: "lunch" | "snack", value: FoodAudience) => {
+    const n = Math.max(1, audienceCount(value));
+    const codes: readonly string[] =
+      kind === "lunch"
+        ? LUNCH_ITEM_CODES.filter((c) => c !== "chinese_table" && c !== "food_booth")
+        : SNACK_SET_CODES.filter((c) => c !== "afternoon_tea");
+    const key = kind === "lunch" ? "lunch_items" : "snack_items";
+    const apply = (m: DayMenuForm): DayMenuForm => ({
+      ...m,
+      [key]: Object.fromEntries(Object.entries(m[key]).map(([c, q]) => [c, q > 0 && codes.includes(c) ? n : q])),
+    });
+    updateFormData({
+      [kind === "lunch" ? "lunch_audience" : "snack_audience"]: value,
+      ...(perDayStore ? { day_menus: formData.day_menus.map(apply) } : { [key]: apply(sharedMenu)[key] }),
+    });
+  };
+
+  // Changing the head counts on step 1 resets per-person quantities of meals whose eaters changed; others keep typed numbers
+  const changeCounts = (patch: Partial<Pick<BookingFormData, "attendees_count" | "staff_count" | "speaker_count">>) => {
+    const next = { ...formData, ...patch };
+    const after = groupCounts(Number(next.attendees_count) || 0, Number(next.staff_count) || 0, Math.floor(Number(next.speaker_count) || 0));
+    const sum = (counts: Record<FoodGroup, number>, groups: readonly FoodGroup[]) => groups.reduce((t, g) => t + counts[g], 0);
+    const resized = (["lunch", "snack"] as const).flatMap((kind) => {
+      const groups = foodGroupsOf(kind === "lunch" ? formData.lunch_audience : formData.snack_audience);
+      const n = sum(after, groups) || sum(after, FOOD_GROUPS);
+      if (n === (sum(groupCount, groups) || sum(groupCount, FOOD_GROUPS))) return [];
+      const codes: readonly string[] =
+        kind === "lunch"
+          ? LUNCH_ITEM_CODES.filter((c) => c !== "chinese_table" && c !== "food_booth")
+          : SNACK_SET_CODES.filter((c) => c !== "afternoon_tea");
+      return [{ key: kind === "lunch" ? ("lunch_items" as const) : ("snack_items" as const), codes, n: Math.max(1, n) }];
+    });
     const resize = (m: DayMenuForm): DayMenuForm => {
       const out = { ...m };
-      for (const kind of ["lunch", "snack"] as const) {
-        const audience = meals[kind];
-        if (!audience) continue;
-        const n = Math.max(1, sum(foodGroupsOf(audience)) || sum(FOOD_GROUPS));
-        const codes: readonly string[] =
-          kind === "lunch"
-            ? LUNCH_ITEM_CODES.filter((c) => c !== "chinese_table" && c !== "food_booth")
-            : SNACK_SET_CODES.filter((c) => c !== "afternoon_tea");
-        const key = kind === "lunch" ? "lunch_items" : "snack_items";
+      for (const { key, codes, n } of resized) {
         out[key] = Object.fromEntries(Object.entries(m[key]).map(([c, q]) => [c, q > 0 && codes.includes(c) ? n : q]));
       }
       return out;
     };
     const shared = resize(sharedMenu);
     updateFormData({
-      ...(changed.lunch ? { lunch_audience: changed.lunch } : {}),
-      ...(changed.snack ? { snack_audience: changed.snack } : {}),
-      ...(speakerTotal !== speakers ? { speaker_count: speakerTotal } : {}),
+      ...patch,
       ...(perDayStore ? { day_menus: formData.day_menus.map(resize) } : { lunch_items: shared.lunch_items, snack_items: shared.snack_items }),
     });
   };
 
+  const goToSpeakerField = () => {
+    setErrorMsg(null);
+    setStepDir("back");
+    setCurrentStep(1);
+    window.setTimeout(() => {
+      const field = document.getElementById("speaker-count");
+      field?.scrollIntoView({ block: "center" });
+      field?.focus({ preventScroll: true });
+    }, 400);
+  };
+
   const audiencePicker = (kind: "lunch" | "snack", value: FoodAudience) => {
     const picked = value === "all" ? presentGroups : foodGroupsOf(value);
-    const chip = (key: string, label: string, count: number, checked: boolean, onChange: () => void, disabled = count < 1) => (
+    const chip = (key: string, label: string, count: number, checked: boolean, onChange: () => void) => (
       <label
         key={key}
         className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border text-xs sm:text-sm font-semibold ${
           checked ? "border-[#582c83] bg-[#f5f0fa]" : "border-[#e6e2ea] bg-white"
-        } ${disabled ? "opacity-50" : "cursor-pointer"}`}
+        } ${count < 1 ? "opacity-50" : "cursor-pointer"}`}
       >
-        <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
+        <input type="checkbox" checked={checked} disabled={count < 1} onChange={onChange} />
         {label} ({count.toLocaleString()} คน)
       </label>
     );
@@ -514,37 +534,18 @@ function BookingWizardContent() {
       <fieldset className="space-y-1.5">
         <legend className="text-xs font-bold text-[#582c83]">จัดให้ใคร (เลือกได้หลายกลุ่ม)</legend>
         <div className="flex flex-wrap gap-2">
-          {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setFood({ [kind]: "all" }))}
-          {FOOD_GROUPS.map((g) =>
+          {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setAudience(kind, "all"))}
+          {FOOD_GROUPS.filter((g) => g !== "speakers" || speakers > 0).map((g) =>
             chip(g, FOOD_AUDIENCE_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
-              // No speakers yet: ticking the box adds one, and the field below sets the real number
-              if (g === "speakers" && speakers < 1) {
-                const present = FOOD_GROUPS.filter((x) => x === "speakers" || groupCount[x] > 0);
-                setFood({ [kind]: toFoodAudience([...picked, "speakers"], present) }, 1);
-                return;
-              }
               const next = picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g];
-              if (next.length > 0) setFood({ [kind]: toAudience(next) }); // at least one group stays
-            }, g !== "speakers" && groupCount[g] < 1)
+              if (next.length > 0) setAudience(kind, toAudience(next)); // at least one group stays
+            })
           )}
         </div>
-        <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#1e1e24]">
-          จำนวนวิทยากร (คน)
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={1000}
-            placeholder="0"
-            value={speakers || ""}
-            onChange={(e) => setFood({}, Math.min(1000, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
-            className="w-24 min-h-[44px] px-3 rounded-xl border border-[#e6e2ea] bg-white text-center focus:outline-none focus:ring-2 focus:ring-[#582c83]"
-          />
-        </label>
-        {seatedPeople > maxCapacity && (
-          <p role="alert" className="text-xs font-semibold text-red-700">
-            ผู้เข้าร่วมและวิทยากร {seatedPeople} คน เกินความจุห้อง ({maxCapacity} คน)
-          </p>
+        {speakers < 1 && (
+          <button type="button" onClick={goToSpeakerField} className="min-h-[44px] text-xs sm:text-sm font-semibold text-[#582c83] underline">
+            มีวิทยากร? กรอกจำนวนวิทยากรที่หน้า 1
+          </button>
         )}
       </fieldset>
     );
@@ -661,7 +662,11 @@ function BookingWizardContent() {
         return false;
       }
       if (seatedPeople > maxCapacity) {
-        setErrorMsg(`จำนวนผู้เข้าร่วมและวิทยากร (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+        setErrorMsg(`จำนวนผู้เข้าร่วม (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+        return false;
+      }
+      if (speakers > seatedPeople) {
+        setErrorMsg("จำนวนวิทยากรต้องไม่เกินจำนวนผู้เข้าร่วม (รวมวิทยากรแล้ว)");
         return false;
       }
       if (!formData.booking_date) {
@@ -721,10 +726,9 @@ function BookingWizardContent() {
       }
     }
 
-    if (step >= 2) {
-      // Speakers can also be changed on the meal pages
+    if (step === 2) {
       if (seatedPeople > maxCapacity) {
-        setErrorMsg(`จำนวนผู้เข้าร่วมและวิทยากร (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+        setErrorMsg(`จำนวนผู้เข้าร่วม (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
       }
     }
@@ -1449,12 +1453,12 @@ function BookingWizardContent() {
                   min={1}
                   max={maxCapacity}
                   value={formData.attendees_count}
-                  onChange={(e) => updateFormData({ attendees_count: Number(e.target.value) })}
+                  onChange={(e) => changeCounts({ attendees_count: Number(e.target.value) })}
                   aria-required="true"
                   aria-describedby="attendees-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="attendees-hint" className="text-xs text-[#595963]">ตรวจความจุสูงสุดเทียบกับจำนวนนี้รวมวิทยากร (ไม่เกิน {maxCapacity} คน)</p>
+                <p id="attendees-hint" className="text-xs text-[#595963]">รวมวิทยากรแล้ว ใช้เทียบความจุห้อง (ไม่เกิน {maxCapacity} คน)</p>
               </div>
 
               <div className="space-y-1.5">
@@ -1463,7 +1467,7 @@ function BookingWizardContent() {
                   type="number"
                   min={0}
                   value={formData.staff_count}
-                  onChange={(e) => updateFormData({ staff_count: Number(e.target.value) })}
+                  onChange={(e) => changeCounts({ staff_count: Number(e.target.value) })}
                   aria-describedby="staff-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
@@ -1478,11 +1482,11 @@ function BookingWizardContent() {
                   min={0}
                   max={1000}
                   value={formData.speaker_count ?? 0}
-                  onChange={(e) => updateFormData({ speaker_count: Number(e.target.value) })}
+                  onChange={(e) => changeCounts({ speaker_count: Number(e.target.value) })}
                   aria-describedby="speaker-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="speaker-hint" className="text-xs text-[#595963]">นับแยกจากผู้เข้าร่วมและผู้จัดงาน (นับรวมความจุห้อง)</p>
+                <p id="speaker-hint" className="text-xs text-[#595963]">เป็นส่วนหนึ่งของจำนวนผู้เข้าร่วม ไม่บวกเพิ่ม</p>
               </div>
 
               <div className="space-y-1.5">
@@ -1801,7 +1805,7 @@ function BookingWizardContent() {
                       {overCap && (
                         <p className="text-xs font-medium text-amber-800 mt-2 flex items-start gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-                          <span>ผู้เข้าร่วมและวิทยากร {seatedPeople} คน เกินความจุผังนี้ (ยังเลือกจองได้)</span>
+                          <span>ผู้เข้าร่วม {seatedPeople} คน เกินความจุผังนี้ (ยังเลือกจองได้)</span>
                         </p>
                       )}
                     </label>
@@ -1815,7 +1819,7 @@ function BookingWizardContent() {
                   <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
                     <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      หมายเหตุ: จำนวนผู้เข้าร่วมและวิทยากร ({seatedPeople} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
+                      หมายเหตุ: จำนวนผู้เข้าร่วม ({seatedPeople} คน) เกินความจุแนะนำของผังที่เลือก ({selectedCap} คน) สามารถดำเนินการจองต่อได้ หรือเลือกผังที่รองรับได้มากกว่า
                     </span>
                   </div>
                 );
@@ -2530,7 +2534,7 @@ function BookingWizardContent() {
                     </>
                   );
                 })()}
-                <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count}{speakers ? ` + วิทยากร ${speakers}` : ""} = รวม {totalPeople} คน</p>
+                <p className="text-xs text-[#595963]">{peopleBreakdown({ attendees_count: seatedPeople, staff_count: Number(formData.staff_count) || 0, extra_details: JSON.stringify({ speaker_count: speakers }) })} = รวม {totalPeople} คน</p>
                 <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_CATALOG.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
                 {formattedEquipmentList.length > 0 && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-1">
