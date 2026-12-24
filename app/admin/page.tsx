@@ -376,9 +376,10 @@ export default function AdminDashboardPage() {
           // ignore storage errors
         }
       }
-      router.push("/admin/login");
+      // Full page load so the server layout drops the logged-in header
+      window.location.assign("/admin/login");
     } catch {
-      router.push("/admin/login");
+      window.location.assign("/admin/login");
     }
   };
 
@@ -997,7 +998,7 @@ export default function AdminDashboardPage() {
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => router.push(buildLoginUrl(true))}
+                onClick={() => window.location.assign(buildLoginUrl(true))}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#582c83] hover:bg-[#48236b] text-white text-xs font-bold touch-target shadow-2xs transition-[transform,background-color] duration-150 active:scale-95"
               >
                 เข้าสู่ระบบใหม่
