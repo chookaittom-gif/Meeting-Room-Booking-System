@@ -13,7 +13,9 @@ export interface AlertDialogOptions {
 }
 
 interface ActiveDialog extends AlertDialogOptions {
-  resolve: (confirmed: boolean) => void;
+  /** Set for prompt(): a required text field */
+  inputLabel?: string;
+  resolve: (confirmed: boolean, text: string) => void;
 }
 
 /**
@@ -22,6 +24,7 @@ interface ActiveDialog extends AlertDialogOptions {
  *   const dialog = useAlertDialog();
  *   const ok = await dialog.confirm({ title: "...", message: "...", tone: "danger" });
  *   dialog.alert({ title: "...", message: "..." });
+ *   const reason = await dialog.prompt({ title: "...", message: "...", inputLabel: "..." }); // null = dismissed
  * Render {dialog.element} once per page.
  */
 export function useAlertDialog() {
@@ -32,24 +35,31 @@ export function useAlertDialog() {
       setActive({ ...options, resolve: (v: boolean) => resolve(mode === "confirm" ? v : true) });
     });
 
+  const prompt = (options: AlertDialogOptions & { inputLabel: string }) =>
+    new Promise<string | null>((resolve) => {
+      setActive({ ...options, resolve: (v: boolean, text: string) => resolve(v ? text : null) });
+    });
+
   const confirm = (options: AlertDialogOptions) => open(options, "confirm");
   const alert = (options: AlertDialogOptions) => open(options, "alert");
 
-  const close = (confirmed: boolean) => {
+  const close = (confirmed: boolean, text = "") => {
     setActive((prev) => {
-      prev?.resolve(confirmed);
+      prev?.resolve(confirmed, text);
       return null;
     });
   };
 
   const element = active ? <DialogModal dialog={active} onClose={close} /> : null;
 
-  return { confirm, alert, element };
+  return { confirm, alert, prompt, element };
 }
 
-function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (confirmed: boolean) => void }) {
+function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (confirmed: boolean, text?: string) => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const danger = dialog.tone === "danger";
+  const [text, setText] = useState("");
+  const missingText = !!dialog.inputLabel && !text.trim();
 
   useEffect(() => {
     cancelRef.current?.focus();
@@ -97,6 +107,21 @@ function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (conf
           <h2 className="font-extrabold text-[#1e1e24] text-base leading-snug">{dialog.title}</h2>
           <p className="text-xs sm:text-sm text-[#595963] leading-relaxed whitespace-pre-line">{dialog.message}</p>
         </div>
+        {dialog.inputLabel && (
+          <label className="block text-xs sm:text-sm font-bold text-[#1e1e24] space-y-1">
+            <span className="block">
+              {dialog.inputLabel} <span className="text-rose-600">*</span>
+            </span>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={300}
+              rows={2}
+              required
+              className="w-full px-3 py-2 rounded-xl border border-[#e6e2ea] bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+            />
+          </label>
+        )}
         <div className="flex gap-2.5 pt-1">
           {(dialog.cancelLabel === undefined ? "ยกเลิก" : dialog.cancelLabel) && (
             <button
@@ -110,8 +135,9 @@ function DialogModal({ dialog, onClose }: { dialog: ActiveDialog; onClose: (conf
           )}
           <button
             type="button"
-            onClick={() => onClose(true)}
-            className={`flex-1 py-3 rounded-2xl text-sm font-bold text-white transition-colors touch-target ${
+            disabled={missingText}
+            onClick={() => onClose(true, text.trim())}
+            className={`flex-1 py-3 rounded-2xl text-sm font-bold text-white transition-colors touch-target disabled:opacity-50 ${
               danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#582c83] hover:bg-[#48236b]"
             }`}
           >

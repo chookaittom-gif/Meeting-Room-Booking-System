@@ -1,0 +1,69 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { NextRequest } from 'next/server';
+import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
+import { setTestDatabase } from '../lib/db';
+import { createBookingAtomic, updateBookingStatus } from '../lib/booking-service';
+import { formatFoodAudience, peopleTotal } from '../lib/booking-extras';
+import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
+import { CreateBookingPayload, FoodAudience, getRoomCapacity } from '../lib/types';
+
+const DAY = 86400;
+const at = (days: number) => Math.floor((Date.now() / 1000 + 7 * 3600) / DAY + days) * DAY + 2 * 3600;
+
+describe('Phase 44: speakers, multi-group food audience, required cancel reason', () => {
+  let db: D1Database;
+  beforeEach(() => {
+    db = createMemoryD1Database();
+    applyAllMigrations(db);
+    useLegacyPending(db);
+    setTestDatabase(db);
+  });
+
+  const payload = (over: Partial<CreateBookingPayload> = {}): CreateBookingPayload => ({
+    request_key: crypto.randomUUID(), room_id: 'floor7', activity_name: 'ทดสอบ', coordinator_name: 'สมชาย',
+    coordinator_phone: '0812345678', meeting_type: 'seminar', attendees_count: 50, staff_count: 5,
+    table_layout: 'classroom', vvip_seats: 0, vip_seats: 0, starts_at: at(10), ends_at: at(10) + 3 * 3600, items: [], ...over,
+  });
+  const extras = (lunch: FoodAudience, speaker_count = 3) => ({
+    attendees_count: 50,
+    staff_count: 5,
+    items: [{ item_code: 'boxed' }],
+    extra_details: JSON.stringify({ speaker_count, food_audience: { lunch } }),
+  });
+
+  it('labels and counts several groups, and still reads single-group bookings', () => {
+    expect(formatFoodAudience(extras(['organizers', 'speakers']))).toBe('อาหารกลางวัน: ผู้จัดงาน + วิทยากร (8 คน)');
+    expect(formatFoodAudience(extras('speakers'))).toBe('อาหารกลางวัน: เฉพาะวิทยากร (3 คน)');
+    expect(formatFoodAudience(extras('all'))).toBe('อาหารกลางวัน: ทั้งหมด (58 คน)');
+    expect(formatFoodAudience(extras('organizers', 0))).toBe('อาหารกลางวัน: เฉพาะผู้จัดงาน (5 คน)');
+    expect(peopleTotal(extras('all'))).toBe(58);
+  });
+
+  it('stores speakers and the group list, and counts speakers against room capacity', async () => {
+    const extra_details = { speaker_count: 3, food_audience: { lunch: ['organizers', 'speakers'] as FoodAudience } };
+    const { booking } = await createBookingAtomic(db, payload({ extra_details }));
+    const row = await db.prepare('SELECT extra_details FROM bookings WHERE id = ?').bind(booking.id).first<{ extra_details: string }>();
+    expect(JSON.parse(row!.extra_details)).toMatchObject(extra_details);
+
+    const full = payload({ attendees_count: getRoomCapacity('floor7'), extra_details: { speaker_count: 1 }, starts_at: at(20), ends_at: at(20) + 3 * 3600 });
+    await expect(createBookingAtomic(db, full)).rejects.toThrow('เกินความจุ');
+    for (const bad of [['speakers', 'speakers'], [], ['vip']]) {
+      await expect(
+        createBookingAtomic(db, payload({ extra_details: { food_audience: { lunch: bad as never } } }))
+      ).rejects.toThrow('กลุ่มผู้รับอาหาร');
+    }
+  });
+
+  it('refuses to cancel without a reason, for admins and bookers', async () => {
+    const { booking } = await createBookingAtomic(db, payload());
+    for (const reason of [undefined, '   ']) {
+      await expect(updateBookingStatus(db, booking.id, 'pending', 'cancelled', 'admin', reason)).rejects.toThrow('เหตุผล');
+    }
+    const res = await selfCancel(new NextRequest('http://localhost/api/bookings/self-cancel', {
+      method: 'POST', body: JSON.stringify({ code: booking.booking_code, phone_last4: '5678', reason: ' ' }),
+    }));
+    expect(res.status).toBe(400);
+    const row = await db.prepare('SELECT status FROM bookings WHERE id = ?').bind(booking.id).first<{ status: string }>();
+    expect(row!.status).toBe('pending');
+  });
+});

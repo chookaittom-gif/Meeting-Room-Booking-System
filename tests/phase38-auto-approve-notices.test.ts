@@ -142,7 +142,7 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       expect(to('api.telegram.org')[0].body).toContain('ROOM CHANGED');
 
       const cancelled = await selfCancel(new NextRequest('http://localhost/api/bookings/self-cancel', {
-        method: 'POST', body: JSON.stringify({ code: booking.booking_code, phone_last4: '5678' }),
+        method: 'POST', body: JSON.stringify({ code: booking.booking_code, phone_last4: '5678', reason: 'ติดภารกิจ' }),
       }));
       expect(cancelled.status).toBe(200);
     } finally {

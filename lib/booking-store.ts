@@ -1,5 +1,6 @@
 "use client";
 
+import type { FoodAudience } from './types';
 import { useEffect, useState } from "react";
 import { CreateBookingPayload, FoodItemCatalog, FOOD_CATALOG, TableLayout, MeetingType, OnlineMeetingPlatform, LayoutImageAttachment } from "./types";
 
@@ -65,8 +66,9 @@ export interface BookingFormData {
   wants_lunch: boolean;
   lunch_items: Record<string, number>;
   payment_method?: 'transfer' | 'cash';
-  lunch_audience?: 'all' | 'participants' | 'organizers';
-  snack_audience?: 'all' | 'participants' | 'organizers';
+  speaker_count?: number;
+  lunch_audience?: FoodAudience;
+  snack_audience?: FoodAudience;
   diet_halal: number;
   diet_vegetarian: number;
   diet_jay: number;
@@ -131,6 +133,7 @@ export function getDefaultFormData(): BookingFormData {
     meeting_type: "seminar",
     attendees_count: 50,
     staff_count: 5,
+    speaker_count: 0,
     room_id: "floor7",
     booking_date: tomorrowStr,
     multi_day: false,

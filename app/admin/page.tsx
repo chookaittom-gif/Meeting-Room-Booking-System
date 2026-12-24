@@ -1,5 +1,6 @@
 "use client";
 
+import { peopleTotal, speakerCount } from "@/lib/booking-extras";
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { BookingStatus, ROOM_LIST, baseBookingCode, safeAdminNext } from "@/lib/types";
@@ -869,7 +870,7 @@ export default function AdminDashboardPage() {
                         ({formatThaiTime(b.starts_at)} – {formatThaiTime(b.ends_at)}{b.days_total > 1 ? " ทุกวัน" : ""})
                       </span>
                       <span className="text-gray-300">•</span>
-                      <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count} = รวม {b.attendees_count + b.staff_count} คน</span>
+                      <span>ผู้เข้าร่วม: <strong className="text-[#1e1e24]">{b.attendees_count}</strong> + เจ้าหน้าที่ {b.staff_count}{speakerCount(b) ? ` + วิทยากร ${speakerCount(b)}` : ""} = รวม {peopleTotal(b)} คน</span>
                     </div>
                   </div>
 

@@ -1,4 +1,5 @@
-import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName, FOOD_AUDIENCE_LABELS } from './types';
+import { speakerCount } from './booking-extras';
+import { FOOD_CATALOG, FoodItemCatalog, SNACK_SET_CODES, MAX_LAYOUT_IMAGES, lunchHeadcountForItem, CreateBookingPayload, BookingRecord, BookingStatus, MeetingType, TableLayout, ROOM_FEE_CATALOG, RoomFeeInfo, RoomRateTier, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidThaiTaxId, isValidEmail, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, isValidMeetingUrl, getRoomFixedLayout, getRoomName, FOOD_GROUPS } from './types';
 import { formatThaiEpochDate, formatThaiEpochTime } from './date-utils';
 import { getEffectiveFoodCatalog } from './food-catalog';
 import { getEffectiveRoomFeeCatalog } from './room-fees';
@@ -181,9 +182,10 @@ export function validateBookingPayload(payload: CreateBookingPayload, roomCapaci
     throw new ValidationError('การจัดเลี้ยงและงานแต่งงานรองรับเฉพาะห้องประชุมอาคารประถมศึกษา ชั้น 7 และห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2 เท่านั้น');
   }
 
-  // Capacity rule: compare attendees_count against roomCapacity (staff excluded)
-  if (payload.attendees_count > roomCapacity) {
-    throw new ValidationError(`จำนวนผู้เข้าร่วม (${payload.attendees_count} คน) เกินความจุสูงสุดของห้อง (${roomCapacity} คน)`);
+  // Capacity rule: attendees + speakers against roomCapacity (staff excluded)
+  const seated = payload.attendees_count + (Number(payload.extra_details?.speaker_count) || 0);
+  if (seated > roomCapacity) {
+    throw new ValidationError(`จำนวนผู้เข้าร่วมและวิทยากร (${seated} คน) เกินความจุสูงสุดของห้อง (${roomCapacity} คน)`);
   }
 
   // Duration: min 2 hours (7200 seconds)
@@ -301,8 +303,15 @@ function validateOrgAndExtraFields(payload: CreateBookingPayload) {
   }
 
   const audience = payload.extra_details?.food_audience;
-  if (audience && Object.values(audience).some((v) => v !== undefined && !has(FOOD_AUDIENCE_LABELS, v))) {
+  const isGroup = (v: unknown) => (FOOD_GROUPS as readonly unknown[]).includes(v);
+  const isAudience = (v: unknown) =>
+    v === 'all' || isGroup(v) || (Array.isArray(v) && v.length > 0 && v.every(isGroup) && new Set(v).size === v.length);
+  if (audience && Object.values(audience).some((v) => v !== undefined && !isAudience(v))) {
     throw new ValidationError('ข้อมูลกลุ่มผู้รับอาหารไม่ถูกต้อง');
+  }
+  const speakers = payload.extra_details?.speaker_count;
+  if (speakers !== undefined && !isCount(speakers, 0, 1000)) {
+    throw new ValidationError('จำนวนวิทยากรต้องเป็นจำนวนเต็ม 0 – 1,000');
   }
 
   const diet = payload.extra_details?.diet;
@@ -383,6 +392,7 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
       }
     : null;
   const audience = payload.extra_details?.food_audience;
+  const speakers = payload.extra_details?.speaker_count;
   const layoutImages = payload.extra_details?.layout_images;
   const cleanLayoutImages =
     layoutImages && layoutImages.length > 0
@@ -398,8 +408,9 @@ function extraColumnValues(payload: CreateBookingPayload): (string | number | nu
     ...(online ? { online_meeting: online } : {}),
     ...(cleanLayoutImages ? { layout_images: cleanLayoutImages } : {}),
     ...(audience ? { food_audience: { lunch: audience.lunch, snack: audience.snack } } : {}),
+    ...(speakers ? { speaker_count: speakers } : {}),
   };
-  const hasExtra = !!audience || !!diet || !!snacks || !!online || !!cleanLayoutImages;
+  const hasExtra = !!audience || !!speakers || !!diet || !!snacks || !!online || !!cleanLayoutImages;
   return [
     payload.organization_name?.trim() || null,
     payload.coordinator_email?.trim() || null,
@@ -879,6 +890,9 @@ export async function updateBookingStatus(
   if (toStatus === 'rejected' && (!reason || reason.trim().length === 0)) {
     throw new ValidationError('จำเป็นต้องระบุเหตุผลเมื่อไม่อนุมัติคำขอ');
   }
+  if (toStatus === 'cancelled' && !reason?.trim()) {
+    throw new ValidationError('จำเป็นต้องระบุเหตุผลการยกเลิก');
+  }
   if (reason && reason.length > MAX_REASON) {
     throw new ValidationError(`เหตุผลยาวเกินไป (ไม่เกิน ${MAX_REASON} ตัวอักษร)`);
   }
@@ -1124,8 +1138,9 @@ export async function updatePendingBooking(
   if (!isCount(payload.staff_count, 0, 1000)) {
     throw new ValidationError('จำนวนเจ้าหน้าที่ต้องเป็นจำนวนเต็ม 0 – 1,000');
   }
-  if (payload.attendees_count > room.capacity_max) {
-    throw new ValidationError(`จำนวนผู้เข้าร่วม (${payload.attendees_count} คน) เกินความจุสูงสุดของห้อง (${room.capacity_max} คน)`);
+  const seated = payload.attendees_count + speakerCount(lead);
+  if (seated > room.capacity_max) {
+    throw new ValidationError(`จำนวนผู้เข้าร่วมและวิทยากร (${seated} คน) เกินความจุสูงสุดของห้อง (${room.capacity_max} คน)`);
   }
   const vvipSeats = payload.vvip_seats ?? 0;
   const vipSeats = payload.vip_seats ?? 0;

@@ -17,6 +17,8 @@ import {
   formatSetupTime,
   formatSnackTimes,
   formatFoodAudience,
+  peopleTotal,
+  peopleBreakdown,
   onlineMeetingUrl,
   parseExtraDetails,
 } from "./booking-extras";
@@ -210,7 +212,7 @@ export async function sendBookingReceivedEmail(
     const totalDue = bookingGrandTotal(b);
     const deposit = b.deposit_thb ?? 0;
     const contactText = totalDue > 0 || deposit > 0 ? `กรุณาติดต่อชำระเงินกับ${PAYMENT_CONTACT}` : "";
-    const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
+    const totalPeople = peopleTotal(b);
 
     const setupTime = formatSetupTime(b);
     const dietSummary = formatDietSummary(b);
@@ -256,7 +258,7 @@ export async function sendBookingReceivedEmail(
       ...(audienceText ? [renderDetailRow("จัดอาหารให้", escHtml(audienceText))] : []),
       renderDetailRow(
         "จำนวนผู้เข้าร่วม",
-        `ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${totalPeople} คน`
+        `${peopleBreakdown(b)} = รวม ${totalPeople} คน`
       ),
       renderDetailRow(
         "ผังโต๊ะ / ที่นั่งพิเศษ",
@@ -387,7 +389,7 @@ export async function sendBookingReceivedEmail(
       ...(dietSummary ? [`อาหารพิเศษ/แพ้อาหาร: ${dietSummary}`] : []),
       ...(snackTimes ? [`เวลาเสิร์ฟอาหารว่าง: ${snackTimes}`] : []),
       ...(audienceText ? [`จัดอาหารให้: ${audienceText}`] : []),
-      `จำนวนผู้เข้าร่วม: ผู้เข้าร่วม ${b.attendees_count} + เจ้าหน้าที่ ${b.staff_count} = รวม ${totalPeople} คน`,
+      `จำนวนผู้เข้าร่วม: ${peopleBreakdown(b)} = รวม ${totalPeople} คน`,
       `ผังโต๊ะ: ${layoutName} | VVIP: ${b.vvip_seats ?? 0} | VIP: ${b.vip_seats ?? 0}`,
       ...(eq.summary ? [`อุปกรณ์: ${eq.summary}${eq.notes ? ` (หมายเหตุ: ${eq.notes})` : ""}`] : []),
       ``,

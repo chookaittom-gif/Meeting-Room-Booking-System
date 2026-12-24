@@ -11,6 +11,9 @@ import type { BookingStatus } from "@/lib/types";
 export async function POST(req: NextRequest) {
   try {
     const body = ((await req.json().catch(() => null)) ?? {}) as { code?: unknown; phone_last4?: unknown; reason?: unknown };
+    const note = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
+    if (!note) return NextResponse.json({ error: "กรุณาระบุเหตุผลการยกเลิก" }, { status: 400 });
+
     const db = await getD1Database();
     if (!db) return NextResponse.json({ error: "ระบบฐานข้อมูลไม่พร้อมใช้งาน" }, { status: 500 });
 
@@ -30,8 +33,7 @@ export async function POST(req: NextRequest) {
       .first<{ id: string; status: BookingStatus }>();
     if (!row) return NextResponse.json({ error: LOOKUP_NOT_FOUND_MESSAGE }, { status: 404 });
 
-    const note = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
-    const reason = note ? `ผู้จองยกเลิกเอง: ${note}` : "ผู้จองยกเลิกเอง";
+    const reason = `ผู้จองยกเลิกเอง: ${note}`;
     await updateBookingStatus(db, row.id, row.status, "cancelled", "booker", reason, { requireUnpaid: true });
 
     await sendTelegramClosedNotification(db, row.id, {

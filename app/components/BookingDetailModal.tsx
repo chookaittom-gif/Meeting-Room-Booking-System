@@ -8,7 +8,7 @@ import { AdminEditBookingModal } from "@/app/components/AdminEditBookingModal";
 import { actionLabel } from "@/app/components/AuditPanel";
 import { useAlertDialog, type AlertDialogOptions } from "@/app/components/AlertDialog";
 import { menusDiffer, groupFoodTotal } from "@/lib/day-menu";
-import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown } from "@/lib/booking-extras";
+import { formatSetupTime, formatDietSummary, formatSnackTimes, formatFoodAudience, onlineMeetingPlatformName, onlineMeetingUrl, parseExtraDetails, formatLunchDietBreakdown, peopleBreakdown, peopleTotal } from "@/lib/booking-extras";
 import { CheckCircle, Clock, AlertTriangle, Loader2, X, Users, Trash2, Building2, Pencil, ExternalLink } from "lucide-react";
 
 const STATUS_CONFIG: Record<BookingStatus, { label: string; bg: string; text: string; border: string; dot: string; pulse: boolean }> = {
@@ -99,7 +99,7 @@ export default function BookingDetailModal({
   const rawDialog = useAlertDialog();
   const busy = useRef(false);
   // While a confirm/alert is open, Escape belongs to it
-  const guard = async (run: () => Promise<boolean>) => {
+  const guard = async <T,>(run: () => Promise<T>) => {
     busy.current = true;
     try {
       return await run();
@@ -110,6 +110,7 @@ export default function BookingDetailModal({
   const dialog = {
     confirm: (o: AlertDialogOptions) => guard(() => rawDialog.confirm(o)),
     alert: (o: AlertDialogOptions) => guard(() => rawDialog.alert(o)),
+    prompt: (o: AlertDialogOptions & { inputLabel: string }) => guard(() => rawDialog.prompt(o)),
   };
 
   const [selectedBookingDetails, setSelectedBookingDetails] = useState<any>(null);
@@ -197,14 +198,14 @@ export default function BookingDetailModal({
   };
 
   const cancelBooking = async () => {
-    const wasApproved = selectedBookingDetails.status === "approved";
-    const ok = await dialog.confirm({
+    const reason = await dialog.prompt({
       title: "ยืนยันการยกเลิกการจอง",
+      inputLabel: "เหตุผลการยกเลิก",
       message: `ยกเลิก ${code} แล้วเปลี่ยนกลับไม่ได้ ระบบจะแจ้งเข้ากลุ่ม Telegram (ถ้าเปิดใช้งาน)`,
       tone: "danger",
       confirmLabel: "ยืนยันยกเลิก",
     });
-    if (ok) await changeStatus("cancelled", wasApproved ? "ผู้ดูแลยกเลิกหลังการอนุมัติ" : "ยกเลิกคำขอ");
+    if (reason) await changeStatus("cancelled", reason);
   };
 
   const handleChangeMeetingType = async (booking: any, newType: string) => {
@@ -305,7 +306,7 @@ export default function BookingDetailModal({
                     <span className="text-gray-300 hidden sm:inline">•</span>
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5 shrink-0 text-[#582c83]" aria-hidden="true" />
-                      ผู้เข้าร่วม {selectedBookingDetails.attendees_count} + เจ้าหน้าที่ {selectedBookingDetails.staff_count} = รวม {selectedBookingDetails.attendees_count + selectedBookingDetails.staff_count} คน
+                      {peopleBreakdown(selectedBookingDetails)} = รวม {peopleTotal(selectedBookingDetails)} คน
                     </span>
                   </div>
                 </div>
@@ -377,7 +378,7 @@ export default function BookingDetailModal({
                       <span className="font-semibold text-[#1e1e24]">VVIP {selectedBookingDetails.vvip_seats || 0} · VIP {selectedBookingDetails.vip_seats || 0}</span>
                     </p>
                     {selectedBookingDetails.meeting_type === "internal" && selectedBookingDetails.status === "pending" && (
-                      <p className="text-xs sm:text-sm text-amber-800">ตรวจสอบว่าเป็นหน่วยงานภายในจริง หากไม่ใช่ให้เปลี่ยนเป็นอัตราปกติ</p>
+                      <p className="text-xs sm:text-sm text-amber-800">ตรวจสอบว่าเป็นหน่วยงานภายในจริง หากไม่ใช่ให้เปลี่ยนประเภทงาน</p>
                     )}
                     {canManage && selectedBookingDetails.status === "pending" && (
                       <MeetingTypeEditor

@@ -44,11 +44,11 @@ export function BookerCancel({
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
 
-  const post = async (url: string) => {
+  const post = async (url: string, reason?: string) => {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, phone_last4: last4 }),
+      body: JSON.stringify({ code, phone_last4: last4, reason }),
     });
     const data = (await res.json().catch(() => null)) as { error?: string; booking?: Verified } | null;
     if (!res.ok) throw new Error(data?.error || "ทำรายการไม่สำเร็จ");
@@ -73,18 +73,19 @@ export function BookerCancel({
 
   const cancel = async () => {
     onBusyChange(true);
-    const ok = await dialog.confirm({
+    const reason = await dialog.prompt({
       title: "ยืนยันยกเลิกการจอง",
+      inputLabel: "เหตุผลการยกเลิก",
       message: `ยกเลิก ${code}${result && result.days_total > 1 ? ` ทั้ง ${result.days_total} วัน` : ""} และเปลี่ยนกลับไม่ได้`,
       confirmLabel: "ยืนยันยกเลิก",
       tone: "danger",
     });
     onBusyChange(false);
-    if (!ok) return;
+    if (!reason) return;
     setBusy(true);
     setError("");
     try {
-      await post("/api/bookings/self-cancel");
+      await post("/api/bookings/self-cancel", reason);
       setResult((r) => (r ? { ...r, status: "cancelled", can_cancel: false } : r));
       onChanged();
     } catch (err) {

@@ -4,14 +4,14 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TERMS_BOOKING_TITLE, TERMS_BOOKING_ITEMS, TERMS_BOOKING_CHECKBOX, TERMS_PDPA_TITLE, TERMS_PDPA_TEXT, TERMS_PDPA_CHECKBOX } from "@/lib/terms";
 import { useBookingStore, BookingFormData, toEpochSeconds, EQUIPMENT_OPTIONS, formatEquipmentItems, DayMenuForm, resolveInvoiceBranch, isInvoiceBranchAnswered, InvoiceBranchType } from "@/lib/booking-store";
-import { formatLunchDietBreakdown } from "@/lib/booking-extras";
+import { formatLunchDietBreakdown, foodGroupsOf, foodAudienceLabel } from "@/lib/booking-extras";
 import { formatThaiDateString, addDaysToDateStr, countBookingDays, isOvertimeRange } from "@/lib/date-utils";
 import { getBangkokTodayStr, isValidDateStr } from "@/lib/calendar-rooms";
 import { findConflicts, suggestSlots, formatRange, statusLabel, toBangkokTime, BusyRange, FreeSlot } from "@/lib/availability";
 import { ThaiDatePicker } from "@/app/components/ThaiDatePicker";
 import { RoomSelect } from "@/app/components/RoomSelect";
 import { CoordinatorContactCard } from "@/app/components/CoordinatorContactCard";
-import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FOOD_AUDIENCE_LABELS } from "@/lib/types";
+import { FOOD_CATALOG, FoodItemCatalog, LUNCH_ITEM_CODES, SNACK_SET_CODES, SNACK_DRINK_CODES, lunchHeadcountForItem, calculateLunchDietBreakdown, TableLayout, TABLE_LAYOUT_CATALOG, MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, getRoomFee, resolveRoomRateTier, isMeetingTypeAllowedForRoom, MAX_BOOKING_DAYS, MAX_SETUP_DAYS_BEFORE, isValidEmail, isValidThaiTaxId, BookingExtraDetails, ROOM_LIST, isRoomId, normalizeRoomId, getRoomName, getRoomCapacity, getLayoutCapacity, getRoomFixedLayout, OnlineMeetingPlatform, ONLINE_MEETING_PLATFORMS, MAX_ONLINE_PLATFORM_OTHER, MAX_ONLINE_MEETING_URL, isValidMeetingUrl, FoodAudience, FoodGroup, FOOD_GROUPS, FOOD_AUDIENCE_LABELS } from "@/lib/types";
 import type { TableLayoutImageMap } from "@/lib/layout-images";
 import { Calendar, Users, Utensils, Coffee, CheckCircle, ChevronRight, ChevronLeft, AlertCircle, Loader2, Sparkles, Clock, ShieldCheck, Building2, Globe, ZoomIn, X } from "lucide-react";
 
@@ -285,7 +285,7 @@ function BookingWizardContent() {
               <span>
                 <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายใน ม.สวนดุสิต</span>
                 <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
-                  สำหรับบุคลากรและหน่วยงานภายใน (อัตราค่าบริการเดียวกับภายนอก)
+                  สำหรับบุคลากรและหน่วยงานภายใน
                 </span>
               </span>
             </button>
@@ -301,7 +301,7 @@ function BookingWizardContent() {
               <span>
                 <span className="block text-sm font-bold text-[#1e1e24]">หน่วยงานภายนอก / บุคคลทั่วไป</span>
                 <span className="block text-xs text-[#595963] mt-1 leading-relaxed">
-                  คิดอัตราค่าบริการปกติ (อบรมสัมมนาทั่วไป / จัดเลี้ยงและงานแต่งงาน)
+                  อบรมสัมมนาทั่วไป / จัดเลี้ยงและงานแต่งงาน
                 </span>
               </span>
             </button>
@@ -336,17 +336,26 @@ function BookingWizardContent() {
   const holdStartEpoch = (eventDate: string) =>
     toEpochSeconds(formData.setup_time ? addDaysToDateStr(eventDate, -formData.setup_days_before) : eventDate, holdStartTime);
   const dietTotal = (formData.diet_halal || 0) + (formData.diet_vegetarian || 0) + (formData.diet_jay || 0) + (formData.diet_allergy || 0);
-  const totalPeople = (Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0);
+  const speakers = Math.max(0, Math.floor(Number(formData.speaker_count) || 0));
+  const seatedPeople = (Number(formData.attendees_count) || 0) + speakers; // counted against room capacity
+  const totalPeople = seatedPeople + (Number(formData.staff_count) || 0);
+  const groupCount: Record<FoodGroup, number> = {
+    participants: Number(formData.attendees_count) || 0,
+    organizers: Number(formData.staff_count) || 0,
+    speakers,
+  };
+  const presentGroups = FOOD_GROUPS.filter((g) => groupCount[g] > 0);
+  // Stored form: "all", one group, or a list. Empty groups drop out; nothing left means everyone.
+  const toAudience = (groups: FoodGroup[]): FoodAudience => {
+    const picked = presentGroups.filter((g) => groups.includes(g));
+    if (picked.length === 0 || picked.length === presentGroups.length) return "all";
+    return picked.length === 1 ? picked[0] : picked;
+  };
   // Wi-Fi is opt-in: only what the booker typed (not every event uses it).
   const effectiveWifiAccounts = Math.max(0, Math.floor(Number(formData.equipment_quantities?.wifi ?? 0)));
-  const lunchAudience: FoodAudience = formData.lunch_audience ?? "all";
-  const snackAudience: FoodAudience = formData.snack_audience ?? "all";
-  const audienceCount = (a: FoodAudience) =>
-    a === "participants"
-      ? Number(formData.attendees_count) || 0
-      : a === "organizers"
-        ? Number(formData.staff_count) || 0
-        : totalPeople;
+  const lunchAudience = toAudience(foodGroupsOf(formData.lunch_audience));
+  const snackAudience = toAudience(foodGroupsOf(formData.snack_audience));
+  const audienceCount = (a: FoodAudience) => foodGroupsOf(a).reduce((sum, g) => sum + groupCount[g], 0);
   const activeEquipmentIds = (formData.equipment_items || []).filter((val) =>
     EQUIPMENT_OPTIONS.some((o) => o.id === val || o.label === val || o.name === val || val.startsWith(o.name))
   );
@@ -477,30 +486,34 @@ function BookingWizardContent() {
     });
   };
 
-  const audiencePicker = (kind: "lunch" | "snack", value: FoodAudience) => (
-    <fieldset className="space-y-1.5">
-      <legend className="text-xs font-bold text-[#582c83]">จัดให้ใคร</legend>
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(FOOD_AUDIENCE_LABELS) as FoodAudience[]).map((a) => (
-          <label
-            key={a}
-            className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border text-xs sm:text-sm font-semibold ${
-              value === a ? "border-[#582c83] bg-[#f5f0fa]" : "border-[#e6e2ea] bg-white"
-            } ${audienceCount(a) < 1 ? "opacity-50" : "cursor-pointer"}`}
-          >
-            <input
-              type="radio"
-              name={`${kind}-audience`}
-              checked={value === a}
-              disabled={audienceCount(a) < 1}
-              onChange={() => setAudience(kind, a)}
-            />
-            {FOOD_AUDIENCE_LABELS[a]} ({audienceCount(a).toLocaleString()} คน)
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
+  const audiencePicker = (kind: "lunch" | "snack", value: FoodAudience) => {
+    const picked = value === "all" ? presentGroups : foodGroupsOf(value);
+    const chip = (key: string, label: string, count: number, checked: boolean, onChange: () => void) => (
+      <label
+        key={key}
+        className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border text-xs sm:text-sm font-semibold ${
+          checked ? "border-[#582c83] bg-[#f5f0fa]" : "border-[#e6e2ea] bg-white"
+        } ${count < 1 ? "opacity-50" : "cursor-pointer"}`}
+      >
+        <input type="checkbox" checked={checked} disabled={count < 1} onChange={onChange} />
+        {label} ({count.toLocaleString()} คน)
+      </label>
+    );
+    return (
+      <fieldset className="space-y-1.5">
+        <legend className="text-xs font-bold text-[#582c83]">จัดให้ใคร (เลือกได้หลายกลุ่ม)</legend>
+        <div className="flex flex-wrap gap-2">
+          {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setAudience(kind, "all"))}
+          {FOOD_GROUPS.map((g) =>
+            chip(g, FOOD_AUDIENCE_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
+              const next = picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g];
+              if (next.length > 0) setAudience(kind, toAudience(next)); // at least one group stays
+            })
+          )}
+        </div>
+      </fieldset>
+    );
+  };
 
   const itemsOfMenu = (m: DayMenuForm) => {
     const items: { item: FoodItemCatalog; qty: number; subtotal: number }[] = [];
@@ -546,6 +559,7 @@ function BookingWizardContent() {
         ...(formData.snack_time_afternoon ? { afternoon: formData.snack_time_afternoon } : {}),
       };
     }
+    if (speakers) extra.speaker_count = speakers;
     const audience = {
       ...(anyLunch && lunchAudience !== "all" ? { lunch: lunchAudience } : {}),
       ...(anySnacks && snackAudience !== "all" ? { snack: snackAudience } : {}),
@@ -558,7 +572,7 @@ function BookingWizardContent() {
         ...(onlineUrl ? { url: onlineUrl } : {}),
       };
     }
-    return extra.diet || extra.snack_times || extra.online_meeting || extra.food_audience ? extra : null;
+    return extra.diet || extra.snack_times || extra.online_meeting || extra.food_audience || extra.speaker_count ? extra : null;
   };
 
   // Validate current step before advancing
@@ -611,8 +625,8 @@ function BookingWizardContent() {
         setErrorMsg("จำนวนผู้เข้าร่วมต้องมากกว่า 0 คน");
         return false;
       }
-      if (formData.attendees_count > maxCapacity) {
-        setErrorMsg(`จำนวนผู้เข้าร่วม (${formData.attendees_count} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+      if (seatedPeople > maxCapacity) {
+        setErrorMsg(`จำนวนผู้เข้าร่วมและวิทยากร (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
       }
       if (!formData.booking_date) {
@@ -673,8 +687,8 @@ function BookingWizardContent() {
     }
 
     if (step === 2) {
-      if (formData.attendees_count > maxCapacity) {
-        setErrorMsg(`จำนวนผู้เข้าร่วม (${formData.attendees_count} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
+      if (seatedPeople > maxCapacity) {
+        setErrorMsg(`จำนวนผู้เข้าร่วมและวิทยากร (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
       }
     }
@@ -759,7 +773,7 @@ function BookingWizardContent() {
     // Availability is only fetched for the event day, so skip suggestions when setup starts on an earlier day
     const earlierSetup = !!formData.setup_time && formData.setup_days_before > 0;
     const otherCandidates = [...allowedRooms]
-      .filter((r) => r.id !== formData.room_id && formData.attendees_count <= r.capacity)
+      .filter((r) => r.id !== formData.room_id && seatedPeople <= r.capacity)
       .sort((a, b) => a.capacity - b.capacity);
     const [busy, ...otherBusies] = await Promise.all([
       fetchBusy(formData.room_id, formData.booking_date),
@@ -1130,8 +1144,8 @@ function BookingWizardContent() {
                 </p>
                 <p className="text-xs text-[#595963] mt-0.5">
                   {isInternal
-                    ? "สำหรับบุคลากรภายใน (อัตราค่าบริการเดียวกับภายนอก)"
-                    : "คิดอัตราค่าบริการปกติ (อบรมสัมมนา / จัดเลี้ยง)"}
+                    ? "สำหรับบุคลากรภายใน"
+                    : "อบรมสัมมนา / จัดเลี้ยง"}
                 </p>
               </div>
             </div>
@@ -1404,7 +1418,7 @@ function BookingWizardContent() {
                   aria-describedby="attendees-hint"
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
-                <p id="attendees-hint" className="text-xs text-[#595963]">ตรวจความจุสูงสุดเทียบกับจำนวนนี้ (ไม่เกิน {maxCapacity} คน)</p>
+                <p id="attendees-hint" className="text-xs text-[#595963]">ตรวจความจุสูงสุดเทียบกับจำนวนนี้รวมวิทยากร (ไม่เกิน {maxCapacity} คน)</p>
               </div>
 
               <div className="space-y-1.5">
@@ -1418,6 +1432,21 @@ function BookingWizardContent() {
                   className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
                 />
                 <p id="staff-hint" className="text-xs text-[#595963]">(ไม่นับรวมความจุห้อง แต่ใช้คำนวณจำนวนอาหาร)</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="speaker-count" className="text-xs sm:text-sm font-bold text-[#1e1e24]">จำนวนวิทยากร (คน)</label>
+                <input
+                  id="speaker-count"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={formData.speaker_count ?? 0}
+                  onChange={(e) => updateFormData({ speaker_count: Number(e.target.value) })}
+                  aria-describedby="speaker-hint"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] placeholder:text-[#6b6b75] focus:outline-none focus:ring-2 focus:ring-[#582c83] text-sm touch-target shadow-2xs"
+                />
+                <p id="speaker-hint" className="text-xs text-[#595963]">นับแยกจากผู้เข้าร่วมและผู้จัดงาน (นับรวมความจุห้อง)</p>
               </div>
 
               <div className="space-y-1.5">
@@ -2442,8 +2471,8 @@ function BookingWizardContent() {
                           จัดอาหารให้:{" "}
                           <span className="font-semibold text-[#1e1e24]">
                             {[
-                              extra.food_audience.lunch ? `อาหารกลางวัน ${FOOD_AUDIENCE_LABELS[extra.food_audience.lunch]}` : "",
-                              extra.food_audience.snack ? `อาหารว่าง ${FOOD_AUDIENCE_LABELS[extra.food_audience.snack]}` : "",
+                              extra.food_audience.lunch ? `อาหารกลางวัน ${foodAudienceLabel(extra.food_audience.lunch)}` : "",
+                              extra.food_audience.snack ? `อาหารว่าง ${foodAudienceLabel(extra.food_audience.snack)}` : "",
                             ].filter(Boolean).join(", ")}
                           </span>
                         </p>
@@ -2465,7 +2494,7 @@ function BookingWizardContent() {
                     </>
                   );
                 })()}
-                <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count} = รวม {(Number(formData.attendees_count) || 0) + (Number(formData.staff_count) || 0)} คน</p>
+                <p className="text-xs text-[#595963]">ผู้เข้าร่วม {formData.attendees_count} + เจ้าหน้าที่ {formData.staff_count}{speakers ? ` + วิทยากร ${speakers}` : ""} = รวม {totalPeople} คน</p>
                 <p className="text-xs text-[#595963]">ผังโต๊ะ: {TABLE_LAYOUT_CATALOG.find((l) => l.id === formData.table_layout)?.name ?? formData.table_layout} | VVIP: {formData.vvip_seats} | VIP: {formData.vip_seats}</p>
                 {formattedEquipmentList.length > 0 && (
                   <div className="pt-2 border-t border-[#e6e2ea]/60 space-y-1">

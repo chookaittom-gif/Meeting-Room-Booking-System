@@ -5,7 +5,7 @@ import { FOOD_AUDIENCE_LABELS, type BookingExtraDetails, type FoodItemCatalog } 
 
 type Audience = keyof typeof FOOD_AUDIENCE_LABELS;
 
-const HEADCOUNT: Record<Audience, number> = { all: 55, participants: 50, organizers: 5 };
+const HEADCOUNT: Record<Audience, number> = { all: 55, participants: 50, organizers: 5, speakers: 0 };
 
 function meals(catalog: Record<string, FoodItemCatalog>, lunch: Audience, snack: Audience, extra: BookingExtraDetails = {}) {
   const items = [

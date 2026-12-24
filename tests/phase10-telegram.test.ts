@@ -305,7 +305,7 @@ describe('Phase 10: Telegram notification settings and messages', () => {
     expect(tgSends()[0].body.text).toContain('CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว');
 
     calls.length = 0; // a refused transition sends nothing
-    expect((await setStatus(b, 'approved', 'cancelled')).status).toBe(409);
+    expect((await setStatus(b, 'approved', 'cancelled', 'ซ้ำ')).status).toBe(409);
     expect(tgSends()).toHaveLength(0);
   });
 

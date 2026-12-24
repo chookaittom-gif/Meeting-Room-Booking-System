@@ -138,21 +138,21 @@ describe('Phase 12: multi-day consecutive booking', () => {
   it('12.9 acting on a non-lead day still changes the whole group', async () => {
     const { booking } = await createBookingAtomic(db, payload());
     const day2 = (await rows())[1];
-    await updateBookingStatus(db, day2.id, 'pending', 'cancelled', 'admin_chookait');
+    await updateBookingStatus(db, day2.id, 'pending', 'cancelled', 'admin_chookait', 'ยกเลิก');
     expect((await rows()).map((r) => r.status)).toEqual(['cancelled', 'cancelled', 'cancelled']);
     expect(booking.id).not.toBe(day2.id);
   });
 
   it('12.10 cancelled days free the room for a new booking', async () => {
     const { booking } = await createBookingAtomic(db, payload());
-    await updateBookingStatus(db, booking.id, 'pending', 'cancelled', 'admin_chookait');
+    await updateBookingStatus(db, booking.id, 'pending', 'cancelled', 'admin_chookait', 'ยกเลิก');
     const again = await createBookingAtomic(db, payload({ items: [] }));
     expect(again.isExisting).toBe(false);
   });
 
   it('12.11 deleting a cancelled group removes all days and dependent rows', async () => {
     const { booking } = await createBookingAtomic(db, payload());
-    await updateBookingStatus(db, booking.id, 'pending', 'cancelled', 'admin_chookait');
+    await updateBookingStatus(db, booking.id, 'pending', 'cancelled', 'admin_chookait', 'ยกเลิก');
     await deleteBooking(db, booking.id);
     expect(await rows()).toHaveLength(0);
     for (const tbl of ['booking_items', 'booking_status_history', 'notifications']) {

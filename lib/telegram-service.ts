@@ -20,6 +20,9 @@ import {
   formatDietSummary,
   formatSnackTimes,
   formatFoodAudience,
+  peopleTotal,
+  peopleBreakdown,
+  speakerCount,
   formatOnlineMeeting,
   onlineMeetingUrl } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
@@ -313,7 +316,7 @@ export function pendingText(b: BookingWithDetails): string {
       `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
-      `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
+      `👥 จำนวนคน: รวม ${peopleTotal(b)} คน${speakerCount(b) ? ` (วิทยากร ${speakerCount(b)})` : ""}`,
       ...(formatFoodAudience(b) ? [`🍽️ จัดอาหารให้: ${esc(formatFoodAudience(b))}`] : []),
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       "",
@@ -339,7 +342,7 @@ export function approvedText(b: BookingWithDetails): string {
       `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
-      `👥 จำนวนคน: รวม ${b.attendees_count + b.staff_count} คน`,
+      `👥 จำนวนคน: รวม ${peopleTotal(b)} คน${speakerCount(b) ? ` (วิทยากร ${speakerCount(b)})` : ""}`,
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       "",
       detailBlock([
@@ -364,7 +367,7 @@ function closedText(b: BookingWithDetails, info: ClosedInfo): string {
       : info.wasApproved
         ? "⚫ <b>CANCELLED · ยกเลิกการจองที่อนุมัติแล้ว</b>"
         : "⚫ <b>CANCELLED · ยกเลิกคำขอจอง</b>";
-  // Only rejection reasons are typed by an admin; cancel reasons are fixed UI strings.
+  // Cancel reasons stay in the booking history; the group message shows rejection reasons only.
   // Cap keeps the message under Telegram's 4096-char limit.
   const reason = info.status === "rejected" ? (info.reason ?? "").trim().slice(0, 500) : "";
   return [
@@ -573,7 +576,7 @@ function formatDailySummaryBlock(
 ): string {
   const startClock = formatThaiEpochTime(b.starts_at).replace(" น.", "");
   const endClock = formatThaiEpochTime(b.ends_at);
-  const totalPeople = (b.attendees_count ?? 0) + (b.staff_count ?? 0);
+  const totalPeople = peopleTotal(b);
   const dayTag =
     b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
   const org = b.organization_name?.trim() ? ` (${esc(b.organization_name.trim())})` : "";
@@ -608,7 +611,7 @@ function formatDailySummaryBlock(
     headerLine,
     `   📌 <b>${esc(b.activity_name)}</b>${org}`,
     `   👤 ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
-    `   👥 ${totalPeople} คน (ผู้เข้าร่วม ${b.attendees_count ?? 0} + ผู้จัดงาน ${b.staff_count ?? 0})`,
+    `   👥 ${totalPeople} คน (${peopleBreakdown(b, "ผู้จัดงาน")})`,
     ...setupLine,
     ...layoutLine,
     ...equipmentLine,

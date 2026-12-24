@@ -359,15 +359,21 @@ export const MAX_LAYOUT_IMAGES = 3;
 
 /** Stored as JSON in bookings.extra_details */
 /** Who the lunch / snack order is for; absent = everyone (participants + organizers). */
-export type FoodAudience = 'all' | 'participants' | 'organizers';
-export const FOOD_AUDIENCE_LABELS: Record<FoodAudience, string> = {
+export const FOOD_GROUPS = ['participants', 'organizers', 'speakers'] as const;
+export type FoodGroup = (typeof FOOD_GROUPS)[number];
+/** 'all', one group (also the shape of old bookings), or several groups. */
+export type FoodAudience = 'all' | FoodGroup | FoodGroup[];
+export const FOOD_AUDIENCE_LABELS: Record<'all' | FoodGroup, string> = {
   all: 'ทั้งหมด',
   participants: 'เฉพาะผู้เข้าร่วม',
   organizers: 'เฉพาะผู้จัดงาน',
+  speakers: 'เฉพาะวิทยากร',
 };
 
 export interface BookingExtraDetails {
   food_audience?: { lunch?: FoodAudience; snack?: FoodAudience };
+  /** Speakers are counted on top of attendees and staff. */
+  speaker_count?: number;
   diet?: { halal?: number; vegetarian?: number; jay?: number; allergy?: number; allergy_note?: string };
   snack_times?: { morning?: string; afternoon?: string }; // "HH:MM"
   online_meeting?: OnlineMeetingDetails;

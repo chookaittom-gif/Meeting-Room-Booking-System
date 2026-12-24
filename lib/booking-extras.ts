@@ -1,4 +1,4 @@
-import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails, FOOD_AUDIENCE_LABELS, FOOD_CATALOG } from "./types";
+import { ONLINE_MEETING_PLATFORMS, isValidMeetingUrl, type BookingExtraDetails, type FoodAudience, type FoodGroup, FOOD_AUDIENCE_LABELS, FOOD_GROUPS, FOOD_CATALOG } from "./types";
 import { formatThaiEpochTime, formatThaiEpochDate } from "./date-utils";
 
 /** Fields of a stored booking used by the notification extras (all optional for old rows). */
@@ -98,24 +98,64 @@ export function formatOnlineMeeting(b: ExtraSource): string | null {
   return url ? `${name} – ${url}` : name;
 }
 
+const GROUP_NAMES: Record<FoodGroup, string> = {
+  participants: "ผู้เข้าร่วม",
+  organizers: "ผู้จัดงาน",
+  speakers: "วิทยากร",
+};
+
+/** Groups behind a stored choice; absent or "all" means every group. */
+export function foodGroupsOf(audience: FoodAudience | null | undefined): FoodGroup[] {
+  if (!audience || audience === "all") return [...FOOD_GROUPS];
+  const list: readonly string[] = Array.isArray(audience) ? audience : [audience];
+  return FOOD_GROUPS.filter((g) => list.includes(g));
+}
+
+/** "ทั้งหมด", "เฉพาะวิทยากร" or "ผู้จัดงาน + วิทยากร"; empty for unreadable data. */
+export function foodAudienceLabel(audience: FoodAudience | null | undefined): string {
+  if (!audience || audience === "all") return FOOD_AUDIENCE_LABELS.all;
+  const groups = foodGroupsOf(audience);
+  return groups.length === 1 ? FOOD_AUDIENCE_LABELS[groups[0]] : groups.map((g) => GROUP_NAMES[g]).join(" + ");
+}
+
+export function speakerCount(b: ExtraSource): number {
+  const n = Number(parseExtraDetails(b.extra_details)?.speaker_count);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+/** Everyone in the room: attendees + staff + speakers. */
+export function peopleTotal(b: ExtraSource): number {
+  return (b.attendees_count ?? 0) + (b.staff_count ?? 0) + speakerCount(b);
+}
+
+export function peopleBreakdown(b: ExtraSource, staffWord = "เจ้าหน้าที่"): string {
+  const speakers = speakerCount(b);
+  return `ผู้เข้าร่วม ${b.attendees_count ?? 0} + ${staffWord} ${b.staff_count ?? 0}${speakers ? ` + วิทยากร ${speakers}` : ""}`;
+}
+
 /** "อาหารกลางวัน: ทั้งหมด (55 คน)" per ordered meal; a meal with no stored choice means everyone. */
 export function formatFoodAudience(b: ExtraSource, withCount = true): string | null {
   const stored = parseExtraDetails(b.extra_details)?.food_audience;
   const items = [...(b.items ?? []), ...(b.day_menus ?? []).flatMap((m) => m.items)];
   const served = new Set(items.map((i) => FOOD_CATALOG[i.item_code ?? ""]?.category));
-  const participants = b.attendees_count ?? 0;
-  const organizers = b.staff_count ?? 0;
-  const headcount = { all: participants + organizers, participants, organizers };
+  const headcount: Record<FoodGroup, number> = {
+    participants: b.attendees_count ?? 0,
+    organizers: b.staff_count ?? 0,
+    speakers: speakerCount(b),
+  };
   const parts = (
     [
       ["lunch", "อาหารกลางวัน"],
       ["snack", "อาหารว่าง"],
     ] as const
   ).flatMap(([meal, name]) => {
-    const audience = served.has(meal) ? (stored?.[meal] ?? "all") : undefined;
-    if (!audience || !FOOD_AUDIENCE_LABELS[audience]) return [];
-    const count = withCount && headcount[audience] ? ` (${headcount[audience].toLocaleString("th-TH")} คน)` : "";
-    return [`${name}: ${FOOD_AUDIENCE_LABELS[audience]}${count}`];
+    if (!served.has(meal)) return [];
+    const audience = stored?.[meal];
+    const groups = foodGroupsOf(audience);
+    if (groups.length === 0) return [];
+    const total = groups.reduce((sum, g) => sum + headcount[g], 0);
+    const count = withCount && total ? ` (${total.toLocaleString("th-TH")} คน)` : "";
+    return [`${name}: ${foodAudienceLabel(audience)}${count}`];
   });
   return parts.length > 0 ? parts.join(", ") : null;
 }

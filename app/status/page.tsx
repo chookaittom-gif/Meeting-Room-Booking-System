@@ -227,20 +227,21 @@ function BookingStatus() {
             (cancelOpen ? (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 space-y-2">
                 <label htmlFor="cancel-reason" className="block text-xs sm:text-sm font-bold text-rose-900">
-                  ยืนยันยกเลิกการจองนี้{days > 1 ? `ทั้ง ${days} วัน` : ""}? (ย้อนกลับไม่ได้) ระบุเหตุผลได้
+                  ยืนยันยกเลิกการจองนี้{days > 1 ? `ทั้ง ${days} วัน` : ""}? (ย้อนกลับไม่ได้) ระบุเหตุผล <span className="text-rose-600">*</span>
                 </label>
                 <input
                   id="cancel-reason"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   maxLength={300}
+                  required
                   className="w-full min-h-[44px] px-3 rounded-xl border border-rose-200 bg-white text-sm"
                 />
                 <div className="flex justify-end gap-2">
                   <button type="button" disabled={isCancelling} onClick={() => setCancelOpen(false)} className="min-h-[44px] px-4 rounded-xl border border-[#e6e2ea] bg-white text-sm font-bold disabled:opacity-50">
                     ไม่ยกเลิก
                   </button>
-                  <button type="button" disabled={isCancelling} onClick={handleCancel} className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold disabled:opacity-50">
+                  <button type="button" disabled={isCancelling || !cancelReason.trim()} onClick={handleCancel} className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold disabled:opacity-50">
                     {isCancelling ? "กำลังยกเลิก..." : "ยืนยันยกเลิก"}
                   </button>
                 </div>

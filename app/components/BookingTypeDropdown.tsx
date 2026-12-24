@@ -101,7 +101,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
                 หน่วยงานภายใน ม.สวนดุสิต
               </span>
               <span className="block text-xs text-[#52525b] mt-0.5 leading-snug">
-                สำหรับบุคลากรภายใน • อัตราเดียวกับหน่วยงานภายนอก
+                สำหรับบุคลากรภายใน
               </span>
             </span>
           </Link>
@@ -120,7 +120,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
                 หน่วยงานภายนอก / บุคคลทั่วไป
               </span>
               <span className="block text-xs text-[#52525b] mt-0.5 leading-snug">
-                คิดอัตราค่าบริการปกติ • อบรมสัมมนา / จัดเลี้ยง
+                อบรมสัมมนา / จัดเลี้ยง
               </span>
             </span>
           </Link>

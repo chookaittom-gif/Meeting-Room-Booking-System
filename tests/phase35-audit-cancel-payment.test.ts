@@ -25,7 +25,7 @@ describe('Phase 35: audit log, booker self-cancel, payment method', () => {
     table_layout: 'classroom', vvip_seats: 0, vip_seats: 0, starts_at: at(10), ends_at: at(10) + 3 * 3600, items: [], ...over,
   });
   const cancel = (code: string, last4 = '5678') =>
-    selfCancel(new NextRequest('http://localhost/api/bookings/self-cancel', { method: 'POST', body: JSON.stringify({ code, phone_last4: last4 }) }));
+    selfCancel(new NextRequest('http://localhost/api/bookings/self-cancel', { method: 'POST', body: JSON.stringify({ code, phone_last4: last4, reason: 'ติดภารกิจ' }) }));
   const audit = async () =>
     (await db.prepare('SELECT to_status, actor FROM booking_audit ORDER BY id').all<{ to_status: string; actor: string }>()).results;
 
