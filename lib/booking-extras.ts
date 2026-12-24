@@ -111,11 +111,12 @@ export function foodGroupsOf(audience: FoodAudience | null | undefined): FoodGro
   return FOOD_GROUPS.filter((g) => list.includes(g));
 }
 
-/** "ทั้งหมด", "เฉพาะวิทยากร" or "ผู้จัดงาน + วิทยากร"; empty for unreadable data. */
-export function foodAudienceLabel(audience: FoodAudience | null | undefined): string {
+/** "ทั้งหมด", "เฉพาะวิทยากร" or "ผู้จัดงาน + วิทยากร"; empty for unreadable data. With speakers, organizers alone says it leaves them out. */
+export function foodAudienceLabel(audience: FoodAudience | null | undefined, speakers = 0): string {
   if (!audience || audience === "all") return FOOD_AUDIENCE_LABELS.all;
   const groups = foodGroupsOf(audience);
-  return groups.length === 1 ? FOOD_AUDIENCE_LABELS[groups[0]] : groups.map((g) => GROUP_NAMES[g]).join(" + ");
+  const label = groups.length === 1 ? FOOD_AUDIENCE_LABELS[groups[0]] : groups.map((g) => GROUP_NAMES[g]).join(" + ");
+  return speakers > 0 && !groups.includes("speakers") ? label.replace("ผู้จัดงาน", "ผู้จัดงาน (ไม่รวมวิทยากร)") : label;
 }
 
 /** Stored form of a picked set: "all", one group, or a list. Empty groups drop out; nothing left means everyone. */
@@ -169,7 +170,7 @@ export function formatFoodAudience(b: ExtraSource, withCount = true): string | n
     if (groups.length === 0) return [];
     const total = groups.reduce((sum, g) => sum + headcount[g], 0);
     const count = withCount && total ? ` (${total.toLocaleString("th-TH")} คน)` : "";
-    return [`${name}: ${foodAudienceLabel(audience)}${count}`];
+    return [`${name}: ${foodAudienceLabel(audience, headcount.speakers)}${count}`];
   });
   return parts.length > 0 ? parts.join(", ") : null;
 }

@@ -2522,8 +2522,8 @@ function BookingWizardContent() {
                           จัดอาหารให้:{" "}
                           <span className="font-semibold text-[#1e1e24]">
                             {[
-                              extra.food_audience.lunch ? `อาหารกลางวัน ${foodAudienceLabel(extra.food_audience.lunch)}` : "",
-                              extra.food_audience.snack ? `อาหารว่าง ${foodAudienceLabel(extra.food_audience.snack)}` : "",
+                              extra.food_audience.lunch ? `อาหารกลางวัน ${foodAudienceLabel(extra.food_audience.lunch, speakers)}` : "",
+                              extra.food_audience.snack ? `อาหารว่าง ${foodAudienceLabel(extra.food_audience.snack, speakers)}` : "",
                             ].filter(Boolean).join(", ")}
                           </span>
                         </p>
