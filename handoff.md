@@ -8,12 +8,22 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `3b9437a6-5e5c-4458-ae89-9338c9baf056` (commit `b700665`)
+- **Latest Deployed Version**: `fa075bdd-e988-4fcb-8145-713594f448f3` (commit `eb35b85`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
   - Database ID: `62750b8e-5aef-4c94-af6f-e5d9a71f7d28`
   - Binding: `DB`
+
+---
+
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — แจ้งการแก้ไขของวันนี้ เวลาอาหารว่าง และเวลาจัดเตรียม (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `fa075bdd-e988-4fcb-8145-713594f448f3` (commit `eb35b85`), rollback `3b9437a6-5e5c-4458-ae89-9338c9baf056`
+- หลัง 05:00 ถ้าแก้จำนวนคน ผังห้อง อุปกรณ์ หรืออาหารของรายการอนุมัติ**วันนี้** จะแจ้งกลุ่มหัว "UPDATED" (ข้อยกเว้นของกติกาเดิม "แจ้งเฉพาะห้อง/วันเวลา")
+- ลบอาหารว่างแล้วล้างเวลาเสิร์ฟ; เลื่อนเวลาแล้วเตือนแอดมินให้ตรวจเวลาเสิร์ฟ; ข้อความเลื่อนวันบอกว่าเวลาจัดเตรียมเดิมถูกยกเลิก
+- **ไฟล์**: route `admin/bookings/[id]`, `AdminEditBookingModal.tsx`, `BookingDetailModal.tsx`, `lib/booking-service.ts`, `lib/telegram-service.ts`, `tests/phase38-auto-approve-notices.test.ts`
+- **ตรวจ**: typecheck, lint, 364 unit ผ่าน; 15 e2e ผ่าน (รันก่อนแก้ `equipmentKey` รอบสุดท้าย); ดู dialog เตือนใน local แล้ว
+- **Production smoke**: `/`, `/calendar`, `/admin/login` 200, `PATCH /api/admin/bookings/[id]` ไม่ login 401 (ไม่ได้ส่งข้อความจริงเข้ากลุ่ม)
 
 ---
 
