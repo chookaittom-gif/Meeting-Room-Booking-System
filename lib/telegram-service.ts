@@ -20,9 +20,7 @@ import {
   formatDietSummary,
   formatSnackTimes,
   formatFoodAudience,
-  peopleTotal,
-  peopleBreakdown,
-  speakerCount,
+  headcountText,
   formatOnlineMeeting,
   onlineMeetingUrl } from "./booking-extras";
 import { MeetingType, ROOM_FEE_CATALOG, RoomFeeInfo, resolveRoomRateTier } from "./types";
@@ -316,7 +314,7 @@ export function pendingText(b: BookingWithDetails): string {
       `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
-      `👥 จำนวนคน: รวม ${peopleTotal(b)} คน${speakerCount(b) ? ` (วิทยากร ${speakerCount(b)})` : ""}`,
+      `👥 จำนวนคน: ${headcountText(b)}`,
       ...(formatFoodAudience(b) ? [`🍽️ จัดอาหารให้: ${esc(formatFoodAudience(b))}`] : []),
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       "",
@@ -342,7 +340,7 @@ export function approvedText(b: BookingWithDetails): string {
       `🏢 ห้อง: ${esc(ROOM_NAMES[b.room_id] || b.room_id)}`,
       `📅 วันที่: ${esc(dateStr)}`,
       `⏰ เวลา: ${esc(timeStr)}`,
-      `👥 จำนวนคน: รวม ${peopleTotal(b)} คน${speakerCount(b) ? ` (วิทยากร ${speakerCount(b)})` : ""}`,
+      `👥 จำนวนคน: ${headcountText(b)}`,
       `💰 ค่าบริการรวม: <b>${esc(formatFeeDisplay(bookingGrandTotal(b), b.meeting_type))}</b>`,
       "",
       detailBlock([
@@ -575,7 +573,6 @@ function formatDailySummaryBlock(
 ): string {
   const startClock = formatThaiEpochTime(b.starts_at).replace(" น.", "");
   const endClock = formatThaiEpochTime(b.ends_at);
-  const totalPeople = peopleTotal(b);
   const dayTag =
     b.days_total && b.days_total > 1 ? ` (วันที่ ${b.day_index ?? 1}/${b.days_total})` : "";
   const org = b.organization_name?.trim() ? ` (${esc(b.organization_name.trim())})` : "";
@@ -610,7 +607,7 @@ function formatDailySummaryBlock(
     headerLine,
     `   📌 <b>${esc(b.activity_name)}</b>${org}`,
     `   👤 ${esc(b.coordinator_name)} (${esc(phone(b.coordinator_phone))})`,
-    `   👥 ${totalPeople} คน (${peopleBreakdown(b, "ผู้จัดงาน")})`,
+    `   👥 ${headcountText(b)}`,
     ...setupLine,
     ...layoutLine,
     ...equipmentLine,

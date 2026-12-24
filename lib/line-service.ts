@@ -1,5 +1,5 @@
 import { DayMenu, menusDiffer, groupFoodTotal } from "./day-menu";
-import { formatFoodAudience, peopleTotal, speakerCount, notificationExtras, onlineMeetingUrl } from "./booking-extras";
+import { formatFoodAudience, headcountText, notificationExtras, onlineMeetingUrl } from "./booking-extras";
 import { epochToBangkokDateStr } from "./calendar-rooms";
 import { buildSampleBooking } from "./sample-data";
 
@@ -456,7 +456,7 @@ export function buildLinePendingFlexMessage(booking: BookingWithDetails): object
                 layout: "horizontal",
                 contents: [
                   { type: "text", text: "จำนวนคน:", size: "xs", color: "#8e8e99", flex: 3 },
-                  { type: "text", text: `รวม ${peopleTotal(booking)} คน${speakerCount(booking) ? ` (วิทยากร ${speakerCount(booking)})` : ""}`, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
+                  { type: "text", text: headcountText(booking), wrap: true, size: "xs", color: "#1e1e24", flex: 5, weight: "bold" },
                 ],
               },
               ...(formatFoodAudience(booking)
@@ -715,7 +715,8 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
                   { type: "text", text: "จำนวนคน:", size: "xs", color: "#8e8e99", flex: 3 },
                   {
                     type: "text",
-                    text: `รวม ${peopleTotal(booking)} คน${speakerCount(booking) ? ` (วิทยากร ${speakerCount(booking)})` : ""}`,
+                    text: headcountText(booking),
+                    wrap: true,
                     size: "xs",
                     color: "#1e1e24",
                     flex: 5,

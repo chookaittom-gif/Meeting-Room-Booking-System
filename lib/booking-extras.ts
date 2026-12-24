@@ -141,9 +141,14 @@ export function peopleTotal(b: ExtraSource): number {
   return (b.attendees_count ?? 0) + (b.staff_count ?? 0);
 }
 
-export function peopleBreakdown(b: ExtraSource, staffWord = "เจ้าหน้าที่"): string {
+export function peopleBreakdown(b: ExtraSource): string {
   const speakers = speakerCount(b);
-  return `ผู้เข้าร่วมทั่วไป ${groupCounts(b.attendees_count ?? 0, 0, speakers).participants} + ${staffWord} ${b.staff_count ?? 0}${speakers ? ` + วิทยากร ${speakers}` : ""}`;
+  return `ผู้เข้าร่วมทั่วไป ${groupCounts(b.attendees_count ?? 0, 0, speakers).participants}${speakers ? ` + วิทยากร ${speakers}` : ""} + ผู้จัดงาน ${b.staff_count ?? 0}`;
+}
+
+/** Same headcount wording in email, LINE and Telegram. */
+export function headcountText(b: ExtraSource): string {
+  return `รวม ${peopleTotal(b)} คน (${peopleBreakdown(b)})`;
 }
 
 /** "อาหารกลางวัน: ทั้งหมด (55 คน)" per ordered meal; a meal with no stored choice means everyone. */

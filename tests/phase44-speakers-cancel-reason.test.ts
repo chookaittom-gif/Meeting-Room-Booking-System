@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
 import { setTestDatabase } from '../lib/db';
 import { createBookingAtomic, updateBookingStatus, updatePendingBooking } from '../lib/booking-service';
-import { formatFoodAudience, peopleTotal } from '../lib/booking-extras';
+import { formatFoodAudience, peopleTotal, headcountText } from '../lib/booking-extras';
 import { POST as selfCancel } from '../app/api/bookings/self-cancel/route';
 import { CreateBookingPayload, FoodAudience, getRoomCapacity } from '../lib/types';
 
@@ -113,5 +113,12 @@ describe('Phase 44: speakers, multi-group food audience, required cancel reason'
 
     await expect(edit({ speaker_count: -1 })).rejects.toThrow('จำนวนวิทยากร');
     await expect(edit({ food_audience: { lunch: ['vip'] } })).rejects.toThrow('กลุ่มผู้รับอาหาร');
+  });
+});
+
+describe('phase44 headcount wording', () => {
+  it('spells out the groups behind the total', () => {
+    const b = { attendees_count: 50, staff_count: 5, extra_details: JSON.stringify({ speaker_count: 2 }) };
+    expect(headcountText(b)).toBe('รวม 55 คน (ผู้เข้าร่วมทั่วไป 48 + วิทยากร 2 + ผู้จัดงาน 5)');
   });
 });
