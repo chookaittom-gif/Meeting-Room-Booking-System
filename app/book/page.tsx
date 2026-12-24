@@ -463,34 +463,50 @@ function BookingWizardContent() {
     updateFormData({ day_menus: next });
   };
 
-  // Changing who eats resets the per-person quantities on every day (tables, booths and drinks keep theirs).
-  const setAudience = (kind: "lunch" | "snack", value: FoodAudience) => {
-    const n = Math.max(1, audienceCount(value));
-    const codes: readonly string[] =
-      kind === "lunch"
-        ? LUNCH_ITEM_CODES.filter((c) => c !== "chinese_table" && c !== "food_booth")
-        : SNACK_SET_CODES.filter((c) => c !== "afternoon_tea");
-    const key = kind === "lunch" ? "lunch_items" : "snack_items";
-    const apply = (m: DayMenuForm): DayMenuForm => ({
-      ...m,
-      [key]: Object.fromEntries(Object.entries(m[key]).map(([c, q]) => [c, q > 0 && codes.includes(c) ? n : q])),
-    });
+  // Changing who eats, or how many speakers, resets the per-person quantities on every day (tables, booths and drinks keep theirs).
+  const setFood = (changed: Partial<Record<"lunch" | "snack", FoodAudience>>, speakerTotal = speakers) => {
+    const counts = { ...groupCount, speakers: speakerTotal };
+    const meals = { ...changed };
+    if (speakerTotal !== speakers) {
+      for (const [kind, stored] of [["lunch", formData.lunch_audience], ["snack", formData.snack_audience]] as const) {
+        if (!meals[kind] && foodGroupsOf(stored).includes("speakers")) meals[kind] = stored ?? "all";
+      }
+    }
+    const sum = (groups: readonly FoodGroup[]) => groups.reduce((t, g) => t + counts[g], 0);
+    const resize = (m: DayMenuForm): DayMenuForm => {
+      const out = { ...m };
+      for (const kind of ["lunch", "snack"] as const) {
+        const audience = meals[kind];
+        if (!audience) continue;
+        const n = Math.max(1, sum(foodGroupsOf(audience)) || sum(FOOD_GROUPS));
+        const codes: readonly string[] =
+          kind === "lunch"
+            ? LUNCH_ITEM_CODES.filter((c) => c !== "chinese_table" && c !== "food_booth")
+            : SNACK_SET_CODES.filter((c) => c !== "afternoon_tea");
+        const key = kind === "lunch" ? "lunch_items" : "snack_items";
+        out[key] = Object.fromEntries(Object.entries(m[key]).map(([c, q]) => [c, q > 0 && codes.includes(c) ? n : q]));
+      }
+      return out;
+    };
+    const shared = resize(sharedMenu);
     updateFormData({
-      [kind === "lunch" ? "lunch_audience" : "snack_audience"]: value,
-      ...(perDayStore ? { day_menus: formData.day_menus.map(apply) } : { [key]: apply(sharedMenu)[key] }),
+      ...(changed.lunch ? { lunch_audience: changed.lunch } : {}),
+      ...(changed.snack ? { snack_audience: changed.snack } : {}),
+      ...(speakerTotal !== speakers ? { speaker_count: speakerTotal } : {}),
+      ...(perDayStore ? { day_menus: formData.day_menus.map(resize) } : { lunch_items: shared.lunch_items, snack_items: shared.snack_items }),
     });
   };
 
   const audiencePicker = (kind: "lunch" | "snack", value: FoodAudience) => {
     const picked = value === "all" ? presentGroups : foodGroupsOf(value);
-    const chip = (key: string, label: string, count: number, checked: boolean, onChange: () => void) => (
+    const chip = (key: string, label: string, count: number, checked: boolean, onChange: () => void, disabled = count < 1) => (
       <label
         key={key}
         className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border text-xs sm:text-sm font-semibold ${
           checked ? "border-[#582c83] bg-[#f5f0fa]" : "border-[#e6e2ea] bg-white"
-        } ${count < 1 ? "opacity-50" : "cursor-pointer"}`}
+        } ${disabled ? "opacity-50" : "cursor-pointer"}`}
       >
-        <input type="checkbox" checked={checked} disabled={count < 1} onChange={onChange} />
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
         {label} ({count.toLocaleString()} คน)
       </label>
     );
@@ -498,14 +514,38 @@ function BookingWizardContent() {
       <fieldset className="space-y-1.5">
         <legend className="text-xs font-bold text-[#582c83]">จัดให้ใคร (เลือกได้หลายกลุ่ม)</legend>
         <div className="flex flex-wrap gap-2">
-          {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setAudience(kind, "all"))}
+          {chip("all", FOOD_AUDIENCE_LABELS.all, totalPeople, value === "all", () => setFood({ [kind]: "all" }))}
           {FOOD_GROUPS.map((g) =>
             chip(g, FOOD_AUDIENCE_LABELS[g], groupCount[g], groupCount[g] > 0 && picked.includes(g), () => {
+              // No speakers yet: ticking the box adds one, and the field below sets the real number
+              if (g === "speakers" && speakers < 1) {
+                const present = FOOD_GROUPS.filter((x) => x === "speakers" || groupCount[x] > 0);
+                setFood({ [kind]: toFoodAudience([...picked, "speakers"], present) }, 1);
+                return;
+              }
               const next = picked.includes(g) ? picked.filter((x) => x !== g) : [...picked, g];
-              if (next.length > 0) setAudience(kind, toAudience(next)); // at least one group stays
-            })
+              if (next.length > 0) setFood({ [kind]: toAudience(next) }); // at least one group stays
+            }, g !== "speakers" && groupCount[g] < 1)
           )}
         </div>
+        <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#1e1e24]">
+          จำนวนวิทยากร (คน)
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={1000}
+            placeholder="0"
+            value={speakers || ""}
+            onChange={(e) => setFood({}, Math.min(1000, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+            className="w-24 min-h-[44px] px-3 rounded-xl border border-[#e6e2ea] bg-white text-center focus:outline-none focus:ring-2 focus:ring-[#582c83]"
+          />
+        </label>
+        {seatedPeople > maxCapacity && (
+          <p role="alert" className="text-xs font-semibold text-red-700">
+            ผู้เข้าร่วมและวิทยากร {seatedPeople} คน เกินความจุห้อง ({maxCapacity} คน)
+          </p>
+        )}
       </fieldset>
     );
   };
@@ -681,7 +721,8 @@ function BookingWizardContent() {
       }
     }
 
-    if (step === 2) {
+    if (step >= 2) {
+      // Speakers can also be changed on the meal pages
       if (seatedPeople > maxCapacity) {
         setErrorMsg(`จำนวนผู้เข้าร่วมและวิทยากร (${seatedPeople} คน) เกินความจุของ${roomName} (${maxCapacity} คน)`);
         return false;
