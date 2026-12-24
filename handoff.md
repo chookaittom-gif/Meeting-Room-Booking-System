@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `bd4a5f88-6d4a-4f59-b3dd-f836d463cfb0` (commit `5c469ac`)
+- **Latest Deployed Version**: `bfde7649-ff20-4376-8d2f-b777211fd7b1` (commit `b05b403`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,20 @@
 
 ---
 
-## ✅ งานล่าสุด (23 ธันวาคม 2569) — แก้ค่าห้อง 0 บาทของใบจองที่อนุมัติแล้ว (แก้ข้อมูลอย่างเดียว, ไม่แก้โค้ด)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ผู้รับอาหารหลายกลุ่ม + วิทยากร, บังคับเหตุผลยกเลิก, ถ้อยคำเรทห้อง (deploy แล้ว)
+
+- **Deploy**: Version `bfde7649-ff20-4376-8d2f-b777211fd7b1` (commit `d638aa0`, `b05b403`; test clock `56aad56`), rollback `bd4a5f88-6d4a-4f59-b3dd-f836d463cfb0` — ย้อนได้โดยไม่กระทบข้อมูล (โค้ดเก่าจะไม่แสดงบรรทัดผู้รับของใบที่เลือกหลายกลุ่ม) ไม่มี migration
+- หน้า 3/4: "จัดให้ใคร" เลือกหลายกลุ่มได้ เพิ่ม "เฉพาะวิทยากร"; ช่อง "จำนวนวิทยากร" เก็บใน `extra_details.speaker_count` นับรวมยอดคนและความจุห้อง แสดงในหน้าสรุป/รายละเอียด, LINE, Telegram, อีเมล
+- ยกเลิกการจองต้องใส่เหตุผล (แอดมิน, ซูเปอร์แอดมิน, ผู้จอง) ตรวจทั้ง UI และ server
+- ตัดข้อความเรื่องอัตราค่าบริการภายใน/ภายนอก (ไม่เปลี่ยนการคำนวณเงินตามเรท)
+- **ไฟล์**: `app/book/page.tsx`, `app/components/` (`AlertDialog`, `BookerCancel`, `BookingDetailModal`, `BookingTypeDropdown`), `app/status/page.tsx`, `app/admin/page.tsx`, `app/api/bookings/self-cancel/route.ts`, `lib/` (`types`, `booking-extras`, `booking-service`, `booking-store`, `email-*`, `line-service`, `telegram-service`), tests
+- **ตรวจ**: typecheck PASS, lint PASS (เหลือ warning เดิม), test 357/357 PASS, UI local desktop + 375px PASS; production smoke: `/`, `/book`, `/status`, `/calendar`, `/admin` = 200, `self-cancel` ไม่ใส่เหตุผล = 400, `/book` หน้า 1-4 เลือกหลายกลุ่มได้ (ไม่ได้ส่งฟอร์ม)
+- **ยังไม่ได้ตรวจบน production**: การยกเลิกจริง และการส่ง LINE/Telegram/อีเมลจริง
+- **ข้อจำกัดที่เหลือ**: Telegram ไม่แสดงเหตุผลยกเลิก; "แก้ไขข้อมูล" ของแอดมินแก้จำนวนวิทยากร/กลุ่มผู้รับไม่ได้; คำเตือนความจุตามผังโต๊ะเทียบเฉพาะผู้เข้าร่วม
+
+---
+
+## ✅ ก่อนหน้า (23 ธันวาคม 2569) — แก้ค่าห้อง 0 บาทของใบจองที่อนุมัติแล้ว (แก้ข้อมูลอย่างเดียว, ไม่แก้โค้ด)
 
 - แก้ผ่านหน้า Admin "แก้ไขข้อมูล" (คงประเภทหน่วยงานภายใน): `BK-202612-HAE3` ค่าห้อง 0 → 5,000 มัดจำ 5,000, `BK-202612-8W77` ค่าห้อง 0 → 8,000 มัดจำ 10,000
 - ตรวจ production D1 แบบอ่านอย่างเดียว: ยอดตรง, มีประวัติใน `booking_audit` ใบละ 1 แถว, `BK-202612-8K76` (ยกเลิก) ไม่เปลี่ยน
