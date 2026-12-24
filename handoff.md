@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ff4d5241-9d15-418b-b143-f66e099ab43e` (commit `201ac6f`)
+- **Latest Deployed Version**: `419b5e0d-21e0-46ab-9220-9b95f7636277` (commit `413df53`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,7 +17,19 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — เหตุผลยกเลิกใน Telegram, คำเตือนผังนับวิทยากร, ยกเลิกเองไม่ติดสลิป (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — ติ๊กวิทยากรและกรอกจำนวนได้ในหน้าอาหาร (deploy แล้ว)
+
+- **Deploy**: Version `419b5e0d-21e0-46ab-9220-9b95f7636277` (commit `413df53`), rollback `ff4d5241-9d15-418b-b143-f66e099ab43e` ไม่มี migration
+- สาเหตุ: ช่อง "เฉพาะวิทยากร" ถูกปิดเมื่อจำนวนเป็น 0 และมีช่องกรอกเฉพาะหน้า 1; ตอนนี้หน้า 3/4 ติ๊กได้ (ใส่ 1 คนก่อน) และมีช่องจำนวน
+- แก้จำนวนแล้วชุดอาหารของมื้อที่รวมวิทยากรปรับตาม (แทนค่าที่พิมพ์เอง); เกินความจุห้องจะเตือนและไปหน้าถัดไปไม่ได้
+- **ไฟล์**: `app/book/page.tsx`
+- **ตรวจ**: typecheck PASS, lint PASS (warning เดิม), test 358/358 PASS, คลิกจริง local หน้าอาหารกลางวัน + 375px PASS; production 6 หน้า = 200 และข้อความใหม่อยู่ใน bundle
+- **ยังไม่ได้ตรวจ**: จองหลายวันแยกเมนู, หน้าสรุป
+- **ค้างจากการทดสอบทั้งระบบ**: E2E ล้ม 10/15 (เครื่องไม่มีเบราว์เซอร์ Playwright เท่าที่เห็นใน log), test 17.11 ล้มแบบสุ่ม 1 ครั้ง, สคริปต์ flow ยังไม่ได้รัน
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — เหตุผลยกเลิกใน Telegram, คำเตือนผังนับวิทยากร, ยกเลิกเองไม่ติดสลิป (deploy แล้ว)
 
 - **Deploy**: Version `ff4d5241-9d15-418b-b143-f66e099ab43e` (commit `201ac6f`), rollback `71f417dd-d6d6-4bc2-93e7-a376517ca353` ไม่มี migration
 - Telegram แสดงเหตุผลยกเลิก (ตัดที่ 500 ตัวอักษร) ทั้งแอดมินและผู้จองยกเลิก; LINE ไม่แจ้งตอนยกเลิกเหมือนเดิม (ผู้ใช้ยืนยัน)
