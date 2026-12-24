@@ -1444,7 +1444,8 @@ function BookingWizardContent() {
                   </div>
               </div>
 
-              <div className="space-y-1.5">
+              {/* Full width so speakers and organizers share the next row */}
+              <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-xs sm:text-sm font-bold text-[#1e1e24]">
                   จำนวนผู้เข้าร่วม (คน) <span className="text-red-500">*</span>
                 </label>

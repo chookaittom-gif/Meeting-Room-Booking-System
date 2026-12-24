@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
@@ -166,16 +166,23 @@ describe('Phase 38: auto approval, room change alert, monthly summary', () => {
       }));
       const body = {
         ...payload(), organization_name: 'หน่วยงานทดสอบ', coordinator_email: 'a@example.com', accept_terms: true, terms_version: TERMS_VERSION,
-        attendees_count: 50, staff_count: 5, items: [{ item_code: 'boxed', quantity: 8 }],
-        extra_details: { speaker_count: 3, food_audience: { lunch: ['organizers', 'speakers'] } },
+        attendees_count: 50, staff_count: 5, items: [{ item_code: 'boxed', quantity: 2 }, { item_code: 'tea1', quantity: 7 }],
+        extra_details: { speaker_count: 2, food_audience: { lunch: 'speakers', snack: ['organizers', 'speakers'] } },
       };
       const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
       expect(created.status).toBeLessThan(300);
       for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
         const text = sent.filter((c) => c.url.includes(host)).map((c) => c.body).join();
-        expect(text, host).toContain('ผู้จัดงาน + วิทยากร');
-        expect(text, host).toContain('รวม 55 คน');
+        expect(text, host).toContain('อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (7 คน)');
+        expect(text, host).toContain('รวม 55 คน (ผู้เข้าร่วมทั่วไป 48 + วิทยากร 2 + ผู้จัดงาน 5)');
       }
+
+      // The morning summary reads its own query: groups by name, headcounts left to the set numbers.
+      sent.length = 0;
+      await sendTelegramDailyApprovedSummary(db, new Date(start * 1000), KEY);
+      const daily = sent.map((c) => c.body).join();
+      expect(daily).toContain('จัดอาหารให้: อาหารกลางวัน: เฉพาะวิทยากร, อาหารว่าง: ผู้จัดงาน + วิทยากร');
+      expect(daily).toContain('รวม 55 คน');
     } finally {
       for (const k of Object.keys(env)) delete process.env[k];
     }
