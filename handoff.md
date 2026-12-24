@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `eccd0cf6-bb06-4cdf-8632-229c3c7a617f` (commit `08846c5`)
+- **Latest Deployed Version**: `3aec1aa5-e6b7-4915-852f-1aeb3a48e319` (commit `e8ac1fc`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,13 +17,23 @@
 
 ---
 
-## ✅ งานล่าสุด (24 ธันวาคม 2569) — ป้ายช่องติ๊กอาหารและเพดานจำนวนคน (deploy แล้ว)
+## ✅ งานล่าสุด (24 ธันวาคม 2569) — คำเตือนจำนวนชุดอาหารเกินจำนวนคน (deploy แล้ว)
+
+- **Deploy**: Version `3aec1aa5-e6b7-4915-852f-1aeb3a48e319` (commit `e8ac1fc`), rollback `eccd0cf6-bb06-4cdf-8632-229c3c7a617f` ไม่มี migration
+- **เปลี่ยน**: หน้าจองและหน้าแก้ไขของผู้ดูแลเตือน (ไม่บล็อก) เมื่อจำนวนชุดมากกว่าคนของกลุ่มที่เลือก; นับเฉพาะรายการต่อคน (`lunch_set`, `buffet150`, `buffet200`, `boxed`, `tea1`, `tea2`) ไม่นับโต๊ะ/ซุ้ม/น้ำดื่ม
+- **ไฟล์**: `lib/booking-extras.ts` (`isOverOrdered`), `app/book/page.tsx`, `app/components/AdminEditBookingModal.tsx`, phase44 test
+- **ตรวจ**: typecheck PASS, lint PASS, test 362/362, ทั้งสองหน้าบนเครื่อง PASS, production `/book` และ script 200
+- **ยังไม่ได้ตรวจ**: ส่งอีเมล/LINE/Telegram จริง
+
+---
+
+## ✅ ก่อนหน้า (24 ธันวาคม 2569) — ป้ายช่องติ๊กอาหารและเพดานจำนวนคน (deploy แล้ว)
 
 - **Deploy**: Version `eccd0cf6-bb06-4cdf-8632-229c3c7a617f` (commit `08846c5`), rollback `31ce3f54-59ff-42bf-af85-665487ebb928` ไม่มี migration
 - **เปลี่ยน**: ช่องติ๊กกลุ่มอาหารไม่มีคำว่า "เฉพาะ" (ข้อความแจ้งเตือนคงเดิม); `(สูงสุด N)` ย้ายไปอยู่ในแถบยอดรวม
 - **ไฟล์**: `lib/types.ts`, `app/book/page.tsx`, `app/components/AdminEditBookingModal.tsx`
 - **ตรวจ**: typecheck PASS, lint PASS, test 361/361; บนเครื่อง 501/500 ถูกบล็อก, จำนวนชุดปรับตามกลุ่มที่เลือก; production หน้า 1 แสดง 60 (สูงสุด 500)
-- **เปิดอยู่ (รอผู้ใช้ตัดสิน)**: ช่อง "จำนวน (ท่าน)" พิมพ์เกินจำนวนคนได้โดยไม่มีคำเตือน
+- **ปิดแล้ว**: เรื่องจำนวนชุดเกินจำนวนคน (เพิ่มคำเตือนใน commit `e8ac1fc`)
 - **ยังไม่ได้ตรวจ**: ส่งอีเมล/LINE/Telegram จริง
 
 ---
