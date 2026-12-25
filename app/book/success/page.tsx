@@ -49,7 +49,7 @@ export default function BookingSuccessPage() {
         </span>
         <h1 className="text-2xl sm:text-3xl font-black text-balance text-[#1e1e24] tracking-tight">จองห้องประชุมเรียบร้อยแล้ว</h1>
         <p className="text-sm text-[#595963] max-w-md mx-auto leading-relaxed">
-          การจองของท่านได้รับการอนุมัติแล้ว และระบบส่งรายละเอียดไปที่อีเมลของท่าน
+          การจองของท่านได้รับการอนุมัติแล้ว กรุณาเก็บรหัสอ้างอิงไว้ใช้ตรวจสอบสถานะ
         </p>
       </div>
 
