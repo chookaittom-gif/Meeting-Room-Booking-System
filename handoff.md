@@ -17,6 +17,12 @@
 
 ---
 
+## ✅ งานล่าสุด (25 ธันวาคม 2569) — แก้ข้อความอีเมลหน้าจองสำเร็จ (deploy แล้ว, ปิดงาน)
+
+- **แก้**: `app/book/success/page.tsx` ไม่บอกว่าส่งอีเมลแล้ว เปลี่ยนเป็นให้เก็บรหัสอ้างอิงไว้ตรวจสอบสถานะ (ปิดข้อสังเกตจากรอบทดสอบ)
+- **Latest Deployed Version**: `55683aaa-a362-4742-b60d-d137b7fff9b4` (commit `996cfed`); rollback `npx wrangler rollback 385d4175-7d7e-4d21-96f4-a8c0b52b33b2`
+- **ตรวจ**: typecheck, lint, unit 365/365, e2e 15/15, หน้าจอ 320px ไม่ล้น; production 7 หน้า 200, `/api/admin/me` 401, ข้อความใหม่แสดงแล้ว
+
 ## ✅ งานล่าสุด (25 ธันวาคม 2569) — ทดสอบรอบปิดงาน (ไม่แก้โค้ด ไม่ deploy)
 
 - **ผล local**: typecheck, lint (มีแต่ warning), unit 365/365, e2e 15/15 (Chrome ในเครื่อง); playwright-cli ตรวจ 10 หน้า × 4 ความกว้าง (320/375/768/1280) ไม่พบ console error, request ล้ม หรือล้นแนวนอน
