@@ -3,7 +3,7 @@ import { getD1Database } from "@/lib/db";
 import {
   getMonthlyReport,
   reportCurrentMonth,
-  lastMonthKeys,
+  reportMonthOptions,
 } from "@/lib/monthly-report";
 import ReportToolbar from "../components/ReportToolbar";
 import MonthlyReportSheet, { buildPrintedAt } from "../components/MonthlyReportSheet";
@@ -33,7 +33,7 @@ export default async function PublicMonthlyReportPage({ searchParams }: Props) {
   const current = reportCurrentMonth();
   const monthKey = /^\d{4}-\d{2}$/.test(params.month || "") ? params.month! : current;
   const report = await getMonthlyReport(db, monthKey);
-  const monthOptions = lastMonthKeys(current, 12).map((key) => ({ key, label: key }));
+  const monthOptions = await reportMonthOptions(db, current);
 
   return (
     <main className="report-page flex-1 w-full max-w-4xl mx-auto px-4 py-6">

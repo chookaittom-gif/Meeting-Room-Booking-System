@@ -3,11 +3,6 @@
 import { useRouter } from "next/navigation";
 import { Printer, ArrowLeft } from "lucide-react";
 
-const THAI_MONTHS = [
-  "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
-  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
-];
-
 interface Props {
   monthKey: string;
   monthOptions: { key: string; label: string }[];
@@ -38,14 +33,11 @@ export default function ReportToolbar({
         aria-label="เลือกเดือนที่ต้องการรายงาน"
         className="px-3 py-2.5 rounded-xl border border-[#e4e2ea] bg-white text-xs font-semibold text-[#1e1e24] focus:outline-none focus:ring-2 focus:ring-[#582c83] touch-target"
       >
-        {monthOptions.map((opt) => {
-          const [y, m] = opt.key.split("-").map(Number);
-          return (
-            <option key={opt.key} value={opt.key}>
-              {THAI_MONTHS[m - 1]} {y + 543}
-            </option>
-          );
-        })}
+        {monthOptions.map((opt) => (
+          <option key={opt.key} value={opt.key}>
+            {opt.label}
+          </option>
+        ))}
       </select>
       <button
         type="button"

@@ -275,6 +275,24 @@ export function thaiMonthYearFull(monthKey: string): string {
   return `${THAI_MONTHS[m - 1]} ${y + 543}`;
 }
 
+/**
+ * Report dropdown months: the last 12 up to the current month, extended forward
+ * to the month of the latest approved booking.
+ */
+export async function reportMonthOptions(db: D1Database, current = reportCurrentMonth()) {
+  const row = await db
+    .prepare(`SELECT MAX(starts_at) AS last FROM bookings WHERE status = 'approved'`)
+    .first<{ last: number | null }>();
+  const latest = row?.last ? reportCurrentMonth(new Date(row.last * 1000)) : current;
+  const [cy, cm] = current.split("-").map(Number);
+  const [ly, lm] = latest.split("-").map(Number);
+  const ahead = Math.max(0, (ly - cy) * 12 + (lm - cm));
+  return lastMonthKeys(monthsAgo(current, -ahead), 12 + ahead).map((key) => ({
+    key,
+    label: key > current ? `${thaiMonthYearFull(key)} (ล่วงหน้า)` : thaiMonthYearFull(key),
+  }));
+}
+
 /** List of the last N month keys ending at the given one */
 export function lastMonthKeys(endKey: string, n = 12): string[] {
   const keys: string[] = [];

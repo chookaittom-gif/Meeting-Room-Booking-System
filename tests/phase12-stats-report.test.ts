@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations, useLegacyPending } from './sqlite-d1-adapter';
-import { getMonthlyReport } from '../lib/monthly-report';
+import { getMonthlyReport, reportMonthOptions } from '../lib/monthly-report';
 import { getBookingStats } from '../lib/stats';
 
 const H = 3600;
@@ -100,5 +100,40 @@ describe('Phase 12: stats and monthly report count a multi-day group once', () =
     expect(s.monthly.find((m) => m.month === '2030-02')!.counts.approved).toBe(1);
     expect(s.monthly.find((m) => m.month === '2030-03')!.counts.approved).toBe(1);
     expect(s.status_summary.approved).toBe(1);
+  });
+});
+
+describe('report month dropdown', () => {
+  let db: D1Database;
+
+  beforeEach(() => {
+    db = createMemoryD1Database();
+    applyAllMigrations(db);
+  });
+
+  it('keeps 12 months when nothing is booked ahead', async () => {
+    const opts = await reportMonthOptions(db, '2026-12');
+    expect(opts).toHaveLength(12);
+    expect(opts[11]).toEqual({ key: '2026-12', label: 'ธันวาคม 2569' });
+  });
+
+  it('extends to the latest approved booking month and marks future months', async () => {
+    // 2027-01-31 23:00 UTC is already February in Bangkok
+    const ts = Math.floor(Date.UTC(2027, 0, 31, 23) / 1000);
+    await db.prepare(`
+      INSERT INTO bookings (
+        id, request_key, booking_code, room_id, activity_name, coordinator_name, coordinator_phone,
+        meeting_type, attendees_count, staff_count, table_layout, starts_at, ends_at, status,
+        total_price_thb, room_fee_thb, deposit_thb, created_at, updated_at
+      ) VALUES ('f', 'f-rk', 'F1', 'floor7', 'อบรม', 'สุดา', '0891234567',
+        'seminar', 50, 2, 'classroom', ?, ?, 'approved', 0, 0, 0, 1, 1)
+    `).bind(ts, ts + 3600).run();
+    const opts = await reportMonthOptions(db, '2026-12');
+    expect(opts).toHaveLength(14);
+    expect(opts[0].key).toBe('2026-01');
+    expect(opts.slice(-2)).toEqual([
+      { key: '2027-01', label: 'มกราคม 2570 (ล่วงหน้า)' },
+      { key: '2027-02', label: 'กุมภาพันธ์ 2570 (ล่วงหน้า)' },
+    ]);
   });
 });
