@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `db3394e9-9886-41de-901f-4ce2980174b1` (commit `1391518`)
+- **Latest Deployed Version**: `385d4175-7d7e-4d21-96f4-a8c0b52b33b2` (commit `dd6f760`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,12 +17,13 @@
 
 ---
 
-## 🟡 งานล่าสุด (25 ธันวาคม 2569) — ลดความแน่นของเมนูบนมือถือ (commit `dd6f760`, ยังไม่ deploy, ยังไม่ push)
+## ✅ งานล่าสุด (25 ธันวาคม 2569) — ลดความแน่นของเมนูบนมือถือ (deploy แล้ว)
 
 - จอเล็กกว่า 640px เอากรอบ/พื้นหลังรายปุ่มออก; ปุ่ม "จอง" ซ่อนลูกศรเมื่อแคบกว่า 400px; "เข้าระบบ" เปลี่ยนเป็น "ผู้ดูแล"
 - ไฟล์: `app/layout.tsx`, `app/components/BookingTypeDropdown.tsx`
 - ตรวจ: typecheck, lint, 365 unit ผ่าน; วัด local ที่ 320/360px ไม่ล้น พื้นที่แตะ 44px
-- ค้าง: `npm run deploy`, smoke check, push; rollback `db3394e9-9886-41de-901f-4ce2980174b1`
+- Deploy: Version `385d4175-7d7e-4d21-96f4-a8c0b52b33b2` (commit `dd6f760`), rollback `db3394e9-9886-41de-901f-4ce2980174b1`
+- Production smoke: `/`, `/book`, `/status`, `/stats`, `/calendar`, `/admin/login` 200, `/api/admin/me` 401
 - ยืนยันกติกาแจ้งเตือนเดิม (ผู้ใช้เลือกคงไว้): แก้ห้อง/วันเวลาแจ้งทันที, ชื่อกิจกรรม/หน่วยงาน/ผู้ประสานงานไม่แจ้ง
 
 ## ✅ งานล่าสุด (25 ธันวาคม 2569) — แก้ UI มือถือ 6 จุด (deploy แล้ว, ปิดงาน)
