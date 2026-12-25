@@ -231,7 +231,7 @@ export default function HomePage() {
                   <h3 className="text-lg sm:text-xl font-extrabold text-[#18181b]">
                     {currentRoom.title}
                   </h3>
-                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${currentRoom.badgeColor}`}>
+                  <span className={`shrink-0 whitespace-nowrap text-xs font-bold px-2.5 py-0.5 rounded-md border ${currentRoom.badgeColor}`}>
                     {currentRoom.floorLabel}
                   </span>
                 </div>

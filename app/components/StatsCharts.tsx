@@ -79,7 +79,7 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
       {/* phones scroll the plot, so the value axis is pinned over its left edge */}
       <svg viewBox={`0 0 ${PAD_L} ${H}`} className="sm:hidden absolute -left-1 top-0 z-[5] h-[195px] w-[29.5px] pl-1 bg-white pointer-events-none" aria-hidden="true">
         {gridLines.map((g) => (
-          <text key={g.label} x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="13" fill="#6b6b76">{g.label}</text>
+          <text key={g.label} x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" className="text-[16px]" fill="#6b6b76">{g.label}</text>
         ))}
       </svg>
       <div ref={scrollRef} className="overflow-x-auto -mx-1 px-1 pb-1">
@@ -89,7 +89,7 @@ export function MonthlyTrendChart({ monthly, mode }: MonthlyTrendProps) {
             {gridLines.map((g) => (
               <g key={g.label}>
                 <line x1={PAD_L} x2={W - 8} y1={g.y} y2={g.y} stroke="#e8e4ee" strokeWidth="1" />
-                <text x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" fontSize="10" fill="#6b6b76">
+                <text x={PAD_L - 6} y={g.y + 3.5} textAnchor="end" className="text-[16px] sm:text-[12px]" fill="#6b6b76">
                   {g.label}
                 </text>
               </g>
@@ -202,7 +202,7 @@ function MonthLabel({ cx, y, month, idx, total }: { cx: number; y: number; month
   const skip = total > 8 ? (idx % 2 === 1 ? true : false) : false;
   if (skip) return null;
   return (
-    <text x={cx} y={y} textAnchor="middle" fontSize="10" fill="#595963" fontWeight={600}>
+    <text x={cx} y={y} textAnchor="middle" className="text-[16px] sm:text-[12px]" fill="#595963" fontWeight={600}>
       {month}
     </text>
   );
@@ -253,7 +253,7 @@ export function StatusDonut({ summary }: DonutProps) {
         <text x="70" y="66" textAnchor="middle" fontSize="24" fontWeight="800" fill="#1e1e24">
           {total}
         </text>
-        <text x="70" y="84" textAnchor="middle" fontSize="10" fill="#6b6b76">
+        <text x="70" y="84" textAnchor="middle" fontSize="12" fill="#6b6b76">
           คำขอทั้งหมด
         </text>
       </svg>

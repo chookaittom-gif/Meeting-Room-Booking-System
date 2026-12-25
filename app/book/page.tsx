@@ -2605,7 +2605,7 @@ function BookingWizardContent() {
                   </div>
                   <div className="pt-2 border-t border-[#e6e2ea] flex items-center justify-between font-black text-base">
                     <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
-                    <span className="text-[#582c83] text-lg">{grandTotalPrice.toLocaleString()} บาท</span>
+                    <span className="text-[#582c83] text-lg shrink-0 whitespace-nowrap">{grandTotalPrice.toLocaleString()} บาท</span>
                   </div>
                 </div>
 
@@ -2770,7 +2770,7 @@ function BookingWizardContent() {
               type="button"
               onClick={handleBack}
               disabled={isSubmitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] hover:bg-gray-50 font-bold text-sm touch-target transition-colors disabled:opacity-50 shadow-2xs"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-5 py-2.5 rounded-xl border border-[#e6e2ea] bg-white text-[#1e1e24] hover:bg-gray-50 font-bold text-sm touch-target transition-colors disabled:opacity-50 shadow-2xs"
             >
               <ChevronLeft className="w-4 h-4" />
               ย้อนกลับ

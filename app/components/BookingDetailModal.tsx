@@ -358,7 +358,7 @@ export default function BookingDetailModal({
                       </div>
                     )}
                     <div className="pt-2.5 border-t border-[#e6e2ea] flex justify-between items-center gap-2 text-base font-black">
-                      <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT):</span>
+                      <span className="text-[#1e1e24]">ยอดรวมทั้งสิ้น (รวม VAT{selectedBookingDetails.deposit_thb ? " ไม่รวมเงินมัดจำ" : ""}):</span>
                       <span className="text-[#582c83] shrink-0">{modalGrandTotal.toLocaleString()} บาท</span>
                     </div>
                   </div>

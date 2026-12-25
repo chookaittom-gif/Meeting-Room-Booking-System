@@ -47,7 +47,7 @@ export function CoordinatorContactCard({
         <div className="min-w-0">
           <p className="text-xs font-bold text-[#582c83]">ติดต่อสอบถาม / ประสานงานจองห้องประชุม</p>
           <p className="text-sm font-black text-[#1e1e24] break-words">
-            คุณนาถลดา ศรียะพันธ์ <span className="font-bold text-[#582c83]">(โทร 085-032-8101)</span>
+            คุณนาถลดา ศรียะพันธ์
           </p>
         </div>
       </div>

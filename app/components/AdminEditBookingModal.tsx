@@ -337,7 +337,7 @@ export function AdminEditBookingModal({ booking, onClose, onSaved }: AdminEditBo
             <h3 id="admin-edit-booking-title" className="font-black text-base sm:text-lg text-[#1e1e24]">
               แก้ไขข้อมูลใบจอง ({booking.status === "approved" ? "อนุมัติแล้ว" : "รออนุมัติ"})
             </h3>
-            <p className="text-xs text-[#595963] mt-0.5 font-mono font-semibold truncate">
+            <p className="text-xs text-[#595963] mt-0.5 font-mono font-semibold break-words">
               {booking.booking_code} • ระบบตรวจห้องชนและคำนวณราคาใหม่อัตโนมัติเมื่อบันทึก
             </p>
           </div>
