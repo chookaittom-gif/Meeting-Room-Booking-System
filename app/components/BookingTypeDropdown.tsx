@@ -67,7 +67,7 @@ export function BookingTypeDropdown({ variant = "nav", roomId }: BookingTypeDrop
           )}
         </span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""} ${variant === "nav" ? "hidden min-[400px]:block" : ""}`}
           aria-hidden="true"
         />
       </button>
