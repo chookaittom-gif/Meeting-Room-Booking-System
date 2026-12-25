@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `385d4175-7d7e-4d21-96f4-a8c0b52b33b2` (commit `dd6f760`)
+- **Latest Deployed Version**: `2b3b5d2c-4f46-46bb-8a3e-ee8185471a48` (commit `b010293`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,13 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (25 ธันวาคม 2569) — dropdown รายงานเลือกเดือนล่วงหน้าได้ (deploy แล้ว)
+
+- **แก้**: `/report` แสดง 12 เดือนย้อนหลัง + ล่วงหน้าถึงเดือนของการจองอนุมัติล่าสุด, ติดป้าย "(ล่วงหน้า)"
+- **ไฟล์**: `lib/monthly-report.ts` (`reportMonthOptions`), `app/report/page.tsx`, `app/components/ReportToolbar.tsx`, `tests/phase12-stats-report.test.ts`
+- **Latest Deployed Version**: `2b3b5d2c-4f46-46bb-8a3e-ee8185471a48` (commit `b010293`); rollback `npx wrangler rollback 55683aaa-a362-4742-b60d-d137b7fff9b4`
+- **ตรวจ**: typecheck ผ่าน, test 367/367, lint exit 0 (รอบแรกออก exit 1 ทำซ้ำไม่ได้); production `/report`, `/report?month=2027-01`, `/` ตอบ 200 และมีตัวเลือกมกราคม 2570
 
 ## ✅ งานล่าสุด (25 ธันวาคม 2569) — ยืนยันปิดงาน
 
