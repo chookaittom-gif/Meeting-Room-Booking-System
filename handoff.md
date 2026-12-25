@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `ca0a3c66-287a-402c-b62a-f501cf6e73df` (commit `c18efa0`)
+- **Latest Deployed Version**: `db3394e9-9886-41de-901f-4ce2980174b1` (commit `1391518`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,20 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (25 ธันวาคม 2569) — แก้ UI มือถือ 6 จุด (deploy แล้ว, ปิดงาน)
+- **Deploy**: Version `db3394e9-9886-41de-901f-4ce2980174b1` (commit `1391518`), rollback `ca0a3c66-287a-402c-b62a-f501cf6e73df`
+- **Production smoke**: `/`, `/book`, `/stats`, `/pay`, `/status`, `/admin/login` 200, `/api/admin/me` 401
+
+- ไฟล์: `app/page.tsx`, `app/book/page.tsx`, `BookingDetailModal.tsx`, `AdminEditBookingModal.tsx`, `CoordinatorContactCard.tsx`, `StatsCharts.tsx`
+- ตรวจ: typecheck, lint, 365 unit ผ่าน; 15 e2e ผ่าน (รันด้วย Chrome ในเครื่อง เพราะ chromium ของ Playwright ยังไม่ได้ติดตั้ง); ดูภาพจอ 375px และกราฟจอคอมแล้ว
+
+## ✅ งานล่าสุด (25 ธันวาคม 2569) — ตรวจ UI มือถือ 320/375px (ตรวจอย่างเดียว ไม่แก้โค้ด)
+
+- หน้าหลัก ๆ ฟอร์มจอง 5 หน้า และ popup รายละเอียด/แก้ไขใบจอง: ไม่พบหน้าล้นแนวนอน ช่องกรอก < 16px หรือ console error
+- ควรปรับ: popup รายละเอียด "ยอดรวมทั้งสิ้น (รวม VAT)" ไม่บอกว่าไม่รวมเงินมัดจำ (`BookingDetailModal.tsx:361`); หน้า 5 ของฟอร์มจอง ปุ่มย้อนกลับและยอดรวมตกสองบรรทัด (`app/book/page.tsx:2776`, `2607`)
+- เล็กน้อย: เบอร์ในการ์ดผู้ประสานงานซ้ำและตัดกลางเบอร์ (`CoordinatorContactCard.tsx:50`), ป้าย "ชั้น 7" ตกสองบรรทัด (`app/page.tsx:234`), หัวย่อย popup แก้ไขถูกตัด (`AdminEditBookingModal.tsx:341`), ตัวอักษรกราฟสถิติ 10px (`StatsCharts.tsx:92,205`)
+- ยังไม่ได้ตรวจ: popup ตั้งค่าแอดมิน, กระดิ่ง, แท็บ Audit, ปฏิทินที่มีรายการ, ผลค้นหาสถานะ/ยกเลิก, การส่งฟอร์มจริง, iPhone จริง/Safari (ตรวจบน local ด้วย Chrome จำลองจอ บล็อก write ยกเว้น login)
 
 ## ✅ งานล่าสุด (24 ธันวาคม 2569) — ลดภาพเคลื่อนไหว และลบภาพที่ไม่ได้ใช้ (deploy แล้ว, ปิดงาน)
 - **Deploy**: Version `ca0a3c66-287a-402c-b62a-f501cf6e73df` (commit `c18efa0`), rollback `7a57b79e-4295-485e-a6aa-be6579a8f943`
