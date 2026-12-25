@@ -276,18 +276,22 @@ export function thaiMonthYearFull(monthKey: string): string {
 }
 
 /**
- * Report dropdown months: the last 12 up to the current month, extended forward
- * to the month of the latest approved booking.
+ * Report dropdown months: from the first approved booking (at least the last 12
+ * months) to the latest approved booking (at least the current month).
  */
 export async function reportMonthOptions(db: D1Database, current = reportCurrentMonth()) {
   const row = await db
-    .prepare(`SELECT MAX(starts_at) AS last FROM bookings WHERE status = 'approved'`)
-    .first<{ last: number | null }>();
-  const latest = row?.last ? reportCurrentMonth(new Date(row.last * 1000)) : current;
+    .prepare(`SELECT MIN(starts_at) AS first, MAX(starts_at) AS last FROM bookings WHERE status = 'approved'`)
+    .first<{ first: number | null; last: number | null }>();
   const [cy, cm] = current.split("-").map(Number);
-  const [ly, lm] = latest.split("-").map(Number);
-  const ahead = Math.max(0, (ly - cy) * 12 + (lm - cm));
-  return lastMonthKeys(monthsAgo(current, -ahead), 12 + ahead).map((key) => ({
+  const monthsFromCurrent = (ts: number | null | undefined) => {
+    if (!ts) return 0;
+    const [y, m] = reportCurrentMonth(new Date(ts * 1000)).split("-").map(Number);
+    return (y - cy) * 12 + (m - cm);
+  };
+  const back = Math.max(11, -monthsFromCurrent(row?.first));
+  const ahead = Math.max(0, monthsFromCurrent(row?.last));
+  return lastMonthKeys(monthsAgo(current, -ahead), back + 1 + ahead).map((key) => ({
     key,
     label: key > current ? `${thaiMonthYearFull(key)} (ล่วงหน้า)` : thaiMonthYearFull(key),
   }));

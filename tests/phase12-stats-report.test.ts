@@ -135,5 +135,9 @@ describe('report month dropdown', () => {
       { key: '2027-01', label: 'มกราคม 2570 (ล่วงหน้า)' },
       { key: '2027-02', label: 'กุมภาพันธ์ 2570 (ล่วงหน้า)' },
     ]);
+    // Two years later that booking is the first one: still selectable
+    const later = await reportMonthOptions(db, '2029-02');
+    expect(later).toHaveLength(25);
+    expect(later[0]).toEqual({ key: '2027-02', label: 'กุมภาพันธ์ 2570' });
   });
 });
