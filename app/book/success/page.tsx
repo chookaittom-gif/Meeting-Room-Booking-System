@@ -103,7 +103,7 @@ export default function BookingSuccessPage() {
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 text-left text-xs sm:text-sm text-amber-900 space-y-1.5">
         <p className="font-bold">ขั้นตอนต่อไป</p>
         <ul className="list-disc pl-5 space-y-1 leading-relaxed">
-          <li>กรณีมีค่าใช้จ่าย กรุณาติดต่อชำระเงินกับคุณนาถลดา ศรียะพันธ์ (โทร 085-032-8101)</li>
+          <li>กรุณาติดต่อชำระเงินกับคุณนาถลดา ศรียะพันธ์ (โทร 085-032-8101)</li>
           <li>หากต้องการแก้ไขหรือยกเลิกการจอง กรุณาแจ้งเจ้าหน้าที่พร้อมรหัสอ้างอิงการจอง</li>
           <li>
             ตรวจสอบสถานะได้ที่{" "}
