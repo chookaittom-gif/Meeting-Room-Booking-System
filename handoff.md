@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `3eb30e19-afb8-457d-ab3f-7fbcab1c4526` (commit `0c5fa41`)
+- **Latest Deployed Version**: `4f531deb-1e26-40ef-b97f-62ba0a58485e` (commit `9068015`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,15 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (26 ธันวาคม 2569) — audit UI เดสก์ท็อป และแก้ 5 ข้อ (deploy แล้ว)
+
+- ตรวจ production: คะแนน 14/20, P2 หลัก = ตัวอักษร 12px, หัวเว็บ/การ์ดห้องที่ 1024px, ชื่อห้องการบินไม่ตรงกัน, +100% เมื่อเดือนก่อนเป็น 0
+- รายงานเต็ม: `.impeccable/` (audit-storage)
+- ผู้ใช้อนุมัติแก้ 5 ข้อ แล้วสั่ง commit + deploy: commit `9068015`
+- ไฟล์: `app/page.tsx`, `app/layout.tsx`, `app/components/PublicCalendar.tsx`, `lib/types.ts`, `lib/stats.ts`, `tests/phase8-stats.test.ts` (ข้อความ 14px บนจอคอม, ชื่อระบบแสดงตั้งแต่ 1024px, การ์ดห้องไม่ยืดที่ 1024-1279px, ชื่อย่อห้อง, % เทียบเดือนก่อนเป็น — เมื่อเดือนก่อน 0)
+- ตรวจ: typecheck PASS, lint PASS (warning เดิม), test 368/368 PASS; UI local 1024/1440/375px + `/calendar`; production `/` `/calendar` `/book` `/status` `/stats` `/api/stats` = 200, `/stats` แสดง —, `/` ที่ 1024px ไม่มี console error; ไม่มี migration
+- Latest Deployed Version: `4f531deb-1e26-40ef-b97f-62ba0a58485e`; rollback `npx wrangler rollback 88a0bf63-55ce-47ea-9b20-97330be6dd72` (เวอร์ชันที่รันก่อนหน้า ซึ่งไฟล์นี้ไม่ได้บันทึกที่มา)
 
 ## ✅ งานล่าสุด (25 ธันวาคม 2569) — dropdown รายงานย้อนได้ถึงการจองแรกสุด (deploy แล้ว)
 
