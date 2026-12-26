@@ -17,6 +17,12 @@
 
 ---
 
+## ⏳ งานล่าสุด (26 ธันวาคม 2569) — ข้อความชำระเงินหน้าแรกและหน้าจองสำเร็จ (commit แล้ว ยังไม่ deploy/push)
+
+- ทุกการจองมีค่าใช้จ่าย จึงตัดคำว่า "กรณีมีค่าใช้จ่าย" ใน `app/page.tsx`, `app/book/success/page.tsx`: commit `a66ab97`
+- ตรวจ: `npm run typecheck` PASS, `npm run lint` PASS, test 368/368 PASS
+- ค้าง: `npm run deploy` → ตรวจ `/` `/book/success` → บันทึก Version ID → `git push origin main`; rollback `4f531deb-1e26-40ef-b97f-62ba0a58485e`
+
 ## ✅ งานล่าสุด (26 ธันวาคม 2569) — ตรวจ UI มือถือ+คอมหลัง deploy (ผ่าน, ไม่แก้โค้ด)
 
 - production `/` `/calendar` `/book` `/status` `/stats` ที่ 375/768/1024/1440px: HTTP 200, ไม่มีเลื่อนแนวนอน, ไม่มี console error, ไม่มีตัวอักษรต่ำกว่า 11px
