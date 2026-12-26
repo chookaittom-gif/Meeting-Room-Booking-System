@@ -174,4 +174,13 @@ describe('Phase 8: Public Booking Statistics (aggregate, no auth, no PII)', () =
     expect(res.status).toBe(200);
     expect(body.stats.monthly).toHaveLength(24);
   });
+
+  it('8.7 should report no month-over-month change when the previous month is empty', async () => {
+    await db.prepare(`DELETE FROM bookings WHERE id = 'b'`).run();
+    const stats = await getBookingStats(db, 12, now);
+
+    expect(stats.kpi.this_month_total).toBe(1);
+    expect(stats.kpi.prev_month_total).toBe(0);
+    expect(stats.kpi.mom_change_pct).toBeNull();
+  });
 });

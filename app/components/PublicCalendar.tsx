@@ -214,7 +214,7 @@ export function PublicCalendar() {
           <div className="flex items-center gap-1 bg-[#f5f0fa] p-1 rounded-xl border border-[#e4e2ea] self-start sm:self-auto shrink-0 whitespace-nowrap">
             <button
               onClick={() => setViewMode("month")}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors touch-target ${
                 viewMode === "month"
                   ? "bg-[#582c83] text-white shadow-sm"
                   : "text-[#582c83] hover:bg-white"
@@ -225,7 +225,7 @@ export function PublicCalendar() {
             </button>
             <button
               onClick={() => setViewMode("list")}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors touch-target ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs lg:text-sm font-bold transition-colors touch-target ${
                 viewMode === "list"
                   ? "bg-[#582c83] text-white shadow-sm"
                   : "text-[#582c83] hover:bg-white"
@@ -238,7 +238,7 @@ export function PublicCalendar() {
         </div>
 
         {/* Filters */}
-        <div className="pt-4 border-t border-[#e4e2ea] text-xs">
+        <div className="pt-4 border-t border-[#e4e2ea] text-xs lg:text-sm">
           {/* Mobile (< 640px): native select dropdowns */}
           <div className="grid grid-cols-1 gap-3 sm:hidden">
             <div className="min-w-0 space-y-1.5">
@@ -342,7 +342,7 @@ export function PublicCalendar() {
           {monthNav}
 
           {/* Days of week header */}
-          <div className="grid grid-cols-7 border-b border-[#e4e2ea] text-center text-xs font-bold text-[#52525b] bg-[#f8f8fc]">
+          <div className="grid grid-cols-7 border-b border-[#e4e2ea] text-center text-xs lg:text-sm font-bold text-[#52525b] bg-[#f8f8fc]">
             {["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"].map((d, i) => (
               <div key={i} className={`py-2.5 ${i === 0 ? "text-rose-700" : ""}`}>
                 {d}

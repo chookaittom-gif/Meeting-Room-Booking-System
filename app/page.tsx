@@ -167,7 +167,7 @@ export default function HomePage() {
     <div className="flex flex-col gap-6 sm:gap-8">
       <h1 className="sr-only">จองห้องประชุม มหาวิทยาลัยสวนดุสิต ศูนย์การศึกษาลำปาง</h1>
       {/* ── BENTO GRID HERO & TECH SHOWCASE ─────────────────────────── */}
-      <section aria-labelledby="bento-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <section aria-labelledby="bento-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:items-start xl:items-stretch">
         <h2 id="bento-heading" className="sr-only">แดชบอร์ดแนะนำห้องประชุม</h2>
 
         {/* ── Bento 1: Interactive Room Showcase (8 Cols) ───────────── */}
@@ -224,7 +224,7 @@ export default function HomePage() {
           </div>
 
           {/* Interactive Info Section based on active tab */}
-          <div className="p-5 sm:p-6 space-y-4 bg-white flex-1 flex flex-col justify-between">
+          <div className="p-5 sm:p-6 space-y-4 bg-white flex-1 flex flex-col">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -247,13 +247,13 @@ export default function HomePage() {
 
             {/* Tech Equipment Spec Grid */}
             <div className="pt-3 border-t border-[#e4e2ea] space-y-2.5">
-              <span className="text-xs font-bold text-[#18181b] flex items-center gap-1.5">
+              <span className="text-xs lg:text-sm font-bold text-[#18181b] flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
                 โสตทัศนูปกรณ์และสิ่งอำนวยความสะดวก:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {currentRoom.features.map((feat, idx) => (
-                  <div key={idx} className="flex items-start gap-1.5 text-xs text-[#52525b]">
+                  <div key={idx} className="flex items-start gap-1.5 text-xs lg:text-sm text-[#52525b]">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{feat}</span>
                   </div>
@@ -263,7 +263,7 @@ export default function HomePage() {
 
             {/* Supported Layouts Chips */}
             <div className="pt-2 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-[#71717a] mr-1 flex items-center gap-1">
+              <span className="text-xs lg:text-sm font-semibold text-[#71717a] mr-1 flex items-center gap-1">
                 <LayoutList className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
                 ผังที่รองรับ:
               </span>
@@ -285,7 +285,7 @@ export default function HomePage() {
           <div className="card p-5 sm:p-6 bg-white space-y-4 flex-1 flex flex-col justify-between">
             <div className="flex flex-col gap-3 flex-1">
               <div className="flex items-center justify-between pb-3 border-b border-[#e4e2ea]">
-                <span className="text-xs font-bold text-[#71717a] flex items-center gap-1.5">
+                <span className="text-xs lg:text-sm font-bold text-[#71717a] flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-[#582c83]" aria-hidden="true" />
                   เวลาทำการระบบ
                 </span>
@@ -302,34 +302,34 @@ export default function HomePage() {
                   </span>
                   <span className="text-sm font-extrabold text-[#18181b]">ระบบเปิดรับจองปกติ</span>
                 </div>
-                <p className="text-xs text-[#52525b] mt-1 leading-relaxed">
+                <p className="text-xs lg:text-sm text-[#52525b] mt-1 leading-relaxed">
                   <strong>เปิดให้บริการทุกวัน 08:30 – 16:30 น.</strong> รองรับการจองล่วงหน้าทั้งหน่วยงานภายในและภายนอก
                 </p>
               </div>
 
               {/* Service Highlights Box */}
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 flex flex-col gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#582c83]">
+                <div className="flex items-center gap-2 text-xs lg:text-sm font-bold text-[#582c83]">
                   <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>6 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
-                <ul className="text-xs text-[#52525b] space-y-1 pl-1">
+                <ul className="text-xs lg:text-sm text-[#52525b] space-y-1 pl-1">
                   <li>• อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง 500 ท่าน</li>
                   <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
                   <li>• ห้องกิจกรรม OWL ลานทางเชื่อม: 100 ท่าน</li>
                   <li>• Hybrid Learning Room (Boardroom): 40 ท่าน</li>
-                  <li>• อาคารการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
+                  <li>• อาคารการบริการการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
                   <li>• ห้องไม้สัก (Boardroom): 20 ท่าน</li>
                 </ul>
               </div>
 
               {/* 3 Steps Quick Guide */}
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#582c83]">
+                <div className="flex items-center gap-2 text-xs lg:text-sm font-bold text-[#582c83]">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-[#582c83]" aria-hidden="true" />
                   <span>3 ขั้นตอนการขอใช้บริการ</span>
                 </div>
-                <div className="space-y-1.5 text-xs text-[#52525b]">
+                <div className="space-y-1.5 text-xs lg:text-sm text-[#52525b]">
                   <div className="flex items-start gap-2">
                     <span className="w-4 h-4 rounded-full bg-[#582c83]/10 text-[#582c83] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
                     <span>เช็กวันว่างในปฏิทินด้านล่าง แล้วกดจองห้อง</span>
@@ -349,7 +349,7 @@ export default function HomePage() {
             {/* Quick Action Button (desktop; mobile version sits above the fold under room selector) */}
             <div className="hidden lg:block pt-2 mt-auto">
               <BookingTypeDropdown variant="cta" roomId={activeRoom} />
-              <p className="text-xs text-center text-[#71717a] mt-2">
+              <p className="text-xs lg:text-sm text-center text-[#71717a] mt-2">
                 เลือกประเภทผู้จองและกรอกฟอร์มออนไลน์ 5 ขั้นตอน
               </p>
             </div>
@@ -364,9 +364,9 @@ export default function HomePage() {
               <div className="w-8 h-8 rounded-lg bg-white border border-[#e4e2ea] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4 text-[#582c83]" aria-hidden="true" />
               </div>
-              <div className="text-xs">
+              <div className="text-xs lg:text-sm">
                 <p className="font-bold text-[#18181b]">ความปลอดภัยข้อมูล</p>
-                <p className="text-[#71717a] text-xs">ไม่เปิดเผยข้อมูลส่วนบุคคลในตาราง</p>
+                <p className="text-[#71717a]">ไม่เปิดเผยข้อมูลส่วนบุคคลในตาราง</p>
               </div>
             </div>
           </div>
@@ -382,7 +382,7 @@ export default function HomePage() {
             <Wifi className="w-5 h-5" aria-hidden="true" />
           </div>
           <h3 className="text-sm font-bold text-[#18181b]">Wi-Fi ความเร็วสูง</h3>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+          <p className="text-xs lg:text-sm text-[#52525b] leading-relaxed">
             เครือข่ายอินเทอร์เน็ตความเร็วสูงครอบคลุมทั้งหอประชุม รองรับผู้เข้าร่วมจำนวนมาก
           </p>
         </div>
@@ -392,7 +392,7 @@ export default function HomePage() {
             <Monitor className="w-5 h-5" aria-hidden="true" />
           </div>
           <h3 className="text-sm font-bold text-[#18181b]">จอแสดงผล LED & โสตฯ</h3>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+          <p className="text-xs lg:text-sm text-[#52525b] leading-relaxed">
             จอภาพขนาดใหญ่ พร้อมระบบเครื่องเสียง ไมค์ลอย และอุปกรณ์ฉายภาพมาตรฐานสากล
           </p>
         </div>
@@ -402,7 +402,7 @@ export default function HomePage() {
             <Utensils className="w-5 h-5" aria-hidden="true" />
           </div>
           <h3 className="text-sm font-bold text-[#18181b]">บริการจัดเลี้ยงอาหาร</h3>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+          <p className="text-xs lg:text-sm text-[#52525b] leading-relaxed">
             มีเมนูอาหารกลางวันและอาหารว่างมาตรฐานจากครัวสวนดุสิตให้เลือกจัดสรรในฟอร์มจอง
           </p>
         </div>
@@ -412,7 +412,7 @@ export default function HomePage() {
             <CalendarDays className="w-5 h-5" aria-hidden="true" />
           </div>
           <h3 className="text-sm font-bold text-[#18181b]">ตรวจสอบคิวโปร่งใส</h3>
-          <p className="text-xs text-[#52525b] leading-relaxed">
+          <p className="text-xs lg:text-sm text-[#52525b] leading-relaxed">
             เช็กช่วงเวลาว่างล่วงหน้าผ่านปฏิทินกลางออนไลน์ ป้องกันการจองช่วงเวลาซ้ำซ้อน
           </p>
         </div>

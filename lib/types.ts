@@ -47,14 +47,14 @@ export const ROOM_CATALOG: Record<RoomId, RoomInfo> = {
   floor2: {
     id: 'floor2',
     name: 'ห้องประชุมอาคารปฏิบัติการอาหารนานาชาติ ชั้น 2',
-    shortLabel: 'ช.2',
+    shortLabel: 'อาหาร ช.2',
     capacity: 300,
     layoutCapacities: { theater: 300, classroom: 180, cluster: 100, ushape: 60, boardroom: 40, hollow_square: 70 },
   },
   floor7: {
     id: 'floor7',
     name: 'ห้องประชุมอาคารประถมศึกษา ชั้น 7',
-    shortLabel: 'ช.7',
+    shortLabel: 'ประถม ช.7',
     capacity: 500,
     layoutCapacities: { theater: 500, classroom: 280, cluster: 160, ushape: 90, boardroom: 50, hollow_square: 90 },
   },

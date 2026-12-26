@@ -121,9 +121,7 @@ export async function getBookingStats(
   const momChangePct =
     prevMonth && prevMonth.total > 0
       ? Math.round(((thisMonth.total - prevMonth.total) / prevMonth.total) * 100)
-      : thisMonth.total > 0
-        ? 100
-        : null;
+      : null;
 
   // Average once per booking group (COALESCE(booking_group_id, id)) so a
   // multi-day booking is not weighted by its number of day-rows, matching the
