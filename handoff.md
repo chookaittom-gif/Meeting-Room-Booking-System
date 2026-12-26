@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `4f531deb-1e26-40ef-b97f-62ba0a58485e` (commit `9068015`)
+- **Latest Deployed Version**: `06a8efd1-196b-45da-bfd6-07ecbdd14c53` (commit `a66ab97`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,11 +17,12 @@
 
 ---
 
-## ⏳ งานล่าสุด (26 ธันวาคม 2569) — ข้อความชำระเงินหน้าแรกและหน้าจองสำเร็จ (commit แล้ว ยังไม่ deploy/push)
+## ✅ งานล่าสุด (26 ธันวาคม 2569) — ข้อความชำระเงินหน้าแรกและหน้าจองสำเร็จ (deploy แล้ว)
 
 - ทุกการจองมีค่าใช้จ่าย จึงตัดคำว่า "กรณีมีค่าใช้จ่าย" ใน `app/page.tsx`, `app/book/success/page.tsx`: commit `a66ab97`
 - ตรวจ: `npm run typecheck` PASS, `npm run lint` PASS, test 368/368 PASS
-- ค้าง: `npm run deploy` → ตรวจ `/` `/book/success` → บันทึก Version ID → `git push origin main`; rollback `4f531deb-1e26-40ef-b97f-62ba0a58485e`
+- production `/` `/book/success` = 200, แสดงข้อความใหม่, ไม่มี console error
+- Latest Deployed Version: `06a8efd1-196b-45da-bfd6-07ecbdd14c53`; rollback `npx wrangler rollback 4f531deb-1e26-40ef-b97f-62ba0a58485e`
 
 ## ✅ งานล่าสุด (26 ธันวาคม 2569) — ตรวจ UI มือถือ+คอมหลัง deploy (ผ่าน, ไม่แก้โค้ด)
 
