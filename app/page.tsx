@@ -151,6 +151,10 @@ const ROOM_DATA: Record<RoomId, RoomDetail> = {
   },
 };
 
+// จอคอม (lg) แสดงเป็นแถว ชื่อห้องซ้าย ความจุขวา; มือถือคงรายการจุดตามเดิม
+const ROOM_ROW = "lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:py-1";
+const ROOM_CAP = "lg:shrink-0 lg:tabular-nums lg:font-semibold lg:text-[#18181b]";
+
 export default function HomePage() {
   const [activeRoom, setActiveRoom] = useState<RoomId>("floor7");
   const currentRoom = ROOM_DATA[activeRoom];
@@ -309,27 +313,27 @@ export default function HomePage() {
 
               {/* Service Highlights Box */}
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 flex flex-col gap-2">
-                <div className="flex items-center gap-2 text-xs lg:text-sm font-bold text-[#582c83]">
+                <div className="flex items-center gap-2 text-xs lg:text-[13px] font-bold text-[#582c83]">
                   <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>6 ห้องประชุมมาตรฐานพร้อมใช้งาน</span>
                 </div>
-                <ul className="text-xs lg:text-sm text-[#52525b] space-y-1 pl-1">
-                  <li>• อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง 500 ท่าน</li>
-                  <li>• อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง 300 ท่าน</li>
-                  <li>• ห้องกิจกรรม OWL ลานทางเชื่อม: 100 ท่าน</li>
-                  <li>• Hybrid Learning Room (Boardroom): 40 ท่าน</li>
-                  <li>• อาคารการบริการการบิน ชั้น 4 (Boardroom): 40 ท่าน</li>
-                  <li>• ห้องไม้สัก (Boardroom): 20 ท่าน</li>
+                <ul className="text-xs lg:text-[13px] text-[#52525b] space-y-1 pl-1 lg:space-y-0 lg:pl-0 lg:leading-normal lg:divide-y lg:divide-[#582c83]/10">
+                  <li className={ROOM_ROW}><span className="lg:hidden">• </span><span>อาคารประถมศึกษา ชั้น 7: ประชุมใหญ่ จัดเลี้ยง</span>{" "}<span className={ROOM_CAP}>500 ท่าน</span></li>
+                  <li className={ROOM_ROW}><span className="lg:hidden">• </span><span>อาคารอาหารนานาชาติ ชั้น 2: สัมมนา จัดเลี้ยง</span>{" "}<span className={ROOM_CAP}>300 ท่าน</span></li>
+                  <li className={ROOM_ROW}><span className="lg:hidden">• </span><span>ห้องกิจกรรม OWL ลานทางเชื่อม</span><span className="lg:hidden">: </span><span className={ROOM_CAP}>100 ท่าน</span></li>
+                  <li className={ROOM_ROW}><span className="lg:hidden">• </span><span>Hybrid Learning Room (Boardroom)</span><span className="lg:hidden">: </span><span className={ROOM_CAP}>40 ท่าน</span></li>
+                  <li className={ROOM_ROW}><span className="lg:hidden">• </span><span>อาคารการบริการการบิน ชั้น 4 (Boardroom)</span><span className="lg:hidden">: </span><span className={ROOM_CAP}>40 ท่าน</span></li>
+                  <li className={ROOM_ROW}><span className="lg:hidden">• </span><span>ห้องไม้สัก (Boardroom)</span><span className="lg:hidden">: </span><span className={ROOM_CAP}>20 ท่าน</span></li>
                 </ul>
               </div>
 
               {/* 3 Steps Quick Guide */}
               <div className="bg-[#faf9fd] border border-[#582c83]/10 rounded-xl p-3.5 space-y-2">
-                <div className="flex items-center gap-2 text-xs lg:text-sm font-bold text-[#582c83]">
+                <div className="flex items-center gap-2 text-xs lg:text-[13px] font-bold text-[#582c83]">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-[#582c83]" aria-hidden="true" />
                   <span>3 ขั้นตอนการขอใช้บริการ</span>
                 </div>
-                <div className="space-y-1.5 text-xs lg:text-sm text-[#52525b]">
+                <div className="space-y-1.5 text-xs lg:text-[13px] text-[#52525b]">
                   <div className="flex items-start gap-2">
                     <span className="w-4 h-4 rounded-full bg-[#582c83]/10 text-[#582c83] font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
                     <span>เช็กวันว่างในปฏิทินด้านล่าง แล้วกดจองห้อง</span>
