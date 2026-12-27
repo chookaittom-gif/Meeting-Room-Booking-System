@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `38d18b36-ea83-452b-adbe-f7e41cecba29` (commit `eae8f1b`)
+- **Latest Deployed Version**: `40ac7058-c62c-45c2-937f-e1f09b6e8957` (commit `03bce5c`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,13 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (27 ธันวาคม 2569) — ตัวอักษรมือถือให้ตรงกับคอม (deploy แล้ว)
+
+- มือถือ/แท็บเล็ตใช้แบบเดียวกับคอม: รายการ 6 ห้อง + กล่อง 3 ขั้นตอน 13px, ความจุชิดขวา, ชื่อเจ้าหน้าที่ประสานงานหนา 600 (แทนข้อตกลงเดิมที่ให้มือถือคงแบบเก่า)
+- ไฟล์: `app/page.tsx`, `app/components/CoordinatorContactCard.tsx`
+- ตรวจ: typecheck/lint ผ่าน, test 368/368, ดูจอ 375px และ 1904px บนเครื่อง; production `/`, `/status`, `/pay`, `/book`, `/book/success`
+- Latest Deployed Version: `40ac7058-c62c-45c2-937f-e1f09b6e8957`; rollback `38d18b36-ea83-452b-adbe-f7e41cecba29`; commit `03bce5c`; ไม่แตะ DB
 
 ## ✅ งานล่าสุด (27 ธันวาคม 2569) — ตัวอักษรหน้าแรกบนคอม (deploy แล้ว)
 
