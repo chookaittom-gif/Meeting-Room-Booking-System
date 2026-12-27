@@ -21,8 +21,8 @@ export function CoordinatorContactCard({
             <UserCheck className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold lg:font-medium text-[#582c83]">เจ้าหน้าที่ประสานงานจองห้องประชุม</p>
-            <p className="text-sm font-black lg:font-semibold text-[#18181b] lg:text-[#27272a] truncate">คุณนาถลดา ศรียะพันธ์</p>
+            <p className="text-xs font-medium text-[#582c83]">เจ้าหน้าที่ประสานงานจองห้องประชุม</p>
+            <p className="text-sm font-semibold text-[#27272a] truncate">คุณนาถลดา ศรียะพันธ์</p>
           </div>
         </div>
         <a
@@ -45,8 +45,8 @@ export function CoordinatorContactCard({
           <UserCheck className="w-5 h-5" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-bold lg:font-medium text-[#582c83]">ติดต่อสอบถาม / ประสานงานจองห้องประชุม</p>
-          <p className="text-sm font-black lg:font-semibold text-[#1e1e24] lg:text-[#27272a] break-words">
+          <p className="text-xs font-medium text-[#582c83]">ติดต่อสอบถาม / ประสานงานจองห้องประชุม</p>
+          <p className="text-sm font-semibold text-[#27272a] break-words">
             คุณนาถลดา ศรียะพันธ์
           </p>
         </div>
