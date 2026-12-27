@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `06a8efd1-196b-45da-bfd6-07ecbdd14c53` (commit `a66ab97`)
+- **Latest Deployed Version**: `38d18b36-ea83-452b-adbe-f7e41cecba29` (commit `eae8f1b`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,13 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (27 ธันวาคม 2569) — ตัวอักษรหน้าแรกบนคอม (deploy แล้ว)
+
+- คอม (≥1024px): รายการ 6 ห้อง 13px แถวละห้อง ความจุชิดขวา, กล่อง 3 ขั้นตอน 13px, ชื่อเจ้าหน้าที่ประสานงานหนา 600 (การ์ดใช้ร่วมหลายหน้า); มือถือ/แท็บเล็ตคงเดิมตามที่ผู้ใช้ตกลง
+- ไฟล์: `app/page.tsx`, `app/components/CoordinatorContactCard.tsx`
+- ตรวจ: typecheck ผ่าน, lint exit 0, test 368/368, ดูจอ 1904px และ 375px บนเครื่อง; production `/`, `/status`, `/pay`, `/book`, `/book/success` = 200
+- Latest Deployed Version: `38d18b36-ea83-452b-adbe-f7e41cecba29`; rollback `06a8efd1-196b-45da-bfd6-07ecbdd14c53`; commit `eae8f1b`; ไม่แตะ DB
 
 ## ✅ งานล่าสุด (26 ธันวาคม 2569) — ข้อความชำระเงินหน้าแรกและหน้าจองสำเร็จ (deploy แล้ว)
 
