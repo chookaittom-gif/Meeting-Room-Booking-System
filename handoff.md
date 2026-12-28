@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `e4fde9f2-2132-468e-847a-8f23ff581feb` (commit `83f6732`)
+- **Latest Deployed Version**: `5be76b13-ed0a-43bc-bdbe-43f478d7e61d` (commit `bc8f25f`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,12 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (28 ธันวาคม 2569) — กันการ์ด LINE งานวันนี้ส่งซ้ำ (deploy แล้ว)
+
+- `lib/line-service.ts`: จองแถว (claim) ก่อน push ในเส้นทางส่งทันที; เพิ่ม test ใน `tests/phase39-line-batch.test.ts`
+- ผ่าน: test ทั้งชุด 375 ข้อ, `tsc --noEmit`, lint (ไม่มี error); production `/` และ `/admin` ตอบ 200; การส่ง LINE จริงยังไม่ได้ตรวจบน production
+- Latest Deployed Version: `5be76b13-ed0a-43bc-bdbe-43f478d7e61d`; rollback `e4fde9f2-2132-468e-847a-8f23ff581feb`; commit `bc8f25f`; ไม่แตะ DB
 
 ## ✅ งานล่าสุด (28 ธันวาคม 2569) — quick audit ของการแจ้งเตือน LINE แบบรวมชุด (ตรวจอย่างเดียว)
 
