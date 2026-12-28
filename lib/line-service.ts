@@ -992,23 +992,32 @@ export async function sendLineApprovedNotification(
 
     // 5. Send via the shared chokepoint (captures the exact payload)
     const now = Math.floor(Date.now() / 1000);
+    // Claim first, so a cron run during the push cannot send the same row.
+    const claim = await db
+      .prepare(
+        "UPDATE line_notifications SET attempts = attempts + 1, last_attempt_at = ? WHERE id = ? AND attempts = ? AND status != 'sent'"
+      )
+      .bind(now, queueRecord.id, queueRecord.attempts)
+      .run();
+    if (!claim.meta.changes) return { success: true, skipped: true };
+
     const push = await pushLineMessage(token, groupId, flexMessage, queueRecord.retry_key);
     await trimExpiredPayloads(db, now);
 
     if (push.ok) {
       await db
         .prepare(
-          "UPDATE line_notifications SET status = 'sent', sent_at = ?, attempts = attempts + 1, last_attempt_at = ?, payload_json = ? WHERE id = ?"
+          "UPDATE line_notifications SET status = 'sent', sent_at = ?, payload_json = ? WHERE id = ?"
         )
-        .bind(now, now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
+        .bind(now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
         .run();
       return { success: true };
     } else {
       await db
         .prepare(
-          "UPDATE line_notifications SET status = 'failed', error_message = ?, attempts = attempts + 1, last_attempt_at = ?, payload_json = ? WHERE id = ?"
+          "UPDATE line_notifications SET status = 'failed', error_message = ?, payload_json = ? WHERE id = ?"
         )
-        .bind((push.errorText ?? "").slice(0, 500), now, push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
+        .bind((push.errorText ?? "").slice(0, 500), push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS), queueRecord.id)
         .run();
       return { success: false, error: push.errorText ?? "" };
     }

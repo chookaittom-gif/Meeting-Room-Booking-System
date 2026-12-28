@@ -90,6 +90,27 @@ describe('Phase 39: LINE approval batching', () => {
     expect(pushes).toHaveLength(0);
   });
 
+  it('does not send a same-day card twice when the cron runs during its push', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10) + 'T06:00:00+07:00'));
+    await book('older', 3);
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    let fired = false;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
+      pushes.push({ retryKey: init.headers['X-Line-Retry-Key'], messages: JSON.parse(init.body).messages });
+      if (!fired) {
+        fired = true;
+        await flushAt(0);
+      }
+      return new Response('{}');
+    }));
+
+    await book('URGENT', 0);
+
+    expect(pushes.filter((p) => JSON.stringify(p.messages).includes('URGENT'))).toHaveLength(1);
+    expect(await rows()).toEqual([{ status: 'sent', attempts: 1 }, { status: 'sent', attempts: 1 }]);
+  });
+
   it('sends a booking used today at once', async () => {
     // Freeze the clock at 06:00 Bangkok so a 09:00 booking today is still in the future.
     vi.useFakeTimers({ toFake: ['Date'] });
