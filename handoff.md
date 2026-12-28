@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `40ac7058-c62c-45c2-937f-e1f09b6e8957` (commit `03bce5c`)
+- **Latest Deployed Version**: `e4fde9f2-2132-468e-847a-8f23ff581feb` (commit `83f6732`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -16,6 +16,16 @@
   - Binding: `DB`
 
 ---
+
+## ✅ งานล่าสุด (28 ธันวาคม 2569) — แจ้งเตือน LINE แบบรวมชุด 15 นาที (deploy แล้ว)
+
+- การจอง/อนุมัติเข้าคิว ส่งพร้อมกันเมื่อรายการแรกรอครบ 15 นาที (การ์ดเรียงลงมา สูงสุด 5 ต่อ push); ใช้ห้องวันนี้ส่งทันที; ยกเลิกก่อนส่งตัดออก; ลองรวม 3 ครั้ง; แถวเก่าเกิน 1 ชั่วโมงไม่ส่ง; Telegram/อีเมลเหมือนเดิม
+- cron ใหม่ `* * * * *` (แยกจาก `0 22 * * *` ด้วย `controller.cron`); ไฟล์: `lib/line-service.ts`, `app/api/bookings/route.ts`, `app/api/bookings/[id]/status/route.ts`, `worker.ts`, `wrangler.jsonc`, test phase 6/31/38/39
+- ตรวจ: typecheck ผ่าน, lint ผ่าน (warning เดิม), test 374/374, build ผ่าน, cron ในเครื่อง (token ปลอม) บันทึก failed attempts 1; production `/` `/calendar` `/admin` = 200, PATCH status ไม่ล็อกอิน = 401, cron รายนาทีรัน Ok
+- **ยังไม่ได้ทดสอบ**: ข้อความรวมเข้ากลุ่ม LINE จริง (รอการจองจริง แล้วตรวจ `line_notifications`)
+- ความเสี่ยง: ถ้าการ์ดหนึ่งใบผิดรูปแบบ LINE จะปฏิเสธทั้งชุด (สูงสุด 5 รายการ)
+- Latest Deployed Version: `e4fde9f2-2132-468e-847a-8f23ff581feb`; commit `83f6732`; ไม่แตะโครงสร้าง DB
+- **ย้อนกลับ: อย่าใช้ `wrangler rollback`** (cron trigger ไม่ย้อนตาม โค้ดเก่าจะส่งสรุป Telegram รายวันทุกนาที) ให้ `git revert 83f6732` แล้ว `npm run deploy` (เวอร์ชันก่อนหน้า `17d3be1a-0d5e-4766-a97d-3596d2c88823`); รายการที่ค้างคิวตอนย้อนจะไม่ถูกส่ง
 
 ## ✅ งานล่าสุด (27 ธันวาคม 2569) — ตัวอักษรมือถือให้ตรงกับคอม (deploy แล้ว)
 
