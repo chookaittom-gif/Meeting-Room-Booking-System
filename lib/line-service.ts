@@ -303,11 +303,12 @@ export async function getLineCredentials(): Promise<{ token?: string; groupId?: 
     }
   }
 
-  // Clean any accidental quotes or whitespace
-  token = token?.replace(/^["']|["']$/g, "").trim();
-  groupId = groupId?.replace(/^["']|["']$/g, "").trim();
+  return { token: cleanSecret(token), groupId: cleanSecret(groupId) };
+}
 
-  return { token, groupId };
+/** Cleans accidental quotes or whitespace around a pasted secret. */
+function cleanSecret(value?: string): string | undefined {
+  return value?.replace(/^["']|["']$/g, "").trim();
 }
 
 /**
@@ -853,7 +854,7 @@ export function buildLineFlexMessage(booking: BookingWithDetails): object {
 const PAYLOAD_CAPTURE_MAX_CHARS = 8000;
 const PAYLOAD_RETENTION_SECONDS = 30 * 86400;
 
-type LinePushResult = { ok: boolean; errorText: string | null; bodyJson: string };
+type LinePushResult = { ok: boolean; status: number; errorText: string | null; bodyJson: string };
 
 /**
  * Single chokepoint for all LINE push API calls: builds the JSON body once,
@@ -872,14 +873,14 @@ async function pushLineMessage(
   if (retryKey) {
     headers["X-Line-Retry-Key"] = retryKey;
   }
-  const bodyJson = JSON.stringify({ to: groupId, messages: [message] });
+  const bodyJson = JSON.stringify({ to: groupId, messages: Array.isArray(message) ? message : [message] });
   const lineResponse = await fetch("https://api.line.me/v2/bot/message/push", {
     method: "POST",
     headers,
     body: bodyJson,
   });
   const errorText = lineResponse.ok ? null : await lineResponse.text();
-  return { ok: lineResponse.ok, errorText, bodyJson };
+  return { ok: lineResponse.ok, status: lineResponse.status, errorText, bodyJson };
 }
 
 /**
@@ -892,6 +893,40 @@ async function trimExpiredPayloads(db: D1Database, now: number): Promise<void> {
     )
     .bind(now - PAYLOAD_RETENTION_SECONDS)
     .run();
+}
+
+type LineQueueRow = { id: string; retry_key: string; status: string; attempts: number };
+
+/** Latest queue row of a booking; creates one from the approval history when none exists. */
+async function ensureApprovedQueueRow(db: D1Database, bookingId: string): Promise<LineQueueRow | null> {
+  // 1. Check queue record
+  let queueRecord = await db
+    .prepare(
+      "SELECT id, retry_key, status, attempts FROM line_notifications WHERE booking_id = ? ORDER BY created_at DESC LIMIT 1"
+    )
+    .bind(bookingId)
+    .first<{ id: string; retry_key: string; status: string; attempts: number }>();
+
+  // A booking created as approved has no queue row yet: create it from its history.
+  if (!queueRecord) {
+    const history = await db
+      .prepare(
+        "SELECT h.id FROM booking_status_history h JOIN bookings b ON b.id = h.booking_id WHERE h.booking_id = ? AND h.to_status = 'approved' AND b.status = 'approved' LIMIT 1"
+      )
+      .bind(bookingId)
+      .first<{ id: string }>();
+    if (history) {
+      queueRecord = { id: crypto.randomUUID(), retry_key: crypto.randomUUID(), status: "pending", attempts: 0 };
+      await db
+        .prepare(
+          "INSERT INTO line_notifications (id, booking_id, history_id, retry_key, status, attempts, created_at) VALUES (?, ?, ?, ?, 'pending', 0, ?) ON CONFLICT(booking_id, history_id) DO NOTHING"
+        )
+        .bind(queueRecord.id, bookingId, history.id, queueRecord.retry_key, Math.floor(Date.now() / 1000))
+        .run();
+    }
+  }
+
+  return queueRecord;
 }
 
 /**
@@ -908,32 +943,7 @@ export async function sendLineApprovedNotification(
       return { success: true, skipped: true, error: "LINE notifications are disabled in system settings" };
     }
 
-    // 1. Check queue record
-    let queueRecord = await db
-      .prepare(
-        "SELECT id, retry_key, status, attempts FROM line_notifications WHERE booking_id = ? ORDER BY created_at DESC LIMIT 1"
-      )
-      .bind(bookingId)
-      .first<{ id: string; retry_key: string; status: string; attempts: number }>();
-
-    // A booking created as approved has no queue row yet: create it from its history.
-    if (!queueRecord) {
-      const history = await db
-        .prepare(
-          "SELECT h.id FROM booking_status_history h JOIN bookings b ON b.id = h.booking_id WHERE h.booking_id = ? AND h.to_status = 'approved' AND b.status = 'approved' LIMIT 1"
-        )
-        .bind(bookingId)
-        .first<{ id: string }>();
-      if (history) {
-        queueRecord = { id: crypto.randomUUID(), retry_key: crypto.randomUUID(), status: "pending", attempts: 0 };
-        await db
-          .prepare(
-            "INSERT INTO line_notifications (id, booking_id, history_id, retry_key, status, attempts, created_at) VALUES (?, ?, ?, ?, 'pending', 0, ?) ON CONFLICT(booking_id, history_id) DO NOTHING"
-          )
-          .bind(queueRecord.id, bookingId, history.id, queueRecord.retry_key, Math.floor(Date.now() / 1000))
-          .run();
-      }
-    }
+    const queueRecord = await ensureApprovedQueueRow(db, bookingId);
 
     if (!queueRecord) {
       return { success: false, error: "No line_notification record found for this booking" };
@@ -1006,6 +1016,136 @@ export async function sendLineApprovedNotification(
     console.error("sendLineApprovedNotification error:", err);
     return { success: false, error: err.message };
   }
+}
+
+// Approvals made close together go out in one push: the batch leaves BATCH_WAIT after its oldest row.
+const BATCH_WAIT_SECONDS = 15 * 60;
+// Older unsent rows are never sent, so a backlog (or old production rows) cannot flood the group.
+const BATCH_MAX_AGE_SECONDS = 60 * 60;
+const RETRY_AFTER_SECONDS = 5 * 60;
+const MAX_ATTEMPTS = 3;
+const MESSAGES_PER_PUSH = 5; // LINE limit
+
+/**
+ * Called on approval: queues the card for the next batch.
+ * A booking used today (Bangkok) is sent at once.
+ */
+export async function notifyLineApproved(
+  db: D1Database,
+  bookingId: string
+): Promise<{ success: boolean; skipped?: boolean; queued?: boolean; error?: string }> {
+  try {
+    const booking = await db
+      .prepare("SELECT starts_at, setup_starts_at FROM bookings WHERE id = ?")
+      .bind(bookingId)
+      .first<{ starts_at: number; setup_starts_at: number | null }>();
+    const today = epochToBangkokDateStr(Math.floor(Date.now() / 1000));
+    const urgent = booking && epochToBangkokDateStr(booking.setup_starts_at ?? booking.starts_at) <= today;
+    if (urgent || !(await isLineNotifyEnabled(db))) return await sendLineApprovedNotification(db, bookingId);
+
+    const row = await ensureApprovedQueueRow(db, bookingId);
+    if (!row) return { success: false, error: "No line_notification record found for this booking" };
+    return { success: true, queued: true };
+  } catch (err: any) {
+    console.error("notifyLineApproved error:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+/** A batch keeps the same key on retry (same rows), so LINE can reject a duplicate with 409. */
+async function batchRetryKey(keys: string[]): Promise<string> {
+  if (keys.length === 1) return keys[0];
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(keys.join()));
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+type QueuedRow = { id: string; booking_id: string; retry_key: string; attempts: number; created_at: number; last_attempt_at: number | null };
+
+/**
+ * Cron entry: sends every queued approval card once the oldest has waited long enough,
+ * and retries failed batches. Credentials come from the Worker env (no request context there).
+ */
+export async function flushLineQueue(
+  db: D1Database,
+  secrets: { token?: string; groupId?: string },
+  now = Math.floor(Date.now() / 1000)
+): Promise<{ sent: number; failed: number }> {
+  const result = { sent: 0, failed: 0 };
+  if (!(await isLineNotifyEnabled(db))) return result;
+
+  const { results } = await db
+    .prepare(
+      `SELECT n.id, n.booking_id, n.retry_key, n.attempts, n.created_at, n.last_attempt_at
+       FROM line_notifications n
+       JOIN bookings b ON b.id = n.booking_id
+       JOIN booking_status_history h ON h.id = n.history_id
+       WHERE n.status != 'sent' AND n.attempts < ? AND n.created_at > ?
+         AND b.status = 'approved' AND h.to_status = 'approved'
+         AND (n.last_attempt_at IS NULL OR n.last_attempt_at <= ?)
+       ORDER BY n.created_at, n.id`
+    )
+    .bind(MAX_ATTEMPTS, now - BATCH_MAX_AGE_SECONDS, now - RETRY_AFTER_SECONDS)
+    .all<QueuedRow>();
+
+  // New rows wait for the window; retries regroup by their previous attempt time.
+  const groups = new Map<number, QueuedRow[]>();
+  const fresh = results.filter((r) => r.last_attempt_at === null);
+  if (fresh.length && fresh[0].created_at <= now - BATCH_WAIT_SECONDS) groups.set(0, fresh);
+  for (const r of results) {
+    if (r.last_attempt_at === null) continue;
+    groups.set(r.last_attempt_at, [...(groups.get(r.last_attempt_at) ?? []), r]);
+  }
+  if (!groups.size) return result;
+
+  const token = cleanSecret(secrets.token);
+  const groupId = cleanSecret(secrets.groupId);
+  if (!token || !groupId) throw new Error("LINE credentials missing in server environment");
+
+  for (const rows of groups.values()) {
+    for (let i = 0; i < rows.length; i += MESSAGES_PER_PUSH) {
+      const batch: QueuedRow[] = [];
+      const messages: object[] = [];
+      for (const row of rows.slice(i, i + MESSAGES_PER_PUSH)) {
+        // Claim first, so an overlapping cron run cannot send the same row.
+        const claim = await db
+          .prepare(
+            "UPDATE line_notifications SET attempts = attempts + 1, last_attempt_at = ? WHERE id = ? AND attempts = ? AND status != 'sent'"
+          )
+          .bind(now, row.id, row.attempts)
+          .run();
+        if (!claim.meta.changes) continue;
+        const booking = await db.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.booking_id).first<BookingWithDetails>();
+        if (!booking) continue;
+        await attachGroupMenus(db, booking);
+        await attachBookingItems(db, booking);
+        batch.push(row);
+        messages.push(buildLineFlexMessage(booking));
+      }
+      if (!batch.length) continue;
+
+      let error: string | null = null;
+      let bodyJson: string | null = null;
+      try {
+        const push = await pushLineMessage(token, groupId, messages, await batchRetryKey(batch.map((r) => r.retry_key)));
+        bodyJson = push.bodyJson.slice(0, PAYLOAD_CAPTURE_MAX_CHARS);
+        // 409 = LINE already accepted this retry key
+        if (!push.ok && push.status !== 409) error = (push.errorText ?? "").slice(0, 500);
+      } catch (err: any) {
+        error = String(err?.message ?? err).slice(0, 500);
+      }
+
+      const update = db.prepare(
+        "UPDATE line_notifications SET status = ?, sent_at = ?, error_message = ?, payload_json = ? WHERE id = ?"
+      );
+      await db.batch(
+        batch.map((r) => update.bind(error === null ? "sent" : "failed", error === null ? now : null, error, bodyJson, r.id))
+      );
+      result[error === null ? "sent" : "failed"] += batch.length;
+    }
+  }
+  await trimExpiredPayloads(db, now);
+  return result;
 }
 
 /**

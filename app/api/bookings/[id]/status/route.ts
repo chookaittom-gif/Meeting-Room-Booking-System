@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getD1Database } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-session";
 import { updateBookingStatus, StatusTransitionError, ValidationError } from "@/lib/booking-service";
-import { sendLineApprovedNotification } from "@/lib/line-service";
+import { notifyLineApproved } from "@/lib/line-service";
 import type { BookingStatus } from "@/lib/types";
 import { sendTelegramApprovedNotification, sendTelegramClosedNotification } from "@/lib/telegram-service";
 import { sendBookingReceivedEmail } from "@/lib/email-service";
@@ -65,7 +65,7 @@ export async function PATCH(
     if (to_status === "approved") {
       // Only rows left pending from the old approval flow reach this
       try {
-        lineNotification = await sendLineApprovedNotification(db, leadId);
+        lineNotification = await notifyLineApproved(db, leadId);
       } catch (lineErr) {
         console.error("Non-blocking LINE notification failed:", lineErr);
       }

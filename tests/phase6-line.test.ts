@@ -10,6 +10,7 @@ import {
   buildLinePendingFlexMessage,
   sendLineApprovedNotification,
   sendLinePendingNotification,
+  flushLineQueue,
   formatThaiDateTimeRange,
   formatFeeDisplay,
   BookingWithDetails,
@@ -352,6 +353,7 @@ describe('Phase 6: LINE Messaging API Integration (Strictly Approved-Only)', () 
     expect(res.status).toBe(200);
     expect(data.status).toBe('approved');
     expect(data.line_notification?.success).toBe(true);
+    await flushLineQueue(db, { token: process.env.LINE_CHANNEL_ACCESS_TOKEN, groupId: process.env.LINE_GROUP_ID }, Math.floor(Date.now() / 1000) + 16 * 60);
     expect(pushTargetGroup).toBe('group-123');
   });
   it('6.8 should format internal meeting fee correctly in LINE flex message and formatFeeDisplay helper', () => {

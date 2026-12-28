@@ -2,10 +2,13 @@
 import openNextHandler from "./.open-next/worker.js";
 import { sendTelegramDailyApprovedSummary, sendTelegramMonthlySummary, sendTelegramMonthlyPdf } from "./lib/telegram-service";
 import { isMonthlyReportDay, renderReportPdf } from "./lib/report-pdf";
+import { flushLineQueue } from "./lib/line-service";
 
 interface WorkerEnv {
   DB: D1Database;
   TELEGRAM_ENCRYPTION_KEY?: string;
+  LINE_CHANNEL_ACCESS_TOKEN?: string;
+  LINE_GROUP_ID?: string;
   BROWSER?: unknown;
   [key: string]: unknown;
 }
@@ -15,6 +18,18 @@ const worker = {
     return openNextHandler.fetch(request, env, ctx);
   },
   scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext) {
+    // The every-minute cron only flushes the LINE batch; everything below belongs to the daily cron.
+    if (controller.cron === "* * * * *") {
+      ctx.waitUntil(
+        flushLineQueue(env.DB, { token: env.LINE_CHANNEL_ACCESS_TOKEN, groupId: env.LINE_GROUP_ID })
+          .then((res) => {
+            if (res.sent || res.failed) console.log("[cron:line-batch]", res);
+          })
+          .catch((err) => console.error("[cron:line-batch] exception", err instanceof Error ? err.message : "unknown"))
+      );
+      return;
+    }
+
     const daily =
       sendTelegramDailyApprovedSummary(env.DB, new Date(), env.TELEGRAM_ENCRYPTION_KEY)
         .then((res) => {

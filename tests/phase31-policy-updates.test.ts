@@ -9,6 +9,7 @@ import {
   updateBookingMeetingType,
   ValidationError,
 } from '../lib/booking-service';
+import { flushLineQueue } from '../lib/line-service';
 import { mergeRoomFeeCatalog, saveRoomFeeOverrides } from '../lib/room-fees';
 import {
   ROOM_CATALOG,
@@ -570,6 +571,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
     expect(resFree.status).toBe(200);
     const jsonFree = (await resFree.json()) as any;
     expect(jsonFree.line_notification).toMatchObject({ success: true });
+    await flushLineQueue(db, { token: process.env.LINE_CHANNEL_ACCESS_TOKEN, groupId: process.env.LINE_GROUP_ID }, Math.floor(Date.now() / 1000) + 16 * 60);
     expect(fetchTargets.some((u) => u.includes('api.line.me'))).toBe(true);
     expect(fetchTargets.some((u) => u.includes('api.telegram.org'))).toBe(true);
     expect(fetchTargets.some((u) => u.includes('script.google.com'))).toBe(true);
@@ -593,6 +595,7 @@ describe('Phase 31: 7 policy & feature updates', () => {
       { params: Promise.resolve({ id: foodInternal.id }) }
     );
     expect(resFood.status).toBe(200);
+    await flushLineQueue(db, { token: process.env.LINE_CHANNEL_ACCESS_TOKEN, groupId: process.env.LINE_GROUP_ID }, Math.floor(Date.now() / 1000) + 16 * 60);
     expect(fetchTargets.some((u) => u.includes('api.line.me'))).toBe(true);
     expect(fetchTargets.some((u) => u.includes('api.telegram.org'))).toBe(true);
     expect(fetchTargets.some((u) => u.includes('script.google.com'))).toBe(true);

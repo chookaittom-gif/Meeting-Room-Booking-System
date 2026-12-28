@@ -7,7 +7,7 @@ import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
 import { createSessionToken } from './session';
 import { isMonthlyReportDay } from '../lib/report-pdf';
-import { sendLineTestPing, attachGroupMenus, buildLinePendingFlexMessage } from '../lib/line-service';
+import { flushLineQueue, sendLineTestPing, attachGroupMenus, buildLinePendingFlexMessage } from '../lib/line-service';
 import { saveRoomFeeOverrides } from '../lib/room-fees';
 import { sendSampleEmails } from '../lib/email-samples';
 import { TERMS_VERSION } from '../lib/terms';
@@ -202,6 +202,7 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
       const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
       const { booking } = (await created.json()) as any;
       expect(booking.status).toBe('approved');
+      await flushLineQueue(db, { token: process.env.LINE_CHANNEL_ACCESS_TOKEN, groupId: process.env.LINE_GROUP_ID }, Math.floor(Date.now() / 1000) + 16 * 60);
       expect(to('api.line.me')).toHaveLength(1);
       expect(to('api.telegram.org')).toHaveLength(1);
       const mails = to('script.google.com').filter((c) => c.body.includes('send_email'));
@@ -278,6 +279,7 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
       };
       const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
       expect(created.status).toBeLessThan(300);
+      await flushLineQueue(db, { token: process.env.LINE_CHANNEL_ACCESS_TOKEN, groupId: process.env.LINE_GROUP_ID }, Math.floor(Date.now() / 1000) + 16 * 60);
       for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
         const text = sent.filter((c) => c.url.includes(host)).map((c) => c.body).join();
         expect(text, host).toContain('อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (5 คน)');
@@ -318,6 +320,7 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
       const created = await bookingPOST(new NextRequest('http://localhost/api/bookings', { method: 'POST', body: JSON.stringify(body) }));
       expect(created.status).toBeLessThan(300);
       const groups = 'อาหารกลางวัน: เฉพาะวิทยากร (2 คน), อาหารว่าง: ผู้จัดงาน + วิทยากร (5 คน)';
+      await flushLineQueue(db, { token: process.env.LINE_CHANNEL_ACCESS_TOKEN, groupId: process.env.LINE_GROUP_ID }, Math.floor(Date.now() / 1000) + 16 * 60);
       for (const host of ['api.line.me', 'api.telegram.org', 'script.google.com']) {
         expect(sent.filter((c) => c.url.includes(host)).map((c) => c.body).join(), host).toContain(groups);
       }

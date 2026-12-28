@@ -5,7 +5,7 @@ import {
   BookingConflictError,
   ValidationError,
 } from "@/lib/booking-service";
-import { sendLineApprovedNotification, attachGroupMenus } from "@/lib/line-service";
+import { notifyLineApproved, attachGroupMenus } from "@/lib/line-service";
 import { sendTelegramApprovedNotification } from "@/lib/telegram-service";
 import { sendBookingReceivedEmail } from "@/lib/email-service";
 import { CreateBookingPayload, isValidEmail } from "@/lib/types";
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
     // Booking is approved on creation: notify once (all non-blocking)
     if (!isExisting) {
       try {
-        await sendLineApprovedNotification(db, booking.id);
+        await notifyLineApproved(db, booking.id);
       } catch (lineErr) {
         console.error("Non-blocking LINE notification failed:", lineErr);
       }
