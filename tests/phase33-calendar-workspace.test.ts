@@ -50,6 +50,10 @@ describe("Phase 33: Calendar Workspace API & Helper Tests", () => {
   });
 
   it("returns events overlapping from/to across month boundary and omits PII", async () => {
+    // Fixed dates below, so pin the clock before them or they become past bookings.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T00:00:00+07:00"));
+    onTestFinished(() => void vi.useRealTimers());
     // 2026-12-30 09:00-12:00 BKK and 2027-01-02 13:00-16:00 BKK
     const d1 = bangkokDateToStartEpoch("2026-12-30");
     const d2 = bangkokDateToStartEpoch("2027-01-02");
