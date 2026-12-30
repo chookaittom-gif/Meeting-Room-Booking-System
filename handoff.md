@@ -8,7 +8,7 @@
 
 - **GitHub Repository**: [https://github.com/chookaittom-gif/Meeting-Room-Booking-System](https://github.com/chookaittom-gif/Meeting-Room-Booking-System)
 - **Live Production URL**: [https://meeting-room-booking-system.chookait-tom.workers.dev/](https://meeting-room-booking-system.chookait-tom.workers.dev/)
-- **Latest Deployed Version**: `5be76b13-ed0a-43bc-bdbe-43f478d7e61d` (commit `bc8f25f`)
+- **Latest Deployed Version**: `f621b7b9-1f19-4005-a7c3-9efb7b264012` (commit `c003727`)
 - **Cloudflare D1 Database**:
   - Dashboard: [https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics](https://dash.cloudflare.com/17abb4914aa1cbfcf03edddedbaea672/workers/d1/databases/62750b8e-5aef-4c94-af6f-e5d9a71f7d28/metrics)
   - Database Name: `meeting_db`
@@ -17,12 +17,14 @@
 
 ---
 
-## ⏳ งานล่าสุด (30 ธันวาคม 2569) — ย่อสรุปรายเดือน Telegram เมื่อใช้เกิน 3 ห้อง (ยังไม่ deploy)
+## ✅ งานล่าสุด (30 ธันวาคม 2569) — ย่อสรุปรายเดือน Telegram เมื่อใช้เกิน 3 ห้อง (deploy แล้ว)
 
 - `lib/telegram-service.ts`: ใช้เกิน 3 ห้อง แสดง 3 ห้องที่ใช้มากสุด + `…และอีก N ห้อง` + ปุ่มเปิด `/report?month=YYYY-MM`; ไม่เกิน 3 ห้องเหมือนเดิม; PDF เหมือนเดิม
 - แก้ test `phase33` ให้ตรึงนาฬิกา (วันที่ตายตัว 2026-12-30 กลายเป็นอดีต)
 - ผ่าน: typecheck, lint, test 376 ข้อ; production และการส่ง Telegram จริง: ไม่ได้รัน
-- commit `b3894d6`, `c003727` อยู่ในเครื่อง ยังไม่ push; ค้าง: `npm run deploy` (ถูก auto mode บล็อก) แล้ว smoke check และ `git push origin main`; ย้อนกลับ: `git revert c003727` แล้ว deploy (เวอร์ชันบน production `5be76b13-ed0a-43bc-bdbe-43f478d7e61d`)
+- Latest Deployed Version: `f621b7b9-1f19-4005-a7c3-9efb7b264012`; commit `c003727` (test `b3894d6`); ไม่แตะ DB
+- smoke check production: `/` 200, `/report?month=2026-12` 200, `/api/admin/telegram` ไม่มี cookie 401; ดูตัวอย่างข้อความได้จากปุ่มทดสอบในการตั้งค่า Telegram
+- ย้อนกลับ: `git revert c003727` แล้ว `npm run deploy` (เวอร์ชันก่อนหน้า `5be76b13-ed0a-43bc-bdbe-43f478d7e61d`)
 
 ## ✅ งานล่าสุด (28 ธันวาคม 2569) — กันการ์ด LINE งานวันนี้ส่งซ้ำ (deploy แล้ว)
 
