@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createMemoryD1Database, applyAllMigrations } from './sqlite-d1-adapter';
 import { createBookingAtomic, updatePendingBooking } from '../lib/booking-service';
-import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText } from '../lib/telegram-service';
+import { saveTelegramConfig, sendTelegramEditedNotification, sendTelegramMonthlySummary, sendTelegramMonthlyPdf, sendTelegramTestPing, sendTelegramDailyApprovedSummary, pendingText, monthlyMessage } from '../lib/telegram-service';
 import { CreateBookingPayload } from '../lib/types';
 import { NextRequest } from 'next/server';
 import { setTestDatabase } from '../lib/db';
@@ -140,6 +140,22 @@ describe('Phase 38: auto approval, room change alert, monthly report', () => {
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('สรุปการใช้ห้องประชุม');
     expect(texts[0]).toContain('อนุมัติ: <b>1</b> รายการ');
+  });
+
+  it('the monthly summary shortens above 3 rooms and links to that month report', () => {
+    const report = (n: number) => ({
+      total_bookings: n, total_hours: n, cancelled_count: 0, financial: { grand_total_thb: 0 },
+      rooms: Array.from({ length: 6 }, (_, i) => ({ room_id: `r${i}`, room_name: `Room ${i}`, count: i < n ? i + 1 : 0, hours: i + 1 })),
+    });
+    const short = monthlyMessage('2026-12', new Date(), report(3));
+    expect(short.reply_markup).toBeUndefined();
+    expect(short.text.match(/• Room/g)).toHaveLength(3);
+    const long = monthlyMessage('2026-12', new Date(), report(4));
+    expect(long.text.match(/• Room \d/g)).toEqual(['• Room 3', '• Room 2', '• Room 1']);
+    expect(long.text).toContain('…และอีก 1 ห้อง');
+    expect(long.reply_markup).toEqual({
+      inline_keyboard: [[{ text: '📊 ดูรายงานฉบับเต็ม', url: expect.stringMatching(/\/report\?month=2026-12$/) }]],
+    });
   });
 
   it('the monthly PDF goes out as a file, and a failed render sends nothing', async () => {

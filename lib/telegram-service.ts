@@ -471,6 +471,13 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
   // Same keyboards as the real notices: booking buttons, and the day's calendar under the last summary part.
   const bookingButtons = approvedKeyboard(booking.booking_code, epochToBangkokDateStr(booking.starts_at));
   const daily = buildDailyApprovedSummaryMessages(formatThaiEpochDate(nowSec, true), rows);
+  const monthly = monthlyMessage(reportCurrentMonth(new Date()), new Date(), {
+    total_bookings: 10,
+    total_hours: 30,
+    cancelled_count: 1,
+    financial: { grand_total_thb: booking.room_fee_thb! * 10 },
+    rooms: ["floor2", "floor7", "hybridLearning", "aviation4"].map((id, i) => ({ room_id: id, room_name: id, count: 4 - i, hours: 3 * (4 - i) })),
+  });
   const samples: [string, string, object?][] = [
     ["จองใหม่", approvedText(booking), bookingButtons],
     ["เปลี่ยนห้อง", editedText(booking, { byAdmin, roomChange: { from: "floor2", to: booking.room_id, feeFrom: booking.room_fee_thb ?? 0, feeTo: booking.room_fee_thb ?? 0, deposit: booking.deposit_thb ?? 0 } }), bookingButtons],
@@ -479,16 +486,8 @@ export async function sendTelegramTestPing(db: D1Database, byAdmin: string): Pro
       m,
       i === daily.length - 1 ? approvedKeyboard(undefined, epochToBangkokDateStr(todayStart)) : undefined,
     ]),
-    [
-      "สรุปรายเดือน",
-      monthlyText(reportCurrentMonth(new Date()), new Date(), {
-        total_bookings: 3,
-        total_hours: 9,
-        cancelled_count: 1,
-        financial: { grand_total_thb: booking.room_fee_thb! * 3 },
-        rooms: [{ room_id: booking.room_id, room_name: booking.room_id, count: 3, hours: 9 }],
-      }),
-    ],
+    // Enough rooms to show the shortened layout and its report button.
+    ["สรุปรายเดือน", monthly.text, monthly.reply_markup],
   ];
   for (const [label, body, reply_markup] of samples) {
     const text = fitTelegramLimit(`🧪 <b>[ทดสอบ] ข้อความตัวอย่าง</b> ส่งโดย ${esc(byAdmin)}\n${body}`);
@@ -937,8 +936,8 @@ export async function sendTelegramMonthlySummary(
     if (!cfg) return { success: true, skipped: true };
 
     const monthKey = reportCurrentMonth(now);
-    const text = monthlyText(monthKey, now, await getMonthlyReport(db, monthKey));
-    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: fitTelegramLimit(text) });
+    const { text, reply_markup } = monthlyMessage(monthKey, now, await getMonthlyReport(db, monthKey));
+    const sent = await callTelegram(cfg.token, "sendMessage", { chat_id: cfg.chatId, text: fitTelegramLimit(text), reply_markup });
     return sent.ok ? { success: true } : { success: false, error: sent.error };
   } catch {
     return { success: false, error: "ส่งสรุปรายเดือนเข้า Telegram ไม่สำเร็จ" };
@@ -977,7 +976,10 @@ export async function sendTelegramMonthlyPdf(
   }
 }
 
-function monthlyText(
+/** Above this many used rooms the message lists only the busiest ones and links to the full report. */
+const MONTHLY_ROOM_LIMIT = 3;
+
+export function monthlyMessage(
   monthKey: string,
   now: Date,
   report: {
@@ -987,9 +989,13 @@ function monthlyText(
     financial: { grand_total_thb: number };
     rooms: { room_id: string; room_name: string; count: number; hours: number }[];
   }
-): string {
+): { text: string; reply_markup?: object } {
   const used = report.rooms.filter((r) => r.count > 0);
-  return [
+  const long = used.length > MONTHLY_ROOM_LIMIT;
+  const listed = long
+    ? [...used].sort((a, b) => b.count - a.count || b.hours - a.hours).slice(0, MONTHLY_ROOM_LIMIT)
+    : used;
+  const text = [
     `📊 <b>สรุปการใช้ห้องประชุม ${esc(thaiMonthYearFull(monthKey))}</b>`,
     `ข้อมูล ณ ${esc(formatThaiEpochDate(Math.floor(now.getTime() / 1000), true))} (รวมที่จองล่วงหน้าถึงสิ้นเดือน)`,
     "",
@@ -997,7 +1003,13 @@ function monthlyText(
     `❌ ยกเลิกการจอง: ${report.cancelled_count} รายการ`,
     `💰 ยอดรวม: ฿${report.financial.grand_total_thb.toLocaleString("th-TH")}`,
     ...(used.length > 0
-      ? ["", ...used.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
+      ? ["", ...listed.map((r) => `• ${esc(ROOM_NAMES[r.room_id] || r.room_name)}: ${r.count} ครั้ง / ${r.hours.toLocaleString("th-TH")} ชม.`)]
       : []),
+    ...(long ? [`…และอีก ${used.length - listed.length} ห้อง`] : []),
   ].join("\n");
+  if (!long) return { text };
+  return {
+    text,
+    reply_markup: { inline_keyboard: [[{ text: "📊 ดูรายงานฉบับเต็ม", url: `${SITE_URL}/report?month=${monthKey}` }]] },
+  };
 }
