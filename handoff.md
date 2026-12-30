@@ -17,6 +17,13 @@
 
 ---
 
+## ⏳ งานล่าสุด (30 ธันวาคม 2569) — ย่อสรุปรายเดือน Telegram เมื่อใช้เกิน 3 ห้อง (ยังไม่ deploy)
+
+- `lib/telegram-service.ts`: ใช้เกิน 3 ห้อง แสดง 3 ห้องที่ใช้มากสุด + `…และอีก N ห้อง` + ปุ่มเปิด `/report?month=YYYY-MM`; ไม่เกิน 3 ห้องเหมือนเดิม; PDF เหมือนเดิม
+- แก้ test `phase33` ให้ตรึงนาฬิกา (วันที่ตายตัว 2026-12-30 กลายเป็นอดีต)
+- ผ่าน: typecheck, lint, test 376 ข้อ; production และการส่ง Telegram จริง: ไม่ได้รัน
+- commit `b3894d6`, `c003727` อยู่ในเครื่อง ยังไม่ push; ค้าง: `npm run deploy` (ถูก auto mode บล็อก) แล้ว smoke check และ `git push origin main`; ย้อนกลับ: `git revert c003727` แล้ว deploy (เวอร์ชันบน production `5be76b13-ed0a-43bc-bdbe-43f478d7e61d`)
+
 ## ✅ งานล่าสุด (28 ธันวาคม 2569) — กันการ์ด LINE งานวันนี้ส่งซ้ำ (deploy แล้ว)
 
 - `lib/line-service.ts`: จองแถว (claim) ก่อน push ในเส้นทางส่งทันที; เพิ่ม test ใน `tests/phase39-line-batch.test.ts`
